@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "HackNHeal",
+    "slug": "hacknheal-patient",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro" },
+    "extra": { "apiUrl": "http://localhost:4000" }
+  }
+}
