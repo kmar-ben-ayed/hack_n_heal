@@ -21,4 +21,5 @@ export interface JournalStore {
 }
 
 export { createInMemoryJournal } from "./memory.js";
+export { createPostgresJournal } from "./postgres.js";
 export { makeEntry, type NewEntry } from "./entry.js";
