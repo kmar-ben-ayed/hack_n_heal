@@ -11,6 +11,10 @@ export type DiseaseProfile = z.infer<typeof DiseaseProfile>;
 export const AgeBand = z.enum(["child", "teen", "adult", "senior"]);
 export type AgeBand = z.infer<typeof AgeBand>;
 
+/** Sex as declared by the doctor at account creation (PDF part 0). Optional; never inferred. */
+export const Sex = z.enum(["female", "male"]);
+export type Sex = z.infer<typeof Sex>;
+
 export const Locale = z.enum(["ar", "fr", "ar-TN"]); // ar-TN = Tunisian Darija
 export type Locale = z.infer<typeof Locale>;
 

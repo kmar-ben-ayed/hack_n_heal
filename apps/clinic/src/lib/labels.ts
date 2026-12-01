@@ -1,4 +1,4 @@
-import type { AgeBand, DiseaseProfile, Locale } from "@hk/contracts";
+import type { AgeBand, DiseaseProfile, Locale, Sex } from "@hk/contracts";
 
 export const PROFILE_LABELS: Record<DiseaseProfile, string> = {
   lupus: "Lupus",
@@ -14,3 +14,4 @@ export const AGE_LABELS: Record<AgeBand, string> = {
   senior: "Personne âgée",
 };
 export const LOCALE_LABELS: Record<Locale, string> = { fr: "Français", ar: "العربية", "ar-TN": "Darija" };
+export const SEX_LABELS: Record<Sex, string> = { female: "Femme", male: "Homme" };

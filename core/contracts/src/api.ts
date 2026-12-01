@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgeBand, DiseaseProfile, Locale } from "./ids.js";
+import { AgeBand, DiseaseProfile, Locale, Sex } from "./ids.js";
 import { ModuleId, Patient } from "./patient.js";
 
 /** Request and response bodies of the core API (/core/*), shared by the API and both apps. */
@@ -12,6 +12,7 @@ export type SessionResponse = z.infer<typeof SessionResponse>;
 export const CreatePatientRequest = z.object({
   displayName: z.string().trim().min(1).max(80),
   ageBand: AgeBand,
+  sex: Sex.optional(),
   locale: Locale,
   profiles: z.array(DiseaseProfile).min(1),
   /** Omit to start from the profile defaults; the doctor can change them later. */

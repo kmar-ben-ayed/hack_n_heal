@@ -20,6 +20,8 @@ export const patients = core.table("patients", {
   doctorId: uuid("doctor_id").notNull().references(() => doctors.id),
   displayName: text("display_name").notNull(),
   ageBand: text("age_band").notNull(),
+  /** "female" | "male", declared by the doctor. Null when not filled in. */
+  sex: text("sex"),
   locale: text("locale").notNull(),
   /** Declared by the doctor, e.g. {lupus, corticotherapy}. Never inferred. */
   profiles: text("profiles").array().notNull(),
