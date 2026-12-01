@@ -81,6 +81,9 @@ importers:
       '@hk/i18n':
         specifier: workspace:*
         version: link:../../core/i18n
+      '@hk/ui':
+        specifier: workspace:*
+        version: link:../../core/ui
       '@hk/zone-a':
         specifier: workspace:*
         version: link:../../features/zone-a

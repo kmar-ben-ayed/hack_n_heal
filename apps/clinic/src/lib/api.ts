@@ -8,7 +8,8 @@ import type {
   SessionResponse,
 } from "@hk/contracts";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API = API_URL;
 const KEY = "hk.doctor.token";
 
 export const session = {
