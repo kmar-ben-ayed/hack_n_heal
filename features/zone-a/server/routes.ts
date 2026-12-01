@@ -7,19 +7,23 @@ import { makeEntry } from "@hk/journal";
 import {
   DoctorQuestion,
   DoctorQuestionInput,
+  LastVisitInput,
   NextQuestionRequest,
+  type DoctorSummary,
+  type Overview,
   QuestionnaireResponse,
   TemplateId,
   type ResponseItem,
 } from "../contracts.js";
-import { cachedGenerator, cachedTranslator, TtlCache } from "./cache.js";
+import { createNemotronSummarizer, summarizeEntries, type Summarizer, type SummaryPatient } from "./aiSummary.js";
+import { cachedGenerator, cachedTranslator, hashKey, TtlCache } from "./cache.js";
 import { loadClinicalContent, type ClinicalContent } from "./content.js";
 import { nextQuestion, type QuestionGenerator } from "./engine.js";
 import { LiveBus, streamEvents } from "./live.js";
 import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
-import { doctorQuestions } from "./schema.js";
+import { doctorQuestions, patientVisits, responseSummaries } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -39,6 +43,8 @@ export interface ZoneARouterOptions {
   /** Defaults to Nemotron when NVIDIA_API_KEY is set; pass `null` to run without AI. */
   generator?: QuestionGenerator | null;
   translator?: Translator | null;
+  /** Writes the doctor's summaries. Defaults to Nemotron when NVIDIA_API_KEY is set; `null` = factual only. */
+  summarizer?: Summarizer | null;
   now?: () => Date;
   /** Live updates bus; tests pass their own to watch events. */
   live?: LiveBus;
@@ -49,7 +55,12 @@ export interface HistoryItem {
   entryId: string;
   submittedAt: string;
   response: QuestionnaireResponse;
+  /** Doctor side only: the summary of this submission, or null while it is being written. */
+  summary?: DoctorSummary | null;
 }
+
+/** Without a last appointment date, the overview covers this many days. */
+export const DEFAULT_OVERVIEW_DAYS = 30;
 
 const toDoctorQuestion = (r: typeof doctorQuestions.$inferSelect): DoctorQuestion =>
   DoctorQuestion.parse({ ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() });
@@ -59,7 +70,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter {
   const content = opts.content ?? loadClinicalContent({ reviewedOnly: process.env.ZONE_A_REVIEWED_ONLY === "1" });
   const banned = opts.banned ?? loadBannedPhrases();
-  const client = opts.generator === undefined || opts.translator === undefined ? nvidiaClientFromEnv() : undefined;
+  const client = opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined ? nvidiaClientFromEnv() : undefined;
   const rawGenerator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
   const rawTranslator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
   // Caches: same situation -> same AI question instantly; each string translated once.
@@ -67,6 +78,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   const tr = rawTranslator && cachedTranslator(rawTranslator);
   const generator = ai?.generator;
   const translator = tr?.translator;
+  const summarizer = opts.summarizer === undefined ? (client ? createNemotronSummarizer(client) : undefined) : (opts.summarizer ?? undefined);
+  /** Overview summaries by (submissions covered, start date, model): recomputed only when something changes. */
+  const overviewCache = new TtlCache<DoctorSummary>(500, 24 * 3_600_000);
+  const overviewInflight = new Map<string, Promise<DoctorSummary>>();
   const live = opts.live ?? new LiveBus();
   /** Each patient's submissions, newest first; dropped when a new one arrives. */
   const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
@@ -97,6 +112,67 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .reverse();
       historyCache.set(patientId, items);
       return items;
+    }
+
+    const forSummary = (p: PatientWithModules): SummaryPatient => ({ profiles: p.patient.profiles, ageBand: p.patient.ageBand, sex: p.patient.sex });
+    const summaryDeps = { summarizer, banned, now, onRefused: (reason: string) => app.log.warn({ zone: "zone-a", reason }, "AI summary point refused") };
+
+    async function storedSummaries(patientId: string): Promise<Map<string, DoctorSummary>> {
+      const rows = await s.db.select().from(responseSummaries).where(eq(responseSummaries.patientId, patientId));
+      return new Map(rows.map((r) => [r.entryId, r.summary]));
+    }
+
+    /** Writes a submission's summary in the background (once), then tells the doctor's screens. */
+    const writing = new Set<string>();
+    function writeSummary(p: PatientWithModules, item: HistoryItem) {
+      if (writing.has(item.entryId)) return;
+      writing.add(item.entryId);
+      void (async () => {
+        try {
+          const summary = await summarizeEntries(summaryDeps, forSummary(p), [item]);
+          await s.db.insert(responseSummaries).values({ entryId: item.entryId, patientId: p.patient.id, summary, createdAt: now() }).onConflictDoNothing();
+          live.publish(p.patient.id, { type: "summary", data: { templateId: item.response.templateId, entryId: item.entryId } });
+        } catch (e) {
+          app.log.error(e);
+        } finally {
+          writing.delete(item.entryId);
+        }
+      })();
+    }
+
+    /** History with each submission's summary; missing ones are written in the background. */
+    async function historyForDoctor(p: PatientWithModules): Promise<HistoryItem[]> {
+      const [items, summaries] = await Promise.all([history(p.patient.id), storedSummaries(p.patient.id)]);
+      return items.map((h) => {
+        const summary = summaries.get(h.entryId) ?? null;
+        if (!summary) writeSummary(p, h);
+        return { ...h, summary };
+      });
+    }
+
+    async function lastVisit(patientId: string): Promise<string | null> {
+      const [row] = await s.db.select().from(patientVisits).where(eq(patientVisits.patientId, patientId));
+      return row ? row.lastVisitAt.toISOString() : null;
+    }
+
+    /** Everything since the last appointment (or the last 30 days), summarized once per set of submissions. */
+    async function overview(p: PatientWithModules): Promise<Overview> {
+      const lastVisitAt = await lastVisit(p.patient.id);
+      const since = lastVisitAt ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
+      const entries = (await history(p.patient.id)).filter((h) => h.submittedAt >= since);
+      if (!entries.length) return { lastVisitAt, since, count: 0, summary: null };
+      const key = hashKey({ ids: entries.map((e) => e.entryId), since, model: summarizer?.model ?? null });
+      let summary = overviewCache.get(key);
+      if (!summary) {
+        let running = overviewInflight.get(key);
+        if (!running) {
+          running = summarizeEntries(summaryDeps, forSummary(p), entries).finally(() => overviewInflight.delete(key));
+          overviewInflight.set(key, running);
+        }
+        summary = await running;
+        overviewCache.set(key, summary);
+      }
+      return { lastVisitAt, since, count: entries.length, summary };
     }
 
     /** The calling patient, if this questionnaire is switched on for them. */
@@ -178,6 +254,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       }
       historyCache.delete(ctx.patient.id);
       live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
+      writeSummary(ctx, { entryId: entry.id, submittedAt: entry.submittedAt, response });
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt });
     });
@@ -198,7 +275,27 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/patients/:patientId/responses", doctorOnly, async (req, reply) => {
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
-      return p ? history(p.patient.id) : reply.code(404).send({ error: "not-found" });
+      return p ? historyForDoctor(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** Summary of everything since the last appointment (AI, checked; factual when AI is off). */
+    app.get("/patients/:patientId/overview", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? overview(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor records the last appointment; the overview then starts from it. */
+    app.put("/patients/:patientId/last-visit", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const { at } = LastVisitInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      if (new Date(at) > now()) return reply.code(400).send({ error: "invalid-request", detail: "the last appointment cannot be in the future" });
+      const values = { patientId: p.patient.id, lastVisitAt: new Date(at), updatedAt: now() };
+      await s.db.insert(patientVisits).values(values).onConflictDoUpdate({ target: patientVisits.patientId, set: { lastVisitAt: values.lastVisitAt, updatedAt: values.updatedAt } });
+      live.publish(p.patient.id, { type: "visit", data: {} });
+      return { lastVisitAt: values.lastVisitAt.toISOString() };
     });
 
     /** Live updates for one of the doctor's patients (server-sent events). */
@@ -213,6 +310,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/cache-stats", doctorOnly, async () => ({
       ai: ai?.cache.stats() ?? null,
       translations: tr?.cache.stats() ?? null,
+      overviews: overviewCache.stats(),
       history: historyCache.stats(),
     }));
 

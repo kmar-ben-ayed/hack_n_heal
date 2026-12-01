@@ -174,7 +174,7 @@ describe("zone A live updates and caching", () => {
       const received: string[] = [];
       const reading = (async () => {
         const dec = new TextDecoder();
-        while (received.join("").split("event:").length < 4) { // ready, response, questions
+        while (!received.join("").includes("event: questions")) {
           const { value, done } = await reader.read();
           if (done) break;
           received.push(dec.decode(value));
@@ -214,5 +214,56 @@ describe("zone A live updates and caching", () => {
     expect(calls).toBe(1);
     const stats = (await app.inject({ url: "/zone-a/cache-stats", headers: { authorization: doctor } })).json();
     expect(stats.ai).toMatchObject({ hits: 1 });
+  });
+});
+
+describe("zone A doctor summaries", () => {
+  const until = async <T>(fn: () => Promise<T | undefined>, ms = 5000): Promise<T> => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = await fn();
+      if (v !== undefined) return v;
+      if (Date.now() > end) throw new Error("timed out");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+
+  it("writes a summary for each submission in the background and covers everything since the last appointment", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin", "a.symptom-form"]);
+    const summarizer = { model: "fake-sum", summarize: async (_s: string, user: string) => ({ points: [{ text_fr: "Réponses reçues.", entryIds: [...user.matchAll(/Soumission (\S+)/g)].map((m) => m[1]) }] }) };
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    const other = `Bearer ${(await createSession(t.db, "doctor", otherDoctorId)).token}`;
+    await t.db.insert(doctors).values({ id: otherDoctorId, displayName: "Autre" }).onConflictDoNothing();
+
+    for (const templateId of ["daily-checkin", "symptom-report"]) {
+      const r = await fillIn(app, patient, templateId);
+      const now = new Date().toISOString();
+      await app.inject({ method: "POST", url: `/zone-a/questionnaires/${templateId}/responses`, headers: { authorization: patient }, payload: { ...r, startedAt: now, completedAt: now } });
+    }
+
+    const withSummaries = await until(async () => {
+      const h = (await app.inject({ url: `/zone-a/patients/${patientId}/responses`, headers: { authorization: doctor } })).json<HistoryItem[]>();
+      return h.every((i) => i.summary) ? h : undefined;
+    });
+    expect(withSummaries.map((h) => h.summary!.kind)).toEqual(["ai", "ai"]);
+    expect(withSummaries[0]!.summary!.entryIds).toEqual([withSummaries[0]!.entryId]);
+
+    const overview = (await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: doctor } })).json();
+    expect(overview).toMatchObject({ lastVisitAt: null, count: 2, summary: { kind: "ai", model: "fake-sum" } });
+    expect(overview.summary.entryIds).toHaveLength(2);
+
+    // Appointment today: nothing since.
+    const visit = await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/last-visit`, headers: { authorization: doctor }, payload: { at: new Date().toISOString() } });
+    expect(visit.statusCode).toBe(200);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: doctor } })).json()).toMatchObject({ count: 0, summary: null });
+
+    const future = await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/last-visit`, headers: { authorization: doctor }, payload: { at: "2099-01-01T00:00:00.000Z" } });
+    expect(future.statusCode).toBe(400);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: other } })).statusCode).toBe(404);
   });
 });

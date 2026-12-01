@@ -7,7 +7,11 @@ import type { FastifyReply, FastifyRequest } from "fastify";
  */
 export type LiveEvent =
   | { type: "response"; data: { templateId: string; entryId: string } }
-  | { type: "questions"; data: { templateId: string } };
+  | { type: "questions"; data: { templateId: string } }
+  /** A submission's summary is ready (written in the background after it arrives). */
+  | { type: "summary"; data: { templateId: string; entryId: string } }
+  /** The doctor changed the last appointment date. */
+  | { type: "visit"; data: Record<string, never> };
 
 export class LiveBus {
   private readonly emitter = new EventEmitter();

@@ -342,6 +342,50 @@ export const ExampleQuestionSet = ClinicalHeader.extend({
 export type ExampleQuestionSet = z.infer<typeof ExampleQuestionSet>;
 
 // ---------------------------------------------------------------------------------------------------
+// Summaries for the doctor
+// ---------------------------------------------------------------------------------------------------
+
+/** One point of a summary. Always cites the submissions (journal entry ids) it comes from. */
+export const SummaryPoint = z.object({
+  text_fr: z.string().trim().min(3).max(400),
+  entryIds: z.array(z.string().uuid()).min(1),
+});
+export type SummaryPoint = z.infer<typeof SummaryPoint>;
+
+/**
+ * A summary of one submission, or of every submission since the last appointment.
+ * `ai`: written by Nemotron and checked point by point. `facts`: the factual fallback (no AI).
+ */
+export const DoctorSummary = z.object({
+  kind: z.enum(["ai", "facts"]),
+  model: z.string().optional(),
+  points: z.array(SummaryPoint),
+  /** Every submission the summary covers. */
+  entryIds: z.array(z.string().uuid()),
+  generatedAt: z.string().datetime(),
+  /** Points the checks removed (count only), so the doctor knows the summary was filtered. */
+  dropped: z.number().int().min(0).default(0),
+});
+export type DoctorSummary = z.infer<typeof DoctorSummary>;
+
+/** What Nemotron must return when summarizing. */
+export const SummaryOutput = z.object({
+  points: z.array(z.object({ text_fr: z.string(), entryIds: z.array(z.string()) })).max(12),
+});
+
+/** The overview the doctor sees: everything since the last appointment. */
+export const Overview = z.object({
+  lastVisitAt: z.string().datetime().nullable(),
+  /** Start of the period covered: the last appointment, or 30 days back when none is set. */
+  since: z.string().datetime(),
+  count: z.number().int(),
+  summary: DoctorSummary.nullable(),
+});
+export type Overview = z.infer<typeof Overview>;
+
+export const LastVisitInput = z.object({ at: z.string().datetime() });
+
+// ---------------------------------------------------------------------------------------------------
 // Journal entry types owned by zone A
 // ---------------------------------------------------------------------------------------------------
 

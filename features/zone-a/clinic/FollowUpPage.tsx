@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ClinicPageProps } from "@hk/ui";
-import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type TemplateId } from "../contracts.js";
+import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type TemplateId } from "../contracts.js";
 import { showAnswer } from "../patient/format.js";
+import { SummaryView } from "./SummaryView.js";
 
 interface HistoryItem {
   entryId: string;
   submittedAt: string;
   response: { templateId: TemplateId; items: { question: import("../contracts.js").Question; value: import("../contracts.js").AnswerValue }[] };
+  /** The summary of this submission; null while it is being written. */
+  summary?: DoctorSummary | null;
 }
 
 const TITLES: Record<TemplateId, string> = {
@@ -74,6 +77,7 @@ export function makeFollowUpPage(templateId: TemplateId) {
           setFresh((e.data as { entryId: string }).entryId);
         }
         if (e.type === "questions" && forThisPage) loadQuestions();
+        if (e.type === "summary" && forThisPage) loadAnswers();
         if (e.type === "reconnected" || e.type === "poll") (loadAnswers(), loadQuestions());
         setLive(e.type !== "poll");
       });
@@ -104,7 +108,7 @@ export function makeFollowUpPage(templateId: TemplateId) {
           {TITLES[templateId]} {live && <span className="muted" title="Mise à jour automatique">· en direct</span>}
         </h2>
 
-        <h3>Résumé des 30 derniers jours</h3>
+        <h3>Chiffres des 30 derniers jours</h3>
         {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
         <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
 
@@ -144,6 +148,7 @@ export function makeFollowUpPage(templateId: TemplateId) {
             <summary>
               {new Date(h.submittedAt).toLocaleString("fr-TN")} {h.entryId === fresh && <strong>· nouveau</strong>}
             </summary>
+            <SummaryView summary={h.summary} />
             <table>
               <tbody>
                 {h.response.items.map((i) => (

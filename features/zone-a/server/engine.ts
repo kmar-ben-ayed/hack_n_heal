@@ -72,7 +72,7 @@ export const AI_ATTEMPTS = 2;
  * Wording that suggests a cause, a disease or a prediction. A question may only ask for detail.
  * Heuristic, to be extended with the med student.
  */
-const SUGGESTIVE = [
+export const SUGGESTIVE = [
   /\bpeut[- ]être\b/i,
   /\bpourrai(?:t|ent)\s+(?:être|indiquer|signifier)\b/i,
   /\bprobablement\b/i,
@@ -86,7 +86,7 @@ const SUGGESTIVE = [
 
 const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`timeout after ${ms} ms`)), ms);
     p.then(
