@@ -9,5 +9,20 @@
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests"
   },
-  "dependencies": {"@hk/contracts": "workspace:*"}
+  "dependencies": {
+    "@hk/contracts": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./native": "./src/native/index.ts"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.10",
+    "react": "19.0.0",
+    "react-native": "0.79.7"
+  }
 }

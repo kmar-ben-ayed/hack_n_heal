@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import type { Locale, PatientSessionResponse } from "@hk/contracts";
+import { View } from "react-native";
+import type { PatientSessionResponse } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
-import { isRtl } from "@hk/ui";
+import { space } from "@hk/ui";
+import { Button, Page, TextField, Txt, patientUi } from "@hk/ui/native";
 import { PatientApiError, type createPatientApi } from "../lib/api";
+import { BrandMark } from "../components/BrandMark";
+
+const fr = patientUi("fr");
+const ar = patientUi("ar");
+const both = (key: PatientStringKey) => `${t("fr", key)} · ${t("ar", key)}`;
 
 /**
  * Later logins, with the email and password the patient chose after their first code.
@@ -19,10 +25,10 @@ export function LoginScreen(props: {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<PatientStringKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const both = (key: PatientStringKey) => `${t("fr", key)} · ${t("ar", key)}`;
   const ready = email.trim().length > 3 && password.length > 0 && !busy;
 
   async function submit() {
+    if (!ready) return;
     setBusy(true);
     setError(null);
     try {
@@ -42,60 +48,46 @@ export function LoginScreen(props: {
   }
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.title}>{both("login.title")}</Text>
-      <TextInput
+    <Page centered maxWidth={480}>
+      <BrandMark />
+      <View style={{ gap: space.xxs }}>
+        <Txt ui={fr} variant="h1" center>{t("fr", "login.title")}</Txt>
+        <Txt ui={ar} variant="h1" center>{t("ar", "login.title")}</Txt>
+      </View>
+      <TextField
+        ui={fr}
+        label={t("fr", "login.email")}
+        arabicLabel={t("ar", "login.email")}
         accessibilityLabel={both("login.email")}
-        placeholder={both("login.email")}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
         textContentType="username"
-        style={styles.input}
       />
-      <TextInput
+      <TextField
+        ui={fr}
+        label={t("fr", "login.password")}
+        arabicLabel={t("ar", "login.password")}
         accessibilityLabel={both("login.password")}
-        placeholder={both("login.password")}
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
+        secure
+        showLabel={both("login.show")}
+        hideLabel={both("login.hide")}
         autoComplete="current-password"
         textContentType="password"
-        onSubmitEditing={() => ready && submit()}
-        style={styles.input}
+        onSubmitEditing={submit}
+        error={error ? t("fr", error) : null}
+        arabicError={error ? t("ar", error) : null}
       />
-      {error && (
-        <Text style={styles.error}>
-          {(["fr", "ar"] as Locale[]).map((l) => t(l, error)).join("\n")}
-        </Text>
-      )}
-      <Pressable accessibilityRole="button" disabled={!ready} onPress={submit} style={[styles.button, !ready && styles.disabled]}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{both("login.submit")}</Text>}
-      </Pressable>
-      {(["fr", "ar"] as Locale[]).map((l) => (
-        <Text key={l} style={[styles.muted, isRtl(l) && styles.rtl]}>{t(l, "login.forgot")}</Text>
-      ))}
-      <Pressable accessibilityRole="link" onPress={props.onHaveCode} style={styles.link}>
-        <Text style={styles.linkText}>{both("login.have-code")}</Text>
-      </Pressable>
-    </View>
+      <Button ui={fr} label={both("login.submit")} onPress={submit} disabled={email.trim().length <= 3 || !password} busy={busy} />
+      <View style={{ gap: space.xxs }}>
+        <Txt ui={fr} variant="small" tone="muted" center>{t("fr", "login.forgot")}</Txt>
+        <Txt ui={ar} variant="small" tone="muted" center>{t("ar", "login.forgot")}</Txt>
+      </View>
+      <Button ui={fr} variant="ghost" role="link" label={both("login.have-code")} onPress={props.onHaveCode} />
+    </Page>
   );
 }
-
-export const formStyles = StyleSheet.create({
-  wrap: { flex: 1, justifyContent: "center", padding: 24, gap: 12, maxWidth: 480, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "700", textAlign: "center" },
-  body: { fontSize: 17, textAlign: "center", color: "#384152" },
-  muted: { fontSize: 14, textAlign: "center", color: "#5b6475" },
-  rtl: { writingDirection: "rtl" },
-  input: { fontSize: 18, borderWidth: 1, borderColor: "#c8ccd4", borderRadius: 10, padding: 14, backgroundColor: "#fff" },
-  error: { color: "#b42318", textAlign: "center", fontSize: 15 },
-  button: { backgroundColor: "#1f6feb", borderRadius: 10, minHeight: 52, alignItems: "center", justifyContent: "center" },
-  disabled: { opacity: 0.45 },
-  buttonText: { color: "#fff", fontSize: 18, fontWeight: "600" },
-  link: { alignItems: "center", padding: 12 },
-  linkText: { color: "#1f6feb", fontSize: 16, textAlign: "center" },
-});
-const styles = formStyles;

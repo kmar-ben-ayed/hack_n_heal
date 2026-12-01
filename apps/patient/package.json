@@ -12,6 +12,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
+    "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@expo/metro-runtime": "~5.0.5",
     "@hk/contracts": "workspace:*",
     "@hk/i18n": "workspace:*",
@@ -21,6 +24,7 @@
     "@hk/zone-c": "workspace:*",
     "expo": "~53.0.27",
     "expo-constants": "~17.1.8",
+    "expo-font": "~13.3.2",
     "expo-secure-store": "~14.2.4",
     "expo-status-bar": "~2.2.3",
     "react": "19.0.0",

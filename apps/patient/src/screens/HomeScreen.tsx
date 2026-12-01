@@ -1,15 +1,22 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
-import { MODULE_LABELS_FR } from "@hk/i18n";
-import { t } from "@hk/i18n";
-import { AGE_THEMES, isRtl } from "@hk/ui";
+import { MODULE_LABELS, t } from "@hk/i18n";
+import { color, radius, space } from "@hk/ui";
+import { Button, Card, Page, SimLabel, Tag, Txt, patientUi } from "@hk/ui/native";
 import { homeSections } from "../lib/home";
 import { zones } from "../zones";
+import { EmergencyButton, EmergencySheet } from "../components/EmergencySheet";
+
+/** Date in the patient's language, with Western digits 0 to 9 in every language (PRODUCT.md). */
+const today = (locale: string) =>
+  new Date().toLocaleDateString(locale === "fr" ? "fr-FR" : "ar-TN-u-nu-latn", { weekday: "long", day: "numeric", month: "long" });
 
 /**
- * Lists only the modules the doctor switched on, sized for the patient's age band.
- * A tile opens its zone's screen (declared in the zone manifest's patientRoutes);
- * until a zone ships one, its modules show "coming soon".
+ * Home. Answers "what do I do today?" first, then lists only the modules the doctor switched on,
+ * grouped by zone and named in the patient's language. Sized for the age band; mirrored for RTL.
+ * A tile opens its zone's screen (declared in the zone manifest's patientRoutes); until a zone
+ * ships one, its modules say "coming soon".
  */
 export function HomeScreen({
   ctx,
@@ -21,51 +28,113 @@ export function HomeScreen({
   onLogout: () => void;
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
-  const theme = AGE_THEMES[ageBand];
-  const rtl = isRtl(locale);
-  const fs = (n: number) => n * theme.fontScale;
+  const ui = patientUi(locale, ageBand);
+  const L = (k: Parameters<typeof t>[1], vars?: Record<string, number>) => t(locale, k, vars);
   const sections = homeSections(zones, ctx.enabledModules);
+  const ready = sections.flatMap((s) => s.modules).filter((m) => m.path);
+  const firstName = displayName.split(" ")[0] ?? displayName;
+  const [sos, setSos] = useState(false);
+  const row = ui.rtl ? "row-reverse" : "row";
 
   return (
-    <ScrollView contentContainerStyle={styles.wrap}>
-      <Text style={[styles.sim, rtl && styles.rtl]}>{t(locale, "common.simulated")}</Text>
-      <Text style={[styles.title, { fontSize: fs(26) }, rtl && styles.rtl]}>{t(locale, "home.title")}</Text>
-      <Text style={[styles.muted, { fontSize: fs(15) }, rtl && styles.rtl]}>{displayName}</Text>
-      {sections.length === 0 && <Text style={[styles.muted, rtl && styles.rtl]}>{t(locale, "home.empty")}</Text>}
-      {sections.map((s) => (
-        <View key={s.zone} style={styles.section}>
-          {s.modules.map((m) => (
-            <Pressable
-              key={m.moduleId}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !m.path }}
-              disabled={!m.path}
-              onPress={() => m.path && onOpen(m.path)}
-              style={[styles.tile, { minHeight: theme.minTouch }, !m.path && styles.soon]}
-            >
-              {/* Module names are French for now; Arabic and Darija labels come with each zone's strings. */}
-              <Text style={[styles.tileText, { fontSize: fs(17) }]}>{MODULE_LABELS_FR[m.moduleId]}</Text>
-              {!m.path && <Text style={[styles.muted, { fontSize: fs(13) }]}>{t(locale, "home.soon")}</Text>}
-            </Pressable>
-          ))}
+    <>
+      <View style={[styles.top, { flexDirection: row }]}>
+        <SimLabel ui={ui} text={L("common.simulated")} />
+        <EmergencyButton ui={ui} onPress={() => setSos(true)} />
+      </View>
+      <Page>
+        <View style={{ gap: space.xxs }}>
+          <Txt ui={ui} variant="h1">{`${L("home.greeting")} ${firstName}`}</Txt>
+          <Txt ui={ui} tone="muted">{today(locale)}</Txt>
         </View>
-      ))}
-      <Pressable accessibilityRole="button" onPress={onLogout} style={[styles.logout, { minHeight: theme.minTouch }]}>
-        <Text style={{ fontSize: fs(15), color: "#1f6feb" }}>{t(locale, "common.logout")}</Text>
-      </Pressable>
-    </ScrollView>
+
+        <Card tone="primary" style={{ gap: space.sm }}>
+          <Txt ui={ui} variant="h2" tone="onPrimary">{L("home.today")}</Txt>
+          {ready.length === 0 ? (
+            <Txt ui={ui} tone="onPrimary">{L("home.today-empty")}</Txt>
+          ) : (
+            ready.slice(0, ui.showPictograms ? 1 : 3).map((m) => (
+              <Pressable
+                key={m.moduleId}
+                accessibilityRole="button"
+                onPress={() => onOpen(m.path!)}
+                style={({ pressed }) => [styles.todayItem, { minHeight: ui.minTouch, flexDirection: row }, pressed && { opacity: 0.85 }]}
+              >
+                <Txt ui={ui} variant="label" style={{ flex: 1 }}>{MODULE_LABELS[locale][m.moduleId]}</Txt>
+                <Txt ui={ui} variant="h3" tone="primary">{ui.rtl ? "‹" : "›"}</Txt>
+              </Pressable>
+            ))
+          )}
+          {sections.length > 0 && (
+            <Txt ui={ui} variant="small" tone="onPrimary" style={{ opacity: 0.9 }}>
+              {L("home.today-count", { n: ctx.enabledModules.length })}
+            </Txt>
+          )}
+        </Card>
+
+        {sections.length === 0 ? (
+          <Card>
+            <Txt ui={ui} tone="inkSoft">{L("home.empty")}</Txt>
+          </Card>
+        ) : (
+          <View style={{ gap: space.lg, marginTop: space.xs }}>
+            <Txt ui={ui} variant="h2">{L("home.modules")}</Txt>
+            {sections.map((s) => (
+              <View key={s.zone} style={{ gap: space.xs }} accessibilityRole="list">
+                <Txt ui={ui} variant="label" tone="muted">{L(`home.zone.${s.zone}`)}</Txt>
+                <View style={styles.group}>
+                  {s.modules.map((m, i) => (
+                    <Pressable
+                      key={m.moduleId}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !m.path }}
+                      accessibilityHint={m.path ? undefined : L("home.soon")}
+                      disabled={!m.path}
+                      onPress={() => m.path && onOpen(m.path)}
+                      style={({ pressed }) => [
+                        styles.tile,
+                        { minHeight: ui.minTouch + 8, flexDirection: row },
+                        i > 0 && styles.tileDivider,
+                        pressed && { backgroundColor: color.primarySoft },
+                      ]}
+                    >
+                      <Txt ui={ui} variant="label" tone={m.path ? "ink" : "inkSoft"} style={{ flex: 1 }}>
+                        {MODULE_LABELS[locale][m.moduleId]}
+                      </Txt>
+                      {m.path ? (
+                        <Txt ui={ui} variant="h3" tone="primary">{ui.rtl ? "‹" : "›"}</Txt>
+                      ) : (
+                        <Tag ui={ui} text={L("home.soon")} />
+                      )}
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View style={{ marginTop: space.lg }}>
+          <Button ui={ui} variant="ghost" label={L("common.logout")} onPress={onLogout} />
+        </View>
+      </Page>
+      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, gap: 10, maxWidth: 560, width: "100%", alignSelf: "center" },
-  sim: { color: "#9a6700", fontSize: 13 },
-  title: { fontWeight: "700" },
-  muted: { color: "#5b6475" },
-  rtl: { writingDirection: "rtl", textAlign: "right" },
-  section: { gap: 8, marginTop: 8 },
-  tile: { borderWidth: 1, borderColor: "#d9dde5", backgroundColor: "#fff", borderRadius: 10, padding: 14, justifyContent: "center" },
-  soon: { opacity: 0.6 },
-  tileText: { fontWeight: "600", color: "#1d2433" },
-  logout: { alignItems: "center", justifyContent: "center", marginTop: 16 },
+  top: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xs,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+  },
+  todayItem: { alignItems: "center", gap: space.sm, backgroundColor: color.surface, borderRadius: radius.control, paddingHorizontal: space.md },
+  group: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, overflow: "hidden" },
+  tile: { alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
+  tileDivider: { borderTopWidth: 1, borderTopColor: color.line },
 });

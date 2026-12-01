@@ -1,4 +1,4 @@
-import type { ModuleId } from "@hk/contracts";
+import type { Locale, ModuleId } from "@hk/contracts";
 
 /** Doctor-facing module names (French), from the ideation PDF cards. */
 export const MODULE_LABELS_FR: Record<ModuleId, string> = {
@@ -36,3 +36,55 @@ export const ZONE_LABELS_FR = {
   b: "B · Soins et traitement",
   c: "C · Hygiène de vie et alimentation",
 } as const;
+
+/**
+ * Patient-facing module names, in the patient's language. DRAFT: Arabic and Darija need a native
+ * speaker and the med student before the demo. French reuses the doctor labels without
+ * "(optionnel)" / "(repli)", which only matter to the doctor.
+ */
+const MODULE_LABELS_AR: Record<ModuleId, string> = {
+  "a.symptom-form": "استمارة الأعراض",
+  "a.daily-checkin": "متابعة يومية في دقيقة",
+  "a.side-effect-questions": "أسئلة عن الأعراض الجانبية",
+  "a.glucose-postprandial": "السكر بعد الأكل",
+  "a.lab-scan": "تصوير التحاليل",
+  "a.doctor-question": "سؤال لطبيبي",
+  "a.nocturnal-hypo": "هبوط السكر في الليل",
+  "b.prescription": "خطة العلاج",
+  "b.dose-of-day": "دواء اليوم",
+  "b.taper-calendar": "رزنامة تخفيض الدواء",
+  "b.reminders": "التذكير",
+  "b.adherence": "متابعة أخذ الدواء",
+  "b.side-effects": "أعراض جانبية للمراقبة",
+  "b.injection-sites": "أماكن الحقن",
+  "b.dont-stop": "لا توقف الدواء من نفسك",
+  "b.emergency-card": "بطاقة الطوارئ للكورتيزون",
+  "b.sick-day-plan": "خطة يوم المرض",
+  "b.prescription-photo": "صورة الوصفة",
+  "c.doctor-goals": "أهداف طبيبي",
+  "c.nutrition-checklist": "قائمة الأكل اليومية",
+  "c.meal-log": "وجباتي",
+  "c.calories-needs": "السعرات والحاجيات",
+  "c.activity": "النشاط البدني",
+  "c.uv-reminder": "الحماية من الشمس",
+  "c.alarms": "التنبيهات والحدود",
+  "c.meal-tips": "نصائح للأكل",
+  "c.fatigue-tips": "نصائح للتعب",
+};
+
+const MODULE_LABELS_TN: Record<ModuleId, string> = {
+  ...MODULE_LABELS_AR,
+  "a.doctor-question": "سؤال للطبيب متاعي",
+  "b.dose-of-day": "دوا اليوم",
+  "b.dont-stop": "ما تحبسش الدوا وحدك",
+  "c.doctor-goals": "أهداف الطبيب متاعي",
+  "c.meal-log": "الماكلة متاعي",
+};
+
+const stripDoctorNote = (s: string) => s.replace(/\s*\((optionnel|repli)\)$/, "");
+
+export const MODULE_LABELS: Record<Locale, Record<ModuleId, string>> = {
+  fr: Object.fromEntries(Object.entries(MODULE_LABELS_FR).map(([k, v]) => [k, stripDoctorNote(v)])) as Record<ModuleId, string>,
+  ar: MODULE_LABELS_AR,
+  "ar-TN": MODULE_LABELS_TN,
+};

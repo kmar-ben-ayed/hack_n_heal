@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { View } from "react-native";
 import type { ActivateResponse, PatientSessionResponse } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
-import { AGE_THEMES, isRtl } from "@hk/ui";
+import { space } from "@hk/ui";
+import { Button, Page, TextField, Txt, patientUi } from "@hk/ui/native";
 import { PatientApiError, type createPatientApi } from "../lib/api";
 import { credentialsProblem } from "../lib/credentials";
-import { formStyles as styles } from "./LoginScreen";
+import { BrandMark } from "../components/BrandMark";
 
 /**
  * Right after the code: the doctor already created the account (form or scanned fiche), so the
@@ -20,8 +21,7 @@ export function AccountScreen(props: {
   onExpired: () => void;
 }) {
   const { locale, ageBand, displayName } = props.setup.context.patient;
-  const rtl = isRtl(locale);
-  const fs = (n: number) => n * AGE_THEMES[ageBand].fontScale;
+  const ui = patientUi(locale, ageBand);
   const reset = props.setup.accountEmail !== null;
   const [email, setEmail] = useState(props.setup.accountEmail ?? "");
   const [password, setPassword] = useState("");
@@ -46,48 +46,56 @@ export function AccountScreen(props: {
     }
   }
 
-  const input = [styles.input, { fontSize: fs(18) }, rtl && { textAlign: "right" as const }];
+  // Which field the error belongs to, so it shows under that field.
+  const onConfirm = error === "account.error.mismatch";
+  const onEmail = error === "account.error.email-taken";
+
   return (
-    <View style={styles.wrap}>
-      <Text style={[styles.title, { fontSize: fs(26) }]}>{L("account.title")}</Text>
-      <Text style={[styles.body, { fontSize: fs(17) }, rtl && styles.rtl]}>{displayName}</Text>
-      <Text style={[styles.body, { fontSize: fs(16) }, rtl && styles.rtl]}>{L(reset ? "account.reset-body" : "account.body")}</Text>
-      <TextInput
-        accessibilityLabel={L("login.email")}
-        placeholder={L("login.email")}
+    <Page centered maxWidth={480}>
+      <BrandMark />
+      <View style={{ gap: space.xs }}>
+        <Txt ui={ui} variant="h1">{L("account.title")}</Txt>
+        <Txt ui={ui} variant="label" tone="primary">{displayName}</Txt>
+        <Txt ui={ui} tone="inkSoft">{L(reset ? "account.reset-body" : "account.body")}</Txt>
+      </View>
+      <TextField
+        ui={ui}
+        label={L("login.email")}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
         textContentType="username"
-        style={input}
+        error={onEmail ? L(error!) : null}
       />
-      <TextInput
-        accessibilityLabel={L("login.password")}
-        placeholder={L("login.password")}
+      <TextField
+        ui={ui}
+        label={L("login.password")}
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
+        secure
+        showLabel={L("login.show")}
+        hideLabel={L("login.hide")}
         autoComplete="new-password"
         textContentType="newPassword"
-        style={input}
+        hint={L("account.password-hint")}
       />
-      <TextInput
-        accessibilityLabel={L("account.confirm")}
-        placeholder={L("account.confirm")}
+      <TextField
+        ui={ui}
+        label={L("account.confirm")}
         value={confirm}
         onChangeText={setConfirm}
-        secureTextEntry
+        secure
+        showLabel={L("login.show")}
+        hideLabel={L("login.hide")}
         autoComplete="new-password"
         textContentType="newPassword"
-        style={input}
+        onSubmitEditing={submit}
+        error={onConfirm ? L(error!) : null}
       />
-      <Text style={[styles.muted, rtl && styles.rtl]}>{L("account.password-hint")}</Text>
-      {error && <Text style={[styles.error, rtl && styles.rtl]}>{L(error)}</Text>}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={submit} style={[styles.button, { minHeight: AGE_THEMES[ageBand].minTouch }, busy && styles.disabled]}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.buttonText, { fontSize: fs(18) }]}>{L("account.submit")}</Text>}
-      </Pressable>
-    </View>
+      {error && !onConfirm && !onEmail && <Txt ui={ui} variant="small" tone="danger" accessibilityRole="alert">{L(error)}</Txt>}
+      <Button ui={ui} label={L("account.submit")} onPress={submit} busy={busy} />
+    </Page>
   );
 }
