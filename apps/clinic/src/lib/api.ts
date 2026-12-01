@@ -32,6 +32,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
   });
+  // An expired or revoked session: back to the login page instead of an error on every screen.
+  if (res.status === 401 && token && !path.endsWith("/login")) {
+    session.clear();
+    window.location.assign("/login");
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.error ?? "error");
