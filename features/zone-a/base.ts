@@ -7,7 +7,7 @@ import type { ZoneManifest } from "@hk/contracts";
  */
 export const baseManifest: ZoneManifest = {
   id: "zone-a",
-  enabled: false,
+  enabled: true,
   profiles: ["lupus", "rheumatoid-arthritis", "diabetes-t1", "diabetes-t2", "corticotherapy"],
   ageBands: ["child", "teen", "adult", "senior"],
   patientRoutes: [],
