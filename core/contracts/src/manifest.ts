@@ -24,6 +24,7 @@ export interface ZoneManifest<PatientC = unknown, ClinicC = unknown, Router = un
   ageBands: AgeBand[];
   patientRoutes: ZoneRoute<PatientC>[];
   clinicRoutes: ZoneRoute<ClinicC>[];
+  /** A `ZoneApiRouter` from @hk/auth: `(services) => FastifyPlugin`, mounted at /<zone-id>. */
   apiRouter?: Router;
   getSummaryItems?: (patientId: PatientId, period: SummaryPeriod) => Promise<SummaryItem[]>;
 }

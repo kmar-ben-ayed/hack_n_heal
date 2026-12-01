@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import {
@@ -28,13 +28,8 @@ import {
   setPatientCredentials,
   verifyPatientLogin,
 } from "./patients.js";
-import { createSession, deleteSession, deleteSessionsOf, resolveSession, type Role, type Session } from "./sessions.js";
-
-declare module "fastify" {
-  interface FastifyRequest {
-    session?: Session;
-  }
-}
+import { createSession, deleteSession, deleteSessionsOf } from "./sessions.js";
+import { requireRole as requireRoleFor } from "./zone.js";
 
 const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
 
@@ -49,12 +44,7 @@ const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Beare
  */
 export function coreAuthRoutes(db: Db) {
   return async function (app: FastifyInstance) {
-    const requireRole = (role: Role) => async (req: FastifyRequest, reply: FastifyReply) => {
-      const token = bearer(req);
-      const session = token ? await resolveSession(db, token) : null;
-      if (!session || session.role !== role) return reply.code(401).send({ error: "unauthorized" });
-      req.session = session;
-    };
+    const requireRole = (role: Parameters<typeof requireRoleFor>[1]) => requireRoleFor(db, role);
     const doctorOnly = { preHandler: requireRole("doctor") };
     const patientOnly = { preHandler: requireRole("patient") };
     const setupOnly = { preHandler: requireRole("patient-setup") };
