@@ -15,6 +15,13 @@
       "when": 1796126083539,
       "tag": "0001_core_journal_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796127822042,
+      "tag": "0002_core_activation_codes",
+      "breakpoints": true
     }
   ]
 }

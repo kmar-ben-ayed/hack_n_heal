@@ -56,3 +56,19 @@ export const journalEntries = core.table(
     index("journal_type_idx").on(t.type),
   ],
 );
+
+/**
+ * One-time activation codes (PDF part 0). The doctor gets one when creating a patient;
+ * the patient types it once. Single use, expires, and issuing a new code ends the old one.
+ */
+export const activationCodes = core.table(
+  "activation_codes",
+  {
+    code: text("code").primaryKey(),
+    patientId: uuid("patient_id").notNull().references(() => patients.id),
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, precision: 3 }),
+  },
+  (t) => [index("activation_codes_patient_idx").on(t.patientId)],
+);
