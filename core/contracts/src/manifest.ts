@@ -27,3 +27,21 @@ export interface ZoneManifest<PatientC = unknown, ClinicC = unknown, Router = un
   apiRouter?: Router;
   getSummaryItems?: (patientId: PatientId, period: SummaryPeriod) => Promise<SummaryItem[]>;
 }
+
+/**
+ * The routes to mount for this patient: zones that are enabled on main, and only screens
+ * whose module the doctor switched on. Used by both app shells.
+ */
+export function routesFor<R extends ZoneRoute>(
+  manifests: readonly ZoneManifest[],
+  enabledModules: readonly ModuleId[],
+  side: "patient" | "clinic",
+): { zone: ZoneManifest["id"]; route: R }[] {
+  return manifests
+    .filter((m) => m.enabled)
+    .flatMap((m) =>
+      (side === "patient" ? m.patientRoutes : m.clinicRoutes)
+        .filter((r) => enabledModules.includes(r.moduleId))
+        .map((route) => ({ zone: m.id, route: route as R })),
+    );
+}

@@ -1,2 +1,2 @@
 // Strings for ar, fr, ar-TN (Darija). Each zone adds its keys under its own prefix: "a.", "b.", "c.".
-export {};
+export { MODULE_LABELS_FR, ZONE_LABELS_FR } from "./modules.js";
