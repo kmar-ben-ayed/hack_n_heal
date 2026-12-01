@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { QuestionnaireResponse, Question } from "../contracts.js";
 
-// Node has no AsyncStorage: the phone modules get an in-memory store instead.
-vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }));
 
 const { enqueue, flushOutbox, pendingResponses } = await import("../patient/outbox.js");
 const { prefetchCandidates } = await import("../patient/prefetch.js");
