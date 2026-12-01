@@ -2,12 +2,33 @@
   "name": "@hk/app-patient",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "scripts": { "typecheck": "tsc -p ." },
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web",
+    "android": "expo start --android",
+    "export:web": "expo export --platform web",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "vitest run"
+  },
   "dependencies": {
+    "@expo/metro-runtime": "~5.0.5",
     "@hk/contracts": "workspace:*",
+    "@hk/i18n": "workspace:*",
+    "@hk/ui": "workspace:*",
     "@hk/zone-a": "workspace:*",
     "@hk/zone-b": "workspace:*",
-    "@hk/zone-c": "workspace:*"
+    "@hk/zone-c": "workspace:*",
+    "expo": "~53.0.27",
+    "expo-constants": "~17.1.8",
+    "expo-secure-store": "~14.2.4",
+    "expo-status-bar": "~2.2.3",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-native": "0.79.7",
+    "react-native-web": "~0.20.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.10"
   }
 }
