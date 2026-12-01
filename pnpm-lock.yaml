@@ -279,7 +279,7 @@ importers:
         version: link:../../core/ui
       drizzle-orm:
         specifier: ^0.38.3
-        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
       fastify:
         specifier: ^5.2.0
         version: 5.12.8
