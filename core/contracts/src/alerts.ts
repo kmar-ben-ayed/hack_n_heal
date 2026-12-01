@@ -34,3 +34,23 @@ export const AlertDecision = z.object({
   notifyCaregiver: z.boolean(),
 });
 export type AlertDecision = z.infer<typeof AlertDecision>;
+
+/**
+ * A threshold rule configured by the doctor in the clinic app (or a med-reviewed default
+ * in core/safety/rules). Zones reference it by `ruleId` in an AlertCandidate; only
+ * core/safety evaluates it. The app never invents thresholds.
+ */
+export const ThresholdBand = z
+  .object({ above: z.number().optional(), below: z.number().optional(), level: EscalationLevel })
+  .refine((b) => b.above !== undefined || b.below !== undefined, "a band needs above or below");
+export const ThresholdRule = z.object({
+  id: z.string().min(1),
+  patientId: PatientId.optional(), // absent = default rule
+  metric: z.string().min(1),
+  /** Every matching band is checked; the highest level wins. */
+  bands: z.array(ThresholdBand).min(1),
+  /** Level used when the value is missing. Missing information escalates (PDF), so never 0. */
+  levelIfMissing: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  setBy: z.enum(["doctor", "reviewed-default"]),
+});
+export type ThresholdRule = z.infer<typeof ThresholdRule>;

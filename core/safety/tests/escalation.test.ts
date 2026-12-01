@@ -10,6 +10,7 @@ const rule: ThresholdRule = {
     { below: 54, level: 3 },
   ],
   levelIfMissing: 1,
+  setBy: "reviewed-default",
 };
 const base = {
   zone: "zone-a" as const,

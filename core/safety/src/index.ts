@@ -1,17 +1,6 @@
-import type { AlertCandidate, AlertDecision, EscalationLevel } from "@hk/contracts";
+import type { AlertCandidate, AlertDecision, EscalationLevel, ThresholdRule } from "@hk/contracts";
 
-/**
- * A doctor-configured threshold rule. Values come from the doctor (clinic app) or
- * from med-reviewed defaults in core/safety/rules. The app never invents thresholds.
- */
-export interface ThresholdRule {
-  id: string;
-  metric: string;
-  /** Every matching band is checked; the highest level wins. */
-  bands: { above?: number; below?: number; level: EscalationLevel }[];
-  /** Level used when the value is missing. PDF: missing information escalates. */
-  levelIfMissing: EscalationLevel;
-}
+export type { ThresholdRule };
 
 const MESSAGE: Record<EscalationLevel, string> = {
   0: "safety.recorded",
@@ -32,7 +21,7 @@ export function evaluate(candidate: AlertCandidate, rule: ThresholdRule): AlertD
   const value = candidate.observation.value;
   let level: EscalationLevel = 0;
   if (value === null) {
-    level = escalate(level, rule.levelIfMissing === 0 ? 1 : rule.levelIfMissing);
+    level = escalate(level, rule.levelIfMissing);
   } else {
     for (const band of rule.bands) {
       const hit =

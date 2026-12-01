@@ -7,3 +7,8 @@ export * from "./journal.js";
 export * from "./summary.js";
 export * from "./alerts.js";
 export * from "./manifest.js";
+export * from "./patient.js";
+export * from "./context.js";
+
+/** Bump only for breaking changes, agreed by Kmar and the zone owners (docs/decisions/0002). */
+export const CONTRACTS_VERSION = 1;
