@@ -1,0 +1,91 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, eq } from "drizzle-orm";
+import {
+  CreatePatientRequest,
+  ModuleId,
+  Patient,
+  type DoctorId,
+  type PatientId,
+  type PatientWithModules,
+} from "@hk/contracts";
+import { doctors, patientModules, patients, type Db } from "@hk/db";
+import { hashPassword } from "./password.js";
+import { defaultModulesFor } from "./profiles.js";
+
+const toPatient = (r: typeof patients.$inferSelect): Patient =>
+  Patient.parse({
+    id: r.id,
+    displayName: r.displayName,
+    ageBand: r.ageBand,
+    locale: r.locale,
+    profiles: r.profiles,
+    doctorId: r.doctorId,
+    simulated: r.simulated,
+  });
+
+async function modulesOf(db: Db, patientId: string): Promise<ModuleId[]> {
+  const rows = await db
+    .select({ moduleId: patientModules.moduleId })
+    .from(patientModules)
+    .where(eq(patientModules.patientId, patientId))
+    .orderBy(asc(patientModules.moduleId));
+  return rows.map((r) => ModuleId.parse(r.moduleId));
+}
+
+/** Creates a patient for this doctor. The disease profiles come from the doctor, never from the app. */
+export async function createPatient(db: Db, doctorId: DoctorId, input: CreatePatientRequest, simulated = true) {
+  const req = CreatePatientRequest.parse(input);
+  const id = randomUUID();
+  await db.insert(patients).values({
+    id,
+    doctorId,
+    displayName: req.displayName,
+    ageBand: req.ageBand,
+    locale: req.locale,
+    profiles: req.profiles,
+    simulated,
+  });
+  await setModules(db, id as PatientId, req.modules ?? defaultModulesFor(req.profiles));
+  return (await getPatientWithModules(db, id as PatientId))!;
+}
+
+export async function setModules(db: Db, patientId: PatientId, enabled: ModuleId[]): Promise<void> {
+  const unique = [...new Set(enabled.map((m) => ModuleId.parse(m)))];
+  await db.transaction(async (tx) => {
+    await tx.delete(patientModules).where(eq(patientModules.patientId, patientId));
+    if (unique.length) await tx.insert(patientModules).values(unique.map((moduleId) => ({ patientId, moduleId })));
+  });
+}
+
+export async function getPatientWithModules(db: Db, patientId: PatientId): Promise<PatientWithModules | null> {
+  const [row] = await db.select().from(patients).where(eq(patients.id, patientId));
+  if (!row) return null;
+  return { patient: toPatient(row), enabledModules: await modulesOf(db, patientId) };
+}
+
+/** Returns the patient only if this doctor created it. */
+export async function getPatientForDoctor(db: Db, doctorId: string, patientId: string) {
+  const [row] = await db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(and(eq(patients.id, patientId), eq(patients.doctorId, doctorId)));
+  return row ? getPatientWithModules(db, row.id as PatientId) : null;
+}
+
+export async function listPatients(db: Db, doctorId: string): Promise<PatientWithModules[]> {
+  const rows = await db.select().from(patients).where(eq(patients.doctorId, doctorId)).orderBy(asc(patients.createdAt));
+  return Promise.all(rows.map(async (r) => ({ patient: toPatient(r), enabledModules: await modulesOf(db, r.id) })));
+}
+
+/** Creates or updates the demo doctor account. Demo only: not production authentication. */
+export async function ensureDemoDoctor(db: Db, opts: { email: string; password: string; displayName?: string }) {
+  const passwordHash = await hashPassword(opts.password);
+  const [existing] = await db.select().from(doctors).where(eq(doctors.email, opts.email));
+  if (existing) {
+    await db.update(doctors).set({ passwordHash }).where(eq(doctors.id, existing.id));
+    return existing.id as DoctorId;
+  }
+  const id = randomUUID();
+  await db.insert(doctors).values({ id, displayName: opts.displayName ?? "Dr Démo", email: opts.email, passwordHash });
+  return id as DoctorId;
+}

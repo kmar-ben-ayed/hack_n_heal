@@ -10,6 +10,9 @@ export const core = pgSchema("core");
 export const doctors = core.table("doctors", {
   id: uuid("id").primaryKey(),
   displayName: text("display_name").notNull(),
+  /** Demo login only (task 3). Not production authentication. */
+  email: text("email").unique(),
+  passwordHash: text("password_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -71,4 +74,17 @@ export const activationCodes = core.table(
     usedAt: timestamp("used_at", { withTimezone: true, precision: 3 }),
   },
   (t) => [index("activation_codes_patient_idx").on(t.patientId)],
+);
+
+/** Login sessions for doctors and activated patients. Only a hash of the token is stored. */
+export const sessions = core.table(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    role: text("role").$type<"doctor" | "patient">().notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+  },
+  (t) => [index("sessions_subject_idx").on(t.subjectId)],
 );
