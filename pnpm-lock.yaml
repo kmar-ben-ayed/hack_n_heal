@@ -167,6 +167,9 @@ importers:
       '@hk/db':
         specifier: workspace:*
         version: link:../db
+      '@hk/journal':
+        specifier: workspace:*
+        version: link:../journal
       drizzle-orm:
         specifier: ^0.38.3
         version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)

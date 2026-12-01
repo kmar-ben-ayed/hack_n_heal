@@ -28,3 +28,4 @@ export {
 export { defaultModulesFor } from "./profiles.js";
 export { createSession, deleteSession, deleteSessionsOf, resolveSession, type Role, type Session } from "./sessions.js";
 export { hashPassword, verifyPassword } from "./password.js";
+export { createZoneServices, requireRole, type ZoneApiRouter, type ZoneServices } from "./zone.js";
