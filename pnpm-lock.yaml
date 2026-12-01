@@ -4,6 +4,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@types/react': ~19.0.10
+  '@types/react-dom': ~19.0.2
+
 importers:
 
   .:
@@ -101,11 +105,11 @@ importers:
         version: 19.0.0(react@19.0.0)
     devDependencies:
       '@types/react':
-        specifier: ^19.0.2
-        version: 19.3.3
+        specifier: ~19.0.10
+        version: 19.0.14
       '@types/react-dom':
-        specifier: ^19.0.2
-        version: 19.3.0(@types/react@19.3.3)
+        specifier: ~19.0.2
+        version: 19.0.6(@types/react@19.0.14)
 
   apps/patient:
     dependencies:
@@ -169,7 +173,7 @@ importers:
         version: link:../db
       drizzle-orm:
         specifier: ^0.38.3
-        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
       fastify:
         specifier: ^5.2.0
         version: 5.12.8
@@ -190,7 +194,7 @@ importers:
         version: link:../contracts
       drizzle-orm:
         specifier: ^0.38.3
-        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
       postgres:
         specifier: ^3.4.5
         version: 3.4.10
@@ -218,7 +222,7 @@ importers:
         version: link:../db
       drizzle-orm:
         specifier: ^0.38.3
-        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
 
   core/safety:
     dependencies:
@@ -1866,7 +1870,7 @@ packages:
     resolution: {integrity: sha512-CPJ995n1WIyi7KeLj+/aeFCe6MWQrRRXfMvBnc7XP4noSa4WEJfH8Zcvl/iWYVxrQdIaInadoiYLakeSflz5jg==}
     engines: {node: '>=18'}
     peerDependencies:
-      '@types/react': ^19.0.0
+      '@types/react': ~19.0.10
       react: '*'
       react-native: '*'
     peerDependenciesMeta:
@@ -2081,16 +2085,13 @@ packages:
   '@types/node@22.20.7':
     resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
 
-  '@types/react-dom@19.3.0':
-    resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
+  '@types/react-dom@19.0.6':
+    resolution: {integrity: sha512-lo6MuY+rFr8kIiFnr+7TzO+Av0wUPcEcepiPV4epGP0eTQpkDfp9czudg73isV8UxKauCUNlL1N8fXhcnx4iBw==}
     peerDependencies:
-      '@types/react': ^19.3.0
+      '@types/react': ~19.0.10
 
   '@types/react@19.0.14':
     resolution: {integrity: sha512-ixLZ7zG7j1fM0DijL9hDArwhwcCb4vqmePgwtV0GfnkHRSCUEv4LvzarcTdhoqgyMznUx/EhoTUv31CKZzkQlw==}
-
-  '@types/react@19.3.3':
-    resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
   '@types/stack-utils@2.0.3':
     resolution: {integrity: sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw==}
@@ -2789,7 +2790,7 @@ packages:
       '@tidbcloud/serverless': '*'
       '@types/better-sqlite3': '*'
       '@types/pg': '*'
-      '@types/react': '>=18'
+      '@types/react': ~19.0.10
       '@types/sql.js': '*'
       '@vercel/postgres': '>=0.8.0'
       '@xata.io/client': '*'
@@ -4127,7 +4128,7 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
     peerDependencies:
-      '@types/react': ^19.0.0
+      '@types/react': ~19.0.10
       react: ^19.0.0
     peerDependenciesMeta:
       '@types/react':
@@ -6641,15 +6642,11 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/react-dom@19.3.0(@types/react@19.3.3)':
+  '@types/react-dom@19.0.6(@types/react@19.0.14)':
     dependencies:
-      '@types/react': 19.3.3
+      '@types/react': 19.0.14
 
   '@types/react@19.0.14':
-    dependencies:
-      csstype: 3.2.4
-
-  '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
 
@@ -7339,10 +7336,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  drizzle-orm@0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0):
+  drizzle-orm@0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0):
     optionalDependencies:
       '@electric-sql/pglite': 0.2.17
-      '@types/react': 19.3.3
+      '@types/react': 19.0.14
       postgres: 3.4.10
       react: 19.0.0
 
