@@ -24,3 +24,43 @@ describe("zone API helper", () => {
     await expect(down.get("/x")).rejects.toMatchObject({ status: 0, code: "network" });
   });
 });
+
+describe("live events", () => {
+  it("parses server-sent events, ignoring heartbeats, keeping the unfinished part", async () => {
+    const { parseSse } = await import("../src/index.js");
+    const { events, rest } = parseSse(': ping\n\nevent: response\ndata: {"entryId":"e1"}\n\nevent: que');
+    expect(events).toEqual([{ type: "response", data: { entryId: "e1" } }]);
+    expect(rest).toBe("event: que");
+  });
+
+  it("streams events with the token, and stops cleanly", async () => {
+    const enc = new TextEncoder();
+    let seenAuth = "";
+    const f = (async (_url: string, init: RequestInit) => {
+      seenAuth = (init.headers as Record<string, string>).authorization ?? "";
+      const body = new ReadableStream({
+        start(c) {
+          c.enqueue(enc.encode('event: changed\ndata: {"n":1}\n\n'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    const api = createZoneApi("http://api.test", () => "tok", f);
+    const got: unknown[] = [];
+    const stop = api.events("/zone-a/events", (e) => got.push(e));
+    await new Promise((r) => setTimeout(r, 30));
+    stop();
+    expect(seenAuth).toBe("Bearer tok");
+    expect(got).toEqual([{ type: "changed", data: { n: 1 } }]);
+  });
+
+  it("falls back to polling where the response cannot be streamed", async () => {
+    const f = (async () => ({ ok: true, status: 200, body: null }) as unknown as Response) as unknown as typeof fetch;
+    const got: string[] = [];
+    const stop = createZoneApi("http://api.test", () => null, f).events("/x", (e) => got.push(e.type), { pollMs: 10 });
+    await new Promise((r) => setTimeout(r, 35));
+    stop();
+    expect(got.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(got)).toEqual(new Set(["poll"]));
+  });
+});
