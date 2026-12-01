@@ -272,6 +272,8 @@ export const NemotronInput = z.object({
   templateId: TemplateId,
   history: z.array(z.object({ topic: Topic, text_fr: z.string(), value: AnswerValue })),
   examples: z.array(z.lazy(() => ExampleQuestion)),
+  /** Earlier proposals in this step that the engine refused, and why, so the model can correct itself. */
+  refused: z.array(z.object({ text_fr: z.string().optional(), reason: z.string() })).default([]),
   passages: z.array(z.lazy(() => DiseasePassage)),
 });
 export type NemotronInput = z.infer<typeof NemotronInput>;
@@ -285,9 +287,11 @@ export const NemotronOutput = z.discriminatedUnion("done", [
       text_fr: z.string().trim().min(5).max(300),
       topic: Topic,
       answer: AnswerSpec,
-      exampleId: Slug.optional(),
+      // Optional provenance: models sometimes send null or a malformed id; the engine keeps it only if it exists.
+      exampleId: z.string().nullish().transform((v) => v ?? undefined),
       passageId: Slug,
-      reason: z.string().trim().min(1).max(300),
+      // Shown to the doctor; a long explanation is shortened rather than refused.
+      reason: z.string().trim().min(1).transform((r) => (r.length > 300 ? `${r.slice(0, 297)}…` : r)),
     }),
   }),
 ]);

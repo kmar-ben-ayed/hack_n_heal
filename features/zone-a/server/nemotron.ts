@@ -1,5 +1,5 @@
 import type { NemotronInput } from "../contracts.js";
-import type { QuestionGenerator } from "./engine.js";
+import { InvalidJson, type QuestionGenerator } from "./engine.js";
 import { extractJson, type ChatClient, type ChatMessage } from "./nvidia.js";
 
 const AGE_BAND_FR = { child: "un enfant", teen: "un adolescent", adult: "un adulte", senior: "une personne âgée" } as const;
@@ -9,8 +9,7 @@ const SEX_FR = { female: "une femme", male: "un homme" } as const;
  * The instructions Nemotron follows. The engine still checks every answer: these rules make good
  * output likely, the guardrails make bad output harmless.
  */
-export const SYSTEM_PROMPT = `detailed thinking off
-Tu aides un patient à décrire ce qu'il ressent pour que SON MÉDECIN le lise. Tu n'es pas médecin.
+export const SYSTEM_PROMPT = `Tu aides un patient à décrire ce qu'il ressent pour que SON MÉDECIN le lise. Tu n'es pas médecin.
 
 Ta tâche : proposer UNE seule question suivante, en français simple, qui demande un DÉTAIL sur ce que le patient vit.
 
@@ -19,6 +18,9 @@ Règles strictes :
 - Ne jamais rassurer ni conseiller (pas de "tout va bien", pas de conseil de traitement ou de dose).
 - Ne jamais nommer une maladie ou une complication dans la question.
 - Ne pas répéter une question déjà posée ; t'appuyer sur les réponses déjà données.
+- Varier les sujets : pas plus de deux questions sur le même thème ; couvrir d'abord les signes associés propres à la maladie.
+- Le type de réponse doit correspondre à la question (une question oui/non utilise "yes-no").
+- JSON strictement valide : pas de guillemets doubles à l'intérieur des textes (utilise « » ou l'apostrophe).
 - T'inspirer des questions d'exemple de l'étudiant en médecine et t'appuyer sur un passage de la documentation fournie.
 - Adapter les mots à l'âge du patient. Une question courte, qui se termine par "?".
 - Si les réponses suffisent déjà pour le médecin, répondre {"done": true}.
@@ -54,6 +56,9 @@ export function buildUserPrompt(input: NemotronInput): string {
     "",
     "Documentation (cite l'id du passage utilisé) :",
     ...input.passages.map((p) => `- (${p.id}) ${p.text_fr.replace(/\s+/g, " ")}`),
+    ...(input.refused.length
+      ? ["", "Propositions refusées pour cette étape (propose autre chose, en respectant les règles) :", ...input.refused.map((r) => `- ${r.text_fr ?? "(sans texte)"} -> refusée : ${r.reason}`)]
+      : []),
   ];
   return lines.join("\n");
 }
@@ -67,7 +72,12 @@ export function createNemotronGenerator(client: ChatClient): QuestionGenerator {
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: buildUserPrompt(input) },
       ];
-      return extractJson(await client.chat(messages, { temperature: 0.2, maxTokens: 600 }));
+      const reply = await client.chat(messages, { temperature: 0.2, maxTokens: 600 });
+      try {
+        return extractJson(reply);
+      } catch (e) {
+        return new InvalidJson(e instanceof Error ? e.message : String(e));
+      }
     },
   };
 }

@@ -121,7 +121,6 @@ describe("AI guardrails: a refused question ends the AI phase and the questionna
   it.each([
     ["invalid format", { done: false, question: { text_fr: "?" } }, /invalid format/],
     ["passage not in this patient's content", aiOutput({ passageId: "diabetes-t1-symptomes" }), /unknown passage/],
-    ["made-up example id", aiOutput({ exampleId: "invented" }), /unknown example/],
     ["not a question", aiOutput({ text_fr: "Décrivez votre douleur." }), /not a question/],
     ["banned phrase", aiOutput({ text_fr: "Tout va bien depuis hier, n'est-ce pas ?" }), /banned phrase/],
     ["suggests a cause", aiOutput({ text_fr: "Cette douleur pourrait être une poussée de lupus, depuis quand ?" }), /suggests a cause/],
@@ -133,11 +132,48 @@ describe("AI guardrails: a refused question ends the AI phase and the questionna
     expect(rejected[0]).toMatch(reason);
   });
 
+  it("retries once, telling the model why it was refused", async () => {
+    const gen = generator(aiOutput({ text_fr: "Tout va bien depuis hier ?" }), aiOutput(), { done: true });
+    const { asked, rejected } = await run({ generator: gen });
+    expect(asked.map((q) => q.origin)).toEqual(["static", "ai", "static"]);
+    expect(rejected).toEqual([]);
+    expect(gen.inputs[0]!.refused).toEqual([{ text_fr: "Tout va bien depuis hier ?", reason: "banned phrase: tout va bien" }]);
+  });
+
+  it("drops a made-up or null example id but keeps the grounded question", async () => {
+    for (const exampleId of ["invented", null]) {
+      const { asked } = await run({ generator: generator(aiOutput({ exampleId }), { done: true }) });
+      expect(asked.find((q) => q.origin === "ai")).toMatchObject({ ai: { exampleIds: [], passageIds: ["lupus-symptomes"] } });
+    }
+  });
+
+  it("retries after a reply that is not valid JSON", async () => {
+    const { InvalidJson } = await import("../server/engine.js");
+    const { asked, rejected } = await run({ generator: generator(new InvalidJson("Unexpected token"), aiOutput(), { done: true }) });
+    expect(asked.some((q) => q.origin === "ai")).toBe(true);
+    expect(rejected).toEqual([]);
+  });
+
+  it("rebuilds option ids the model wrote badly from their labels", async () => {
+    const answer = { type: "single", options: [{ id: "Oui", label: { fr: "Oui, souvent" } }, { id: "Oui", label: { fr: "Très rarement" } }] };
+    const { asked } = await run({ generator: generator(aiOutput({ answer }), { done: true }) });
+    const ai = asked.find((q) => q.origin === "ai")!;
+    expect(ai.answer.type === "single" && ai.answer.options.map((o) => o.id)).toEqual(["oui-souvent", "tres-rarement"]);
+  });
+
   it("refuses a question that was already asked", async () => {
     const same = aiOutput({ text_fr: "Sur 10, quelle est son intensité ?" });
     const { asked, rejected } = await run({ generator: generator(same) });
     expect(asked.some((q) => q.origin === "ai")).toBe(false);
-    expect(rejected[0]).toBe("already asked");
+    expect(rejected[0]).toMatch(/^already asked/);
+  });
+
+  it("also refuses a near-duplicate of an earlier question", async () => {
+    const first = aiOutput({ text_fr: "Avez-vous du mal à ouvrir des bocaux ou à tourner des clés aujourd'hui ?" });
+    const near = aiOutput({ text_fr: "Avez-vous du mal à ouvrir des bocaux ou à tourner des clés le matin ?" });
+    const { asked, rejected } = await run({ generator: generator(first, near, near) });
+    expect(asked.filter((q) => q.origin === "ai")).toHaveLength(1);
+    expect(rejected[0]).toMatch(/very similar/);
   });
 
   it("gives up on a slow model", async () => {

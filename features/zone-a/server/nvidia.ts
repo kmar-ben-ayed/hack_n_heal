@@ -4,11 +4,12 @@
  *   NVIDIA_API_KEY   required, never committed
  *   NEMOTRON_MODEL   optional, defaults to DEFAULT_NEMOTRON_MODEL
  *   NVIDIA_API_URL   optional, defaults to DEFAULT_NVIDIA_API_URL
+ *   NEMOTRON_THINKING  "1" to let the model reason before answering (slower); off by default
  */
 
 export const DEFAULT_NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1";
-/** Check the exact id on build.nvidia.com; override with NEMOTRON_MODEL. */
-export const DEFAULT_NEMOTRON_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5";
+/** Fast Nemotron 3.5 model; list what a key can use with GET /v1/models. Override with NEMOTRON_MODEL. */
+export const DEFAULT_NEMOTRON_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -24,10 +25,12 @@ export interface NvidiaClientOptions {
   apiKey: string;
   model?: string;
   baseUrl?: string;
+  /** Nemotron 3.x models reason before answering unless this is off (the default: ~0.6 s instead of seconds). */
+  thinking?: boolean;
   fetch?: typeof fetch;
 }
 
-export function createNvidiaClient({ apiKey, model = DEFAULT_NEMOTRON_MODEL, baseUrl = DEFAULT_NVIDIA_API_URL, fetch: f = fetch }: NvidiaClientOptions): ChatClient {
+export function createNvidiaClient({ apiKey, model = DEFAULT_NEMOTRON_MODEL, baseUrl = DEFAULT_NVIDIA_API_URL, thinking = false, fetch: f = fetch }: NvidiaClientOptions): ChatClient {
   if (!apiKey) throw new Error("NVIDIA_API_KEY is missing");
   return {
     model,
@@ -35,12 +38,21 @@ export function createNvidiaClient({ apiKey, model = DEFAULT_NEMOTRON_MODEL, bas
       const res = await f(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, stream: false }),
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: false,
+          chat_template_kwargs: { enable_thinking: thinking },
+        }),
       });
       if (!res.ok) throw new Error(`NVIDIA API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      const body = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
-      const content = body.choices?.[0]?.message?.content;
-      if (typeof content !== "string") throw new Error("NVIDIA API: empty response");
+      const body = (await res.json()) as { choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[] };
+      const message = body.choices?.[0]?.message;
+      const content = message?.content;
+      if (typeof content !== "string" || !content.trim())
+        throw new Error(message?.reasoning_content ? "NVIDIA API: the model only reasoned and gave no answer (raise max_tokens or turn thinking off)" : "NVIDIA API: empty response");
       return content;
     },
   };
@@ -49,7 +61,12 @@ export function createNvidiaClient({ apiKey, model = DEFAULT_NEMOTRON_MODEL, bas
 /** Client from the environment, or undefined when no key is set (the app then runs without AI). */
 export function nvidiaClientFromEnv(env: NodeJS.ProcessEnv = process.env): ChatClient | undefined {
   if (!env.NVIDIA_API_KEY) return undefined;
-  return createNvidiaClient({ apiKey: env.NVIDIA_API_KEY, model: env.NEMOTRON_MODEL || undefined, baseUrl: env.NVIDIA_API_URL || undefined });
+  return createNvidiaClient({
+    apiKey: env.NVIDIA_API_KEY,
+    model: env.NEMOTRON_MODEL || undefined,
+    baseUrl: env.NVIDIA_API_URL || undefined,
+    thinking: env.NEMOTRON_THINKING === "1",
+  });
 }
 
 /**

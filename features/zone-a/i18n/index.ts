@@ -9,8 +9,9 @@ export function ta(locale: Locale, key: ZoneAStringKey): string {
   return (strings[locale] as Record<string, string>)[key] ?? strings.fr[key];
 }
 
-/** Text from a question in the patient's language, falling back to the French original. */
+/** Text from a question in the patient's language: Darija, else Arabic, else the French original. */
 export function pick(text: LocalizedText | undefined, locale: Locale): string {
   if (!text) return "";
-  return text[locale] ?? text.fr;
+  if (locale === "fr") return text.fr;
+  return text[locale] ?? text.ar ?? text.fr;
 }

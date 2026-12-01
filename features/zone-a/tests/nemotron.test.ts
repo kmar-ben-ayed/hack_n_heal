@@ -6,6 +6,7 @@ import { buildUserPrompt, createNemotronGenerator } from "../server/nemotron.js"
 import { createNvidiaClient, extractJson, nvidiaClientFromEnv, type ChatClient } from "../server/nvidia.js";
 import { TEMPLATES } from "../server/templates.js";
 import { createNemotronTranslator, localizeQuestion, type Translator } from "../server/translate.js";
+import { pick } from "../i18n/index.js";
 import { loadBannedPhrases } from "../server/wording.js";
 
 const content = loadClinicalContent();
@@ -34,7 +35,12 @@ describe("NVIDIA client", () => {
     expect(await client.chat([{ role: "user", content: "x" }])).toBe("bonjour");
     expect(calls[0]!.url).toBe("https://example.test/v1/chat/completions");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer test-key");
-    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ model: "nvidia/test", stream: false });
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ model: "nvidia/test", stream: false, chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it("explains a reply that only contains reasoning", async () => {
+    const f = (async () => new Response(JSON.stringify({ choices: [{ message: { content: null, reasoning_content: "hmm" } }] }))) as unknown as typeof fetch;
+    await expect(createNvidiaClient({ apiKey: "k", fetch: f }).chat([{ role: "user", content: "x" }])).rejects.toThrow(/only reasoned/);
   });
 
   it("throws on an HTTP error", async () => {
@@ -74,6 +80,11 @@ describe("Nemotron generator", () => {
     expect(prompt).not.toMatch(/lupus|displayName|email/);
   });
 
+  it("hands back invalid JSON as InvalidJson, so the engine retries", async () => {
+    const { InvalidJson } = await import("../server/engine.js");
+    expect(await createNemotronGenerator(fakeClient('{"done": false, "question": {"text_fr": "Il dit "oui" ?"}}')).generate(input)).toBeInstanceOf(InvalidJson);
+  });
+
   it("returns the model's JSON for the engine to check", async () => {
     const client = fakeClient('{"done": true}');
     expect(await createNemotronGenerator(client).generate(input)).toEqual({ done: true });
@@ -92,11 +103,13 @@ describe("translation", () => {
   };
   const echo = (prefix: string): Translator => ({ translate: async (texts) => texts.map((t) => `${prefix}${t}`) });
 
-  it("adds the patient's language to text and options, keeps French, marks it machine-made", async () => {
-    const out = await localizeQuestion(q, "ar-TN", echo("TN:"), banned);
-    expect(out.text).toEqual({ fr: "Comment cela évolue-t-il ?", "ar-TN": "TN:Comment cela évolue-t-il ?" });
-    expect(out.answer.type === "single" && out.answer.options.map((o) => o.label["ar-TN"])).toEqual(["TN:Pire", "TN:Mieux"]);
+  it("machine-translates into Arabic (also for Darija readers), keeps French, marks it machine-made", async () => {
+    const out = await localizeQuestion(q, "ar-TN", echo("AR:"), banned);
+    expect(out.text).toEqual({ fr: "Comment cela évolue-t-il ?", ar: "AR:Comment cela évolue-t-il ?" });
+    expect(out.answer.type === "single" && out.answer.options.map((o) => o.label.ar)).toEqual(["AR:Pire", "AR:Mieux"]);
     expect(out.machineTranslated).toBe(true);
+    expect(pick(out.text, "ar-TN")).toBe("AR:Comment cela évolue-t-il ?");
+    expect(pick({ fr: "x", "ar-TN": "دارجة", ar: "عربية" }, "ar-TN")).toBe("دارجة");
   });
 
   it("leaves the question in French when the patient reads French, or translation fails or is unsafe", async () => {
