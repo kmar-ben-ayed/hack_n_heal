@@ -1,0 +1,11 @@
+id: lupus-signes-alerte
+source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : HAS, PNDS Lupus systémique (2017)"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: lupus
+topic: signes-alerte
+text_fr: >-
+  Certains signes demandent un avis médical rapide : douleur dans la poitrine, essoufflement inhabituel,
+  gonflement important des jambes, urines mousseuses ou foncées, fièvre élevée sous traitement
+  immunosuppresseur, confusion ou maux de tête intenses inhabituels.

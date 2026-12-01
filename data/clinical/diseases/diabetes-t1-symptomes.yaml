@@ -1,0 +1,11 @@
+id: diabetes-t1-symptomes
+source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : ADA, Standards of Care in Diabetes 2026"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t1
+topic: symptomes
+text_fr: >-
+  Une hypoglycémie peut se manifester par des tremblements, des sueurs, une faim soudaine, des
+  palpitations, une pâleur, puis des difficultés de concentration, une vision trouble ou une confusion.
+  Une hyperglycémie se manifeste plutôt par une soif importante, des urines fréquentes et de la fatigue.

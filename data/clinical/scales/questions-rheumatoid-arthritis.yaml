@@ -1,0 +1,39 @@
+id: questions-rheumatoid-arthritis
+source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: rheumatoid-arthritis
+questions:
+  - id: pr-raideur-matinale
+    topic: duree
+    text_fr: "Le matin, combien de temps durent les raideurs ?"
+    answer: { type: duration }
+  - id: pr-articulations
+    topic: douleur-siege
+    text_fr: "Quelles articulations vous font mal aujourd'hui ?"
+    answer: { type: body-area }
+  - id: pr-deux-cotes
+    topic: douleur-siege
+    text_fr: "La douleur touche-t-elle les deux côtés du corps ?"
+    answer: { type: yes-no }
+  - id: pr-gestes
+    topic: autres
+    text_fr: "Avez-vous eu du mal à faire certains gestes aujourd'hui ?"
+    answer:
+      type: multi
+      options:
+        - { id: s-habiller, label: { fr: "S'habiller" } }
+        - { id: ouvrir, label: { fr: "Ouvrir un bocal ou une bouteille" } }
+        - { id: marcher, label: { fr: "Marcher" } }
+        - { id: ecrire, label: { fr: "Écrire" } }
+        - { id: aucun, label: { fr: "Aucun" } }
+  - id: pr-mouvement
+    topic: evolution
+    text_fr: "La douleur s'améliore-t-elle quand vous bougez ?"
+    answer:
+      type: single
+      options:
+        - { id: oui, label: { fr: "Oui" } }
+        - { id: non, label: { fr: "Non" } }
+        - { id: ne-sais-pas, label: { fr: "Je ne sais pas" } }

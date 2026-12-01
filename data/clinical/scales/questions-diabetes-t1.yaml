@@ -1,0 +1,35 @@
+id: questions-diabetes-t1
+source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t1
+questions:
+  - id: dt1-malaise-signes
+    topic: signes-associes
+    text_fr: "Pendant ce malaise, qu'avez-vous ressenti ?"
+    answer:
+      type: multi
+      options:
+        - { id: tremblements, label: { fr: "Tremblements" } }
+        - { id: sueurs, label: { fr: "Sueurs" } }
+        - { id: faim, label: { fr: "Faim soudaine" } }
+        - { id: palpitations, label: { fr: "Palpitations" } }
+        - { id: vision, label: { fr: "Vision trouble" } }
+        - { id: confusion, label: { fr: "Confusion" } }
+  - id: dt1-glycemie-malaise
+    topic: intensite
+    text_fr: "Si vous avez mesuré votre glycémie à ce moment-là, quelle était la valeur ?"
+    answer: { type: number, unit: "mg/dL", min: 0, max: 600 }
+  - id: dt1-dernier-repas
+    topic: facteurs-declenchants
+    text_fr: "Combien de temps après votre dernier repas est-ce arrivé ?"
+    answer: { type: duration }
+  - id: dt1-activite
+    topic: facteurs-declenchants
+    text_fr: "Aviez-vous fait une activité physique dans les heures précédentes ?"
+    answer: { type: yes-no }
+  - id: dt1-nuit
+    topic: antecedents
+    text_fr: "Est-ce déjà arrivé la nuit ?"
+    answer: { type: yes-no }

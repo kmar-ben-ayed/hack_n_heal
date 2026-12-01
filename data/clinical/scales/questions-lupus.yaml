@@ -1,0 +1,32 @@
+id: questions-lupus
+source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: lupus
+questions:
+  - id: lupus-fatigue-impact
+    topic: autres
+    text_fr: "Aujourd'hui, la fatigue vous a-t-elle empêché de faire vos activités habituelles ?"
+    answer:
+      type: single
+      options:
+        - { id: pas-du-tout, label: { fr: "Pas du tout" } }
+        - { id: un-peu, label: { fr: "Un peu" } }
+        - { id: beaucoup, label: { fr: "Beaucoup" } }
+  - id: lupus-articulations-gonflees
+    topic: douleur-siege
+    text_fr: "Quelles articulations sont douloureuses ou gonflées ?"
+    answer: { type: body-area }
+  - id: lupus-soleil
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous été exposé au soleil dans les jours qui ont précédé ?"
+    answer: { type: yes-no }
+  - id: lupus-fievre
+    topic: signes-associes
+    text_fr: "Avez-vous eu de la fièvre (plus de 38 °C) ?"
+    answer: { type: yes-no }
+  - id: lupus-aphtes
+    topic: signes-associes
+    text_fr: "Avez-vous des aphtes ou des plaies dans la bouche ?"
+    answer: { type: yes-no }

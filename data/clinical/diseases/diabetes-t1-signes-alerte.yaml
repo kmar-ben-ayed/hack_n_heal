@@ -1,0 +1,11 @@
+id: diabetes-t1-signes-alerte
+source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : ADA, Standards of Care in Diabetes 2026"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t1
+topic: signes-alerte
+text_fr: >-
+  Nausées, vomissements, douleurs abdominales, respiration rapide, haleine fruitée et grande fatigue,
+  surtout avec une glycémie élevée, nécessitent un avis médical en urgence. Une hypoglycémie avec perte
+  de connaissance est une urgence.
