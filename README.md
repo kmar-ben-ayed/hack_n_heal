@@ -14,11 +14,11 @@ traceable summary before each consultation. Arabic, French and Tunisian Darija, 
 | --- | --- | --- |
 | `apps/patient`, `apps/clinic`, `apps/api` | Kmar | thin shells that mount the zones |
 | `core/` | Kmar | contracts, auth + activation codes, journal, summary, safety ladder, UI, i18n, voice |
-| `features/zone-a` | Engineer A | clinical follow-up and symptom load (PDF p.4) |
-| `features/zone-b` | Engineer B | care and treatment management (PDF p.5) |
-| `features/zone-c` | Engineer C | lifestyle and nutrition (PDF p.6) |
+| `features/zone-a` | Marwen | clinical follow-up and symptom load (PDF p.4) |
+| `features/zone-b` | Kmar | care and treatment management (PDF p.5) |
+| `features/zone-c` | Amine | lifestyle and nutrition (PDF p.6) |
 | `data/` | Data collector | synthetic patients, clinical content, test cases |
-| `data/clinical`, `data/test-cases`, `core/safety/rules`, `docs/clinical` | Med student (required review) | anything clinical |
+| `data/clinical`, `data/test-cases`, `core/safety/rules`, `docs/clinical` | Reviewer | anything clinical |
 
 Zones never import each other. They meet only through `core/contracts` (JournalEntry, SummaryItem,
 AlertCandidate, ZoneManifest). Integration is the list in `apps/*/src/zones.ts`.
