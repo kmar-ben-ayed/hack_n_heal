@@ -1,9 +1,20 @@
-import { ActivateResponse, PatientWithModules } from "@hk/contracts";
+import { ActivateResponse, PatientSessionResponse, PatientWithModules } from "@hk/contracts";
 
-export type ActivationErrorCode = "invalid-format" | "unknown" | "already-used" | "expired" | "network";
+/** Reasons the server gives that a screen can explain to the patient. */
+const KNOWN = [
+  "invalid-format",
+  "unknown",
+  "already-used",
+  "expired",
+  "wrong-credentials",
+  "too-many-attempts",
+  "email-taken",
+  "invalid-request",
+] as const;
+export type PatientApiErrorCode = (typeof KNOWN)[number] | "network" | "unauthorized" | "error";
 
 export class PatientApiError extends Error {
-  constructor(public readonly code: ActivationErrorCode | "unauthorized" | "error") {
+  constructor(public readonly code: PatientApiErrorCode) {
     super(code);
   }
 }
@@ -18,21 +29,29 @@ export function createPatientApi(baseUrl: string, fetchImpl: typeof fetch = fetc
       throw new PatientApiError("network");
     }
     const body = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new PatientApiError("unauthorized");
-    if (!res.ok) {
-      const known = ["invalid-format", "unknown", "already-used", "expired"];
-      throw new PatientApiError(known.includes(body.error) ? body.error : "error");
-    }
+    if (res.status === 401 && body.error !== "wrong-credentials") throw new PatientApiError("unauthorized");
+    if (!res.ok) throw new PatientApiError((KNOWN as readonly string[]).includes(body.error) ? body.error : "error");
     return body;
   }
+  const json = (method: string, payload: unknown, token?: string): RequestInit => ({
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(payload),
+  });
   return {
+    /** Redeems the doctor's code. Returns a setup session: the patient must set credentials next. */
     async activate(code: string) {
-      const body = await call("/core/activate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      return ActivateResponse.parse(body);
+      return ActivateResponse.parse(await call("/core/activate", json("POST", { code })));
+    },
+    async setCredentials(setupToken: string, email: string, password: string) {
+      return PatientSessionResponse.parse(await call("/core/patient/credentials", json("PUT", { email, password }, setupToken)));
+    },
+    async login(email: string, password: string) {
+      return PatientSessionResponse.parse(await call("/core/patient/login", json("POST", { email, password })));
+    },
+    /** Ends the session on the server. Never throws: the token is dropped locally either way. */
+    async logout(token: string) {
+      await call("/core/patient/logout", { method: "POST", headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
     },
     async me(token: string) {
       return PatientWithModules.parse(await call("/core/me", { headers: { authorization: `Bearer ${token}` } }));

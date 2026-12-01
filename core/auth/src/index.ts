@@ -14,7 +14,17 @@ export {
   type ActivationFailure,
 } from "./activation.js";
 export { coreAuthRoutes } from "./routes.js";
-export { createPatient, ensureDemoDoctor, getPatientWithModules, listPatients, setModules } from "./patients.js";
+export {
+  createPatient,
+  EmailTakenError,
+  ensureDemoDoctor,
+  getPatientWithModules,
+  listPatients,
+  patientAccountEmail,
+  setModules,
+  setPatientCredentials,
+  verifyPatientLogin,
+} from "./patients.js";
 export { defaultModulesFor } from "./profiles.js";
-export { createSession, resolveSession, type Role, type Session } from "./sessions.js";
+export { createSession, deleteSession, deleteSessionsOf, resolveSession, type Role, type Session } from "./sessions.js";
 export { hashPassword, verifyPassword } from "./password.js";

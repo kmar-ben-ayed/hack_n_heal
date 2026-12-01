@@ -26,15 +26,16 @@ export default function Patients() {
       ) : (
         <table>
           <thead>
-            <tr><th>Patient</th><th>Profil</th><th>Tranche d'âge</th><th>Modules</th></tr>
+            <tr><th>Patient</th><th>Profil</th><th>Tranche d'âge</th><th>Modules</th><th>Compte</th></tr>
           </thead>
           <tbody>
-            {rows.map(({ patient, enabledModules }) => (
+            {rows.map(({ patient, enabledModules, hasAccount }) => (
               <tr key={patient.id}>
                 <td><Link href={`/patients/${patient.id}`}>{patient.displayName}</Link></td>
                 <td>{patient.profiles.map((p) => PROFILE_LABELS[p]).join(" + ")}</td>
                 <td>{AGE_LABELS[patient.ageBand]}</td>
                 <td>{enabledModules.length}</td>
+                <td>{hasAccount ? "Activé" : "En attente du code"}</td>
               </tr>
             ))}
           </tbody>

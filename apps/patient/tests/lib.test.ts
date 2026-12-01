@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { ZoneManifest } from "@hk/contracts";
 import { createPatientApi, PatientApiError } from "../src/lib/api";
 import { formatCodeInput, isCompleteCode } from "../src/lib/code";
-import { homeSections } from "../src/lib/home";
+import { credentialsProblem } from "../src/lib/credentials";
+import { findPatientRoute, homeSections } from "../src/lib/home";
 
 describe("code input", () => {
   it("formats as the patient types", () => {
@@ -21,9 +22,27 @@ describe("patient API client", () => {
   };
   const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
-  it("returns the session and context on success", async () => {
-    const api = createPatientApi("http://api", reply(200, { token: "t", expiresAt: "2027-01-01T00:00:00.000Z", context: ctx }));
+  const session = { token: "t", expiresAt: "2027-01-01T00:00:00.000Z", context: ctx };
+
+  it("returns the setup session and context on success", async () => {
+    const api = createPatientApi("http://api", reply(200, { ...session, accountEmail: null }));
     expect((await api.activate("K7Q4-2M9X")).context.enabledModules).toEqual(["a.daily-checkin"]);
+  });
+  it("sets credentials with the setup token and logs in", async () => {
+    const fetchMock = reply(200, session);
+    const api = createPatientApi("http://api", fetchMock);
+    expect((await api.setCredentials("setup", "p@example.test", "un-mot-de-passe")).token).toBe("t");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/core/patient/credentials");
+    expect(init.method).toBe("PUT");
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer setup");
+    expect((await api.login("p@example.test", "un-mot-de-passe")).context.patient.locale).toBe("ar-TN");
+  });
+  it("tells a wrong password apart from an expired session", async () => {
+    const wrong = createPatientApi("http://api", reply(401, { error: "wrong-credentials" }));
+    await expect(wrong.login("p@example.test", "x")).rejects.toMatchObject({ code: "wrong-credentials" });
+    const taken = createPatientApi("http://api", reply(409, { error: "email-taken" }));
+    await expect(taken.setCredentials("s", "p@example.test", "un-mot-de-passe")).rejects.toMatchObject({ code: "email-taken" });
   });
   it("maps server refusals to a reason the screen can explain", async () => {
     const api = createPatientApi("http://api", reply(400, { error: "already-used" }));
@@ -42,10 +61,23 @@ describe("home sections", () => {
     id: "zone-a", enabled: true, profiles: [], ageBands: [], clinicRoutes: [],
     patientRoutes: [{ path: "/checkin", titleKey: "x", moduleId: "a.daily-checkin", component: null }],
   };
-  it("lists only enabled modules, marking those without a screen yet", () => {
+  it("lists only enabled modules, with the screen each tile opens", () => {
     expect(homeSections([zoneA], ["a.daily-checkin", "a.lab-scan", "c.meal-log"])).toEqual([
-      { zone: "a", modules: [{ moduleId: "a.daily-checkin", available: true }, { moduleId: "a.lab-scan", available: false }] },
-      { zone: "c", modules: [{ moduleId: "c.meal-log", available: false }] },
+      { zone: "a", modules: [{ moduleId: "a.daily-checkin", path: "zone-a/checkin" }, { moduleId: "a.lab-scan", path: null }] },
+      { zone: "c", modules: [{ moduleId: "c.meal-log", path: null }] },
     ]);
+  });
+  it("opens a zone screen only while its module is on", () => {
+    expect(findPatientRoute([zoneA], ["a.daily-checkin"], "zone-a/checkin")?.moduleId).toBe("a.daily-checkin");
+    expect(findPatientRoute([zoneA], [], "zone-a/checkin")).toBeNull();
+  });
+});
+
+describe("account form", () => {
+  it("checks email, length and confirmation before sending", () => {
+    expect(credentialsProblem("p@example.test", "un-mot-de-passe", "un-mot-de-passe")).toBeNull();
+    expect(credentialsProblem("pas-un-email", "un-mot-de-passe", "un-mot-de-passe")).toBe("account.error.invalid");
+    expect(credentialsProblem("p@example.test", "court", "court")).toBe("account.error.invalid");
+    expect(credentialsProblem("p@example.test", "un-mot-de-passe", "autre-chose")).toBe("account.error.mismatch");
   });
 });

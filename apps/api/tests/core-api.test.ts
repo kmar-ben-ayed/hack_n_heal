@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { ensureDemoDoctor } from "@hk/auth";
-import type { ActivateResponse, CreatePatientResponse, PatientWithModules } from "@hk/contracts";
+import type { ActivateResponse, CreatePatientResponse, PatientSessionResponse, PatientWithModules } from "@hk/contracts";
 import { createTestDb } from "@hk/db/testing";
 import { buildApp } from "../src/app.js";
 
@@ -25,6 +25,10 @@ const login = async (email = "demo@hacknheal.test", password = "pw") => {
   return r.json().token as string;
 };
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+const setCredentials = (setupToken: string, email: string, password: string) =>
+  app.inject({ method: "PUT", url: "/core/patient/credentials", headers: auth(setupToken), payload: { email, password } });
+const patientLogin = (email: string, password: string) =>
+  app.inject({ method: "POST", url: "/core/patient/login", payload: { email, password } });
 const newPatient = {
   displayName: "Patient fictif",
   ageBand: "adult",
@@ -57,8 +61,16 @@ describe("core API", () => {
 
     const act = await app.inject({ method: "POST", url: "/core/activate", payload: { code: body.activation.code.toLowerCase() } });
     expect(act.statusCode).toBe(200);
-    const session = act.json<ActivateResponse>();
-    expect(session.context.patient.profiles).toEqual(["diabetes-t2"]);
+    const setup = act.json<ActivateResponse>();
+    expect(setup.context.patient.profiles).toEqual(["diabetes-t2"]);
+    expect(setup.accountEmail).toBeNull();
+
+    // The code only opens account setup: no app access until email and password are set.
+    expect((await app.inject({ method: "GET", url: "/core/me", headers: auth(setup.token) })).statusCode).toBe(401);
+    const set = await setCredentials(setup.token, "  Patient@Example.TEST ", "un-mot-de-passe");
+    expect(set.statusCode).toBe(200);
+    const session = set.json<PatientSessionResponse>();
+    expect(session.context.hasAccount).toBe(true);
 
     const me = await app.inject({ method: "GET", url: "/core/me", headers: auth(session.token) });
     expect(me.json<PatientWithModules>().enabledModules).toEqual(["a.daily-checkin", "b.injection-sites"]);
@@ -78,7 +90,8 @@ describe("core API", () => {
     expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(other) })).json()).toEqual([]);
 
     const act = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } })).json<ActivateResponse>();
-    const asDoctor = await app.inject({ method: "GET", url: "/core/patients", headers: auth(act.token) });
+    const patient = (await setCredentials(act.token, "p@example.test", "un-mot-de-passe")).json<PatientSessionResponse>();
+    const asDoctor = await app.inject({ method: "GET", url: "/core/patients", headers: auth(patient.token) });
     expect(asDoctor.statusCode).toBe(401);
     expect((await app.inject({ method: "GET", url: "/core/me" })).statusCode).toBe(401);
   });
@@ -90,6 +103,63 @@ describe("core API", () => {
     const old = await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } });
     expect(old.json().error).toBe("expired");
     expect((await app.inject({ method: "POST", url: "/core/activate", payload: { code: fresh.json().code } })).statusCode).toBe(200);
+  });
+
+  it("patient logs out and logs back in with their own email and password", async () => {
+    const doctor = await login();
+    const created = (await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient })).json<CreatePatientResponse>();
+    const setup = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } })).json<ActivateResponse>();
+    expect((await setCredentials(setup.token, "p@example.test", "court")).statusCode).toBe(400); // under 8 characters
+    const first = (await setCredentials(setup.token, "p@example.test", "un-mot-de-passe")).json<PatientSessionResponse>();
+
+    // The setup session is single use.
+    expect((await setCredentials(setup.token, "p@example.test", "autre-mot-de-passe")).statusCode).toBe(401);
+
+    const out = await app.inject({ method: "POST", url: "/core/patient/logout", headers: auth(first.token) });
+    expect(out.statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: "/core/me", headers: auth(first.token) })).statusCode).toBe(401);
+
+    expect((await patientLogin("p@example.test", "faux-mot-de-passe")).statusCode).toBe(401);
+    const back = await patientLogin("P@Example.test", "un-mot-de-passe");
+    expect(back.statusCode).toBe(200);
+    const me = await app.inject({ method: "GET", url: "/core/me", headers: auth(back.json<PatientSessionResponse>().token) });
+    expect(me.json<PatientWithModules>().patient.id).toBe(created.patient.id);
+
+    const list = (await app.inject({ method: "GET", url: "/core/patients", headers: auth(doctor) })).json<PatientWithModules[]>();
+    expect(list[0]!.hasAccount).toBe(true);
+  });
+
+  it("a new code from the doctor resets the password and ends old sessions", async () => {
+    const doctor = await login();
+    const created = (await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient })).json<CreatePatientResponse>();
+    const setup = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } })).json<ActivateResponse>();
+    const old = (await setCredentials(setup.token, "p@example.test", "ancien-mot-de-passe")).json<PatientSessionResponse>();
+
+    const reset = (await app.inject({ method: "POST", url: `/core/patients/${created.patient.id}/activation-code`, headers: auth(doctor) })).json();
+    const again = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: reset.code } })).json<ActivateResponse>();
+    expect(again.accountEmail).toBe("p@example.test");
+    expect((await setCredentials(again.token, "p@example.test", "nouveau-mot-de-passe")).statusCode).toBe(200);
+
+    expect((await app.inject({ method: "GET", url: "/core/me", headers: auth(old.token) })).statusCode).toBe(401);
+    expect((await patientLogin("p@example.test", "ancien-mot-de-passe")).statusCode).toBe(401);
+    expect((await patientLogin("p@example.test", "nouveau-mot-de-passe")).statusCode).toBe(200);
+  });
+
+  it("refuses an email another patient already uses", async () => {
+    const doctor = await login();
+    const mk = async () => {
+      const c = (await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient })).json<CreatePatientResponse>();
+      return (await app.inject({ method: "POST", url: "/core/activate", payload: { code: c.activation.code } })).json<ActivateResponse>().token;
+    };
+    expect((await setCredentials(await mk(), "same@example.test", "un-mot-de-passe")).statusCode).toBe(200);
+    const clash = await setCredentials(await mk(), "SAME@example.test", "un-mot-de-passe");
+    expect(clash.statusCode).toBe(409);
+    expect(clash.json().error).toBe("email-taken");
+  });
+
+  it("blocks an email after 5 wrong passwords", async () => {
+    for (let i = 0; i < 5; i++) expect((await patientLogin("nobody@example.test", "wrong-pass")).statusCode).toBe(401);
+    expect((await patientLogin("nobody@example.test", "wrong-pass")).statusCode).toBe(429);
   });
 
   it("rejects a patient without a doctor-declared profile", async () => {

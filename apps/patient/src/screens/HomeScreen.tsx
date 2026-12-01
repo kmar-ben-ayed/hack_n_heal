@@ -8,9 +8,18 @@ import { zones } from "../zones";
 
 /**
  * Lists only the modules the doctor switched on, sized for the patient's age band.
- * Zone screens plug in through their manifests; until a zone ships one, its modules show "coming soon".
+ * A tile opens its zone's screen (declared in the zone manifest's patientRoutes);
+ * until a zone ships one, its modules show "coming soon".
  */
-export function HomeScreen({ ctx, onLogout }: { ctx: PatientWithModules; onLogout: () => void }) {
+export function HomeScreen({
+  ctx,
+  onOpen,
+  onLogout,
+}: {
+  ctx: PatientWithModules;
+  onOpen: (path: string) => void;
+  onLogout: () => void;
+}) {
   const { locale, ageBand, displayName } = ctx.patient;
   const theme = AGE_THEMES[ageBand];
   const rtl = isRtl(locale);
@@ -26,11 +35,18 @@ export function HomeScreen({ ctx, onLogout }: { ctx: PatientWithModules; onLogou
       {sections.map((s) => (
         <View key={s.zone} style={styles.section}>
           {s.modules.map((m) => (
-            <View key={m.moduleId} style={[styles.tile, { minHeight: theme.minTouch }, !m.available && styles.soon]}>
+            <Pressable
+              key={m.moduleId}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !m.path }}
+              disabled={!m.path}
+              onPress={() => m.path && onOpen(m.path)}
+              style={[styles.tile, { minHeight: theme.minTouch }, !m.path && styles.soon]}
+            >
               {/* Module names are French for now; Arabic and Darija labels come with each zone's strings. */}
               <Text style={[styles.tileText, { fontSize: fs(17) }]}>{MODULE_LABELS_FR[m.moduleId]}</Text>
-              {!m.available && <Text style={[styles.muted, { fontSize: fs(13) }]}>{t(locale, "home.soon")}</Text>}
-            </View>
+              {!m.path && <Text style={[styles.muted, { fontSize: fs(13) }]}>{t(locale, "home.soon")}</Text>}
+            </Pressable>
           ))}
         </View>
       ))}
