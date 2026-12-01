@@ -50,9 +50,11 @@ export function makeFollowUpPage(templateId: TemplateId) {
     const [type, setType] = useState<EditableType>("yes-no");
     const [options, setOptions] = useState("");
     const [once, setOnce] = useState(false);
+    const [summary, setSummary] = useState<string[] | null>(null);
 
     useEffect(() => {
       api.get<HistoryItem[]>(`/zone-a/patients/${pid}/responses`).then((all) => setHistory(all.filter((h) => h.response.templateId === templateId)), () => setError("Impossible de charger l'historique."));
+      api.get<{ linesFr: string[] }>(`/zone-a/patients/${pid}/summary?template=${templateId}`).then((s) => setSummary(s.linesFr), () => undefined);
       api.get<DoctorQuestion[]>(`/zone-a/patients/${pid}/questions`).then((all) => setQuestions(all.filter((q) => q.target === templateId)), () => undefined);
     }, [api, pid]);
 
@@ -78,6 +80,10 @@ export function makeFollowUpPage(templateId: TemplateId) {
     return (
       <div className="card">
         <h2>{TITLES[templateId]}</h2>
+
+        <h3>Résumé des 30 derniers jours</h3>
+        {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
+        <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
 
         <h3>Vos questions pour ce patient</h3>
         {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}

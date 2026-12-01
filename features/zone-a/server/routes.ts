@@ -18,6 +18,7 @@ import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
 import { doctorQuestions } from "./schema.js";
+import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
 import { loadBannedPhrases } from "./wording.js";
@@ -168,6 +169,19 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? history(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor's one-page summary lines from zone A, last 30 days by default. */
+    app.get("/patients/:patientId/summary", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const q = z.object({ template: TemplateId.optional(), days: z.coerce.number().int().min(1).max(365).default(30) }).parse(req.query);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const to = now();
+      const period = { from: new Date(to.getTime() - q.days * 86_400_000).toISOString(), to: to.toISOString() };
+      const rs = (await history(p.patient.id)).filter((h) => !q.template || h.response.templateId === q.template);
+      const items = summarize(rs, period);
+      return { period, items, linesFr: items.map(summaryTextFr) };
     });
 
     app.get("/patients/:patientId/questions", doctorOnly, async (req, reply) => {

@@ -132,3 +132,15 @@ describe("zone A API", () => {
     expect(await migrateZoneA(db)).toEqual([]);
   });
 });
+
+describe("zone A summary route", () => {
+  it("gives the doctor factual lines for their own patient only", async () => {
+    const { app, patient, doctor, other } = await setup();
+    const response = await fillIn(app, patient, "daily-checkin");
+    await app.inject({ method: "POST", url: "/zone-a/questionnaires/daily-checkin/responses", headers: { authorization: patient }, payload: { ...response, completedAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60_000).toISOString() } });
+    const r = await app.inject({ url: `/zone-a/patients/${patientId}/summary?template=daily-checkin`, headers: { authorization: doctor } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json<{ linesFr: string[] }>().linesFr.some((l) => l.includes("moyenne 4/10"))).toBe(true);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/summary`, headers: { authorization: other } })).statusCode).toBe(404);
+  });
+});
