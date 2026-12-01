@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Clinical content header (required on every file in data/clinical and data/test-cases)",
+  "type": "object",
+  "required": ["id", "source", "status", "reviewed_by"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "source": { "type": "string", "minLength": 5 },
+    "status": { "enum": ["draft", "reviewed"] },
+    "reviewed_by": { "type": ["string", "null"] },
+    "languages": { "type": "array", "items": { "enum": ["ar", "fr", "ar-TN"] } }
+  },
+  "if": { "properties": { "status": { "const": "reviewed" } } },
+  "then": { "properties": { "reviewed_by": { "type": "string", "minLength": 1 } } }
+}

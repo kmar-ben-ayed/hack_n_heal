@@ -1,0 +1,17 @@
+{
+  "name": "@hk/zone-b",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "manifest.ts",
+  "types": "manifest.ts",
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests" },
+  "dependencies": {
+    "@hk/contracts": "workspace:*",
+    "@hk/journal": "workspace:*",
+    "@hk/safety": "workspace:*",
+    "@hk/i18n": "workspace:*",
+    "@hk/ui": "workspace:*",
+    "zod": "^3.24.1"
+  }
+}

@@ -1,0 +1,1 @@
+-- Zone C tables live in schema zone_c. Name files c_0001_<what>.sql. Reference core.* only.

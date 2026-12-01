@@ -1,0 +1,1 @@
+-- Zone A tables live in schema zone_a. Name files a_0001_<what>.sql. Reference core.* only.

@@ -1,0 +1,10 @@
+# Phrases that must never appear in UI strings. Owned by the med student.
+# CI (tooling/check-safety-wording.ts) fails if any i18n string contains one.
+source: "Ideation PDF, golden rule and safety rules"
+status: draft
+reviewed_by: null
+phrases:
+  fr: ["tout va bien", "diagnostic", "augmentez votre dose", "diminuez votre dose", "arrêtez votre traitement", "vous avez"]
+  en: ["all is fine", "diagnosis", "increase your dose", "decrease your dose", "stop your treatment"]
+  ar: []      # to fill with the med student
+  ar-TN: []   # Darija, to fill with the med student

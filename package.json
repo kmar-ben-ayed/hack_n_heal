@@ -1,0 +1,31 @@
+{
+  "name": "hack-n-heal",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "boundaries": "eslint --max-warnings 0 \"features/**/*.{ts,tsx}\" \"core/**/*.{ts,tsx}\"",
+    "validate:data": "tsx tooling/validate-data.ts",
+    "check:wording": "tsx tooling/check-safety-wording.ts",
+    "db:up": "docker compose up -d db",
+    "db:seed": "tsx data/seed/seed.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "ajv": "^8.17.1",
+    "eslint": "^9.17.0",
+    "eslint-plugin-boundaries": "^5.0.1",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "yaml": "^2.6.1",
+    "eslint-import-resolver-typescript": "^3.7.0"
+  },
+  "type": "module"
+}

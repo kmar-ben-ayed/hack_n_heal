@@ -1,0 +1,15 @@
+id: taper-example-01
+source: "EXAMPLE ONLY, replace with a case written by the med team"
+status: draft
+reviewed_by: null
+description: "Fictitious prednisone taper used to show the format. Not medical guidance."
+plan:
+  start_date: "2026-01-01"
+  steps:
+    - { dose_mg: 20, days: 7 }
+    - { dose_mg: 15, days: 7 }
+    - { dose_mg: 10, days: 7 }
+expected:
+  - { date: "2026-01-01", dose_mg: 20 }
+  - { date: "2026-01-08", dose_mg: 15 }
+  - { date: "2026-01-21", dose_mg: 10 }

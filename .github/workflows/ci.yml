@@ -1,0 +1,39 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Module boundaries (zones never import each other)
+        run: pnpm boundaries
+
+      - name: Typecheck and tests (affected packages only on PRs)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FILTER="--filter=...[origin/${{ github.base_ref }}]"
+          fi
+          pnpm turbo run typecheck test $FILTER
+
+      - name: Clinical data headers
+        run: pnpm validate:data
+
+      - name: Safety wording
+        run: pnpm check:wording

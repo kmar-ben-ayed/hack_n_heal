@@ -1,0 +1,13 @@
+{
+  "name": "@hk/app-patient",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@hk/contracts": "workspace:*",
+    "@hk/zone-a": "workspace:*",
+    "@hk/zone-b": "workspace:*",
+    "@hk/zone-c": "workspace:*"
+  }
+}
