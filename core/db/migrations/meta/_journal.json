@@ -29,6 +29,13 @@
       "when": 1796127904321,
       "tag": "0003_core_doctor_login_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796130739185,
+      "tag": "0004_core_patient_accounts",
+      "breakpoints": true
     }
   ]
 }

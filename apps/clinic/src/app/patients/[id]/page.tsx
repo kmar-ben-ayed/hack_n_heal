@@ -14,7 +14,10 @@ const BY_ZONE = (["a", "b", "c"] as const).map((z) => ({
   modules: ModuleId.options.filter((m) => m.startsWith(`${z}.`)),
 }));
 
-/** Patient page: the activation code, and the doctor's switch for every module (PDF part 0). */
+/**
+ * Patient page: the activation code, the patient's account status, and the doctor's switch for
+ * every module (PDF part 0). A new code also serves as a password reset for the patient.
+ */
 export default function PatientPage() {
   const ready = useDoctor();
   const { id } = useParams<{ id: string }>();
@@ -44,7 +47,7 @@ export default function PatientPage() {
   }
 
   if (!data) return <p className="muted">Chargement…</p>;
-  const { patient, enabledModules } = data;
+  const { patient, enabledModules, hasAccount } = data;
   const zonePages = routesFor(zones, enabledModules, "clinic");
 
   return (
@@ -60,7 +63,12 @@ export default function PatientPage() {
       </div>
 
       <div className="card">
-        <h2>Code d'activation</h2>
+        <h2>Accès du patient</h2>
+        <p>
+          {hasAccount
+            ? "Compte créé : le patient se connecte avec son e-mail et son mot de passe."
+            : "Pas encore activé : le patient doit saisir le code, puis choisir son e-mail et son mot de passe."}
+        </p>
         {code ? (
           <>
             <div className="code">{code.code}</div>
@@ -69,9 +77,14 @@ export default function PatientPage() {
             </p>
           </>
         ) : (
-          <p className="muted">Le code n'est affiché qu'une fois. Générez-en un nouveau si le patient l'a perdu.</p>
+          <p className="muted">
+            Le code n'est affiché qu'une fois. Générez-en un nouveau si le patient l'a perdu
+            {hasAccount && " ou a oublié son mot de passe : il pourra en choisir un nouveau et ses autres appareils seront déconnectés"}.
+          </p>
         )}
-        <button className="secondary" onClick={reissue}>Générer un nouveau code</button>
+        <button className="secondary" onClick={reissue}>
+          {hasAccount ? "Nouveau code (réinitialiser le mot de passe)" : "Générer un nouveau code"}
+        </button>
       </div>
 
       <div className="card">

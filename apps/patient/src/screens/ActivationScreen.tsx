@@ -13,6 +13,7 @@ import { formatCodeInput, isCompleteCode } from "../lib/code";
 export function ActivationScreen(props: {
   api: ReturnType<typeof createPatientApi>;
   onActivated: (res: ActivateResponse) => void;
+  onHaveAccount: () => void;
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +58,9 @@ export function ActivationScreen(props: {
       >
         {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t("fr", "activation.submit")} · {t("ar", "activation.submit")}</Text>}
       </Pressable>
+      <Pressable accessibilityRole="link" onPress={props.onHaveAccount} style={styles.link}>
+        <Text style={styles.linkText}>{t("fr", "activation.has-account")} · {t("ar", "activation.has-account")}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -71,4 +75,6 @@ const styles = StyleSheet.create({
   button: { backgroundColor: "#1f6feb", borderRadius: 10, minHeight: 52, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.45 },
   buttonText: { color: "#fff", fontSize: 18, fontWeight: "600" },
+  link: { alignItems: "center", padding: 12 },
+  linkText: { color: "#1f6feb", fontSize: 16 },
 });

@@ -22,7 +22,12 @@ export type CreatePatientRequest = z.infer<typeof CreatePatientRequest>;
 export const ActivationCodeResponse = z.object({ code: z.string(), expiresAt: z.string().datetime() });
 export type ActivationCodeResponse = z.infer<typeof ActivationCodeResponse>;
 
-export const PatientWithModules = z.object({ patient: Patient, enabledModules: z.array(ModuleId) });
+export const PatientWithModules = z.object({
+  patient: Patient,
+  enabledModules: z.array(ModuleId),
+  /** True once the patient has set their own email and password. Shown to the doctor; never the password. */
+  hasAccount: z.boolean().optional(),
+});
 export type PatientWithModules = z.infer<typeof PatientWithModules>;
 
 export const CreatePatientResponse = PatientWithModules.extend({ activation: ActivationCodeResponse });
@@ -33,8 +38,33 @@ export type SetModulesRequest = z.infer<typeof SetModulesRequest>;
 
 export const ActivateRequest = z.object({ code: z.string().min(1).max(20) });
 export type ActivateRequest = z.infer<typeof ActivateRequest>;
-export const ActivateResponse = SessionResponse.extend({ context: PatientWithModules });
+/**
+ * The token here is a short "setup" session: it can only call PUT /core/patient/credentials.
+ * The patient must set their email and password before using the app. A code issued again by
+ * the doctor works the same way, so it doubles as a password reset.
+ */
+export const ActivateResponse = SessionResponse.extend({
+  context: PatientWithModules,
+  /** The email already on the account, if any (reset case), to prefill the form. */
+  accountEmail: z.string().nullable(),
+});
 export type ActivateResponse = z.infer<typeof ActivateResponse>;
+
+export const PATIENT_PASSWORD_MIN = 8;
+const PatientEmail = z.string().trim().toLowerCase().email().max(254);
+
+export const PatientCredentialsRequest = z.object({
+  email: PatientEmail,
+  password: z.string().min(PATIENT_PASSWORD_MIN).max(200),
+});
+export type PatientCredentialsRequest = z.infer<typeof PatientCredentialsRequest>;
+
+export const PatientLoginRequest = z.object({ email: PatientEmail, password: z.string().min(1).max(200) });
+export type PatientLoginRequest = z.infer<typeof PatientLoginRequest>;
+
+/** A full patient session, from login or after setting credentials. */
+export const PatientSessionResponse = SessionResponse.extend({ context: PatientWithModules });
+export type PatientSessionResponse = z.infer<typeof PatientSessionResponse>;
 
 export const ApiError = z.object({ error: z.string(), detail: z.unknown().optional() });
 export type ApiError = z.infer<typeof ApiError>;

@@ -2,8 +2,7 @@ import { boolean, index, jsonb, pgSchema, primaryKey, text, timestamp, uuid } fr
 
 /**
  * Tables in the `core` schema, owned by Kmar. Zone tables live in zone_a / zone_b / zone_c
- * and may reference these, never each other. Later tasks add activation_codes (task 2)
- * and consents (task 6).
+ * and may reference these, never each other. Consents come with task 6.
  */
 export const core = pgSchema("core");
 
@@ -26,6 +25,12 @@ export const patients = core.table("patients", {
   profiles: text("profiles").array().notNull(),
   simulated: boolean("simulated").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * Set by the patient after redeeming an activation code, used for later logins.
+   * Stored lower case. A new code from the doctor lets the patient set them again (reset).
+   */
+  email: text("email").unique(),
+  passwordHash: text("password_hash"),
 });
 
 /** One row per module switched on by the doctor for this patient. */
@@ -81,7 +86,8 @@ export const sessions = core.table(
   "sessions",
   {
     tokenHash: text("token_hash").primaryKey(),
-    role: text("role").$type<"doctor" | "patient">().notNull(),
+    /** "patient-setup" is the short session an activation code gives: it can only set email and password. */
+    role: text("role").$type<"doctor" | "patient" | "patient-setup">().notNull(),
     subjectId: uuid("subject_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),

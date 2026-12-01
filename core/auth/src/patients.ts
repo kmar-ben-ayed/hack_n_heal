@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import {
   CreatePatientRequest,
   ModuleId,
@@ -9,7 +9,7 @@ import {
   type PatientWithModules,
 } from "@hk/contracts";
 import { doctors, patientModules, patients, type Db } from "@hk/db";
-import { hashPassword } from "./password.js";
+import { hashPassword, verifyPassword } from "./password.js";
 import { defaultModulesFor } from "./profiles.js";
 
 const toPatient = (r: typeof patients.$inferSelect): Patient =>
@@ -60,7 +60,7 @@ export async function setModules(db: Db, patientId: PatientId, enabled: ModuleId
 export async function getPatientWithModules(db: Db, patientId: PatientId): Promise<PatientWithModules | null> {
   const [row] = await db.select().from(patients).where(eq(patients.id, patientId));
   if (!row) return null;
-  return { patient: toPatient(row), enabledModules: await modulesOf(db, patientId) };
+  return { patient: toPatient(row), enabledModules: await modulesOf(db, patientId), hasAccount: row.passwordHash !== null };
 }
 
 /** Returns the patient only if this doctor created it. */
@@ -74,7 +74,42 @@ export async function getPatientForDoctor(db: Db, doctorId: string, patientId: s
 
 export async function listPatients(db: Db, doctorId: string): Promise<PatientWithModules[]> {
   const rows = await db.select().from(patients).where(eq(patients.doctorId, doctorId)).orderBy(asc(patients.createdAt));
-  return Promise.all(rows.map(async (r) => ({ patient: toPatient(r), enabledModules: await modulesOf(db, r.id) })));
+  return Promise.all(
+    rows.map(async (r) => ({ patient: toPatient(r), enabledModules: await modulesOf(db, r.id), hasAccount: r.passwordHash !== null })),
+  );
+}
+
+export class EmailTakenError extends Error {
+  constructor() {
+    super("email-taken");
+  }
+}
+
+/** The email on the patient's account, or null before they set one. */
+export async function patientAccountEmail(db: Db, patientId: string): Promise<string | null> {
+  const [row] = await db.select({ email: patients.email }).from(patients).where(eq(patients.id, patientId));
+  return row?.email ?? null;
+}
+
+/** Sets (or resets) the email and password the patient uses for later logins. */
+export async function setPatientCredentials(db: Db, patientId: string, email: string, password: string) {
+  const lower = email.trim().toLowerCase();
+  const [clash] = await db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(and(eq(patients.email, lower), ne(patients.id, patientId)));
+  if (clash) throw new EmailTakenError();
+  await db.update(patients).set({ email: lower, passwordHash: await hashPassword(password) }).where(eq(patients.id, patientId));
+}
+
+/** Returns the patient id if the email and password match an account. */
+export async function verifyPatientLogin(db: Db, email: string, password: string): Promise<PatientId | null> {
+  const [row] = await db
+    .select({ id: patients.id, passwordHash: patients.passwordHash })
+    .from(patients)
+    .where(eq(patients.email, email.trim().toLowerCase()));
+  if (!row?.passwordHash || !(await verifyPassword(password, row.passwordHash))) return null;
+  return row.id as PatientId;
 }
 
 /** Creates or updates the demo doctor account. Demo only: not production authentication. */
