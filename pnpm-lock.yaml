@@ -249,9 +249,15 @@ importers:
 
   features/zone-a:
     dependencies:
+      '@hk/auth':
+        specifier: workspace:*
+        version: link:../../core/auth
       '@hk/contracts':
         specifier: workspace:*
         version: link:../../core/contracts
+      '@hk/db':
+        specifier: workspace:*
+        version: link:../../core/db
       '@hk/i18n':
         specifier: workspace:*
         version: link:../../core/i18n
@@ -264,12 +270,22 @@ importers:
       '@hk/ui':
         specifier: workspace:*
         version: link:../../core/ui
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.3.3)(postgres@3.4.10)(react@19.0.0)
+      fastify:
+        specifier: ^5.2.0
+        version: 5.12.8
       yaml:
         specifier: ^2.6.1
         version: 2.9.1
       zod:
         specifier: ^3.24.1
         version: 3.25.76
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.2.15
+        version: 0.2.17
 
   features/zone-b:
     dependencies:
