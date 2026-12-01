@@ -54,3 +54,20 @@ describe("module ids", () => {
     expect(ModuleId.options.every((m) => /^[abc]\./.test(m))).toBe(true));
   it("entry ids must be uuids", () => expect(() => EntryId.parse("x")).toThrow());
 });
+
+import { routesFor, type ZoneManifest } from "../src/index.js";
+
+describe("routesFor", () => {
+  const zone = (id: "zone-a" | "zone-c", enabled: boolean): ZoneManifest => ({
+    id, enabled, profiles: [], ageBands: [],
+    patientRoutes: [
+      { path: "/checkin", titleKey: "x", moduleId: "a.daily-checkin", component: null },
+      { path: "/meals", titleKey: "y", moduleId: "c.meal-log", component: null },
+    ],
+    clinicRoutes: [],
+  });
+  it("mounts only enabled zones and modules the doctor switched on", () => {
+    const r = routesFor([zone("zone-a", true), zone("zone-c", false)], ["a.daily-checkin"], "patient");
+    expect(r.map((x) => `${x.zone}${x.route.path}`)).toEqual(["zone-a/checkin"]);
+  });
+});
