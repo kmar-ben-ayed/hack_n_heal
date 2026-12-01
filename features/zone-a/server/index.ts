@@ -1,4 +1,6 @@
+import type { ZoneManifest } from "@hk/contracts";
 import type { ZoneApiRouter } from "@hk/auth";
+import { baseManifest } from "../base.js";
 import { createZoneARouter } from "./routes.js";
 
 /**
@@ -7,6 +9,9 @@ import { createZoneARouter } from "./routes.js";
  * Content and the Nemotron client are set up when the API mounts the router.
  */
 export const apiRouter: ZoneApiRouter = (services) => createZoneARouter()(services);
+
+/** Zone A for apps/api: the base manifest with the router, and no screen code. */
+export const manifest: ZoneManifest = { ...baseManifest, apiRouter };
 
 export { createZoneARouter, RESPONSE_ENTRY_TYPE, TEMPLATE_MODULE, type HistoryItem, type ZoneARouterOptions } from "./routes.js";
 export { migrateZoneA } from "./migrate.js";

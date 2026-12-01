@@ -1,12 +1,20 @@
 import type { ZoneManifest } from "@hk/contracts";
+import { baseManifest } from "./base.js";
+import { DailyCheckinFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
+import { DailyCheckinScreen, SymptomReportScreen } from "./patient/QuestionnaireScreen.js";
 
-/** Zone A: Clinical follow-up and symptom load. Set enabled: true once the first screen works end to end. */
+/**
+ * Zone A for the patient and clinic apps: the base manifest plus the screens and pages.
+ * Server code is NOT imported here (see server/index.ts).
+ */
 export const manifest: ZoneManifest = {
-  id: "zone-a",
-  enabled: false,
-  profiles: ["lupus", "rheumatoid-arthritis", "diabetes-t1", "diabetes-t2", "corticotherapy"],
-  ageBands: ["child", "teen", "adult", "senior"],
-  patientRoutes: [],
-  clinicRoutes: [],
-  getSummaryItems: async () => [],
+  ...baseManifest,
+  patientRoutes: [
+    { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinScreen },
+    { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportScreen },
+  ],
+  clinicRoutes: [
+    { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinFollowUp },
+    { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportFollowUp },
+  ],
 };

@@ -1,0 +1,139 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { ClinicPageProps } from "@hk/ui";
+import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type TemplateId } from "../contracts.js";
+import { showAnswer } from "../patient/HistoryView.js";
+
+interface HistoryItem {
+  entryId: string;
+  submittedAt: string;
+  response: { templateId: TemplateId; items: { question: import("../contracts.js").Question; value: import("../contracts.js").AnswerValue }[] };
+}
+
+const TITLES: Record<TemplateId, string> = {
+  "daily-checkin": "Suivi quotidien",
+  "symptom-report": "Symptômes signalés",
+};
+const ORIGIN: Record<string, string> = { static: "Questionnaire", doctor: "Votre question", ai: "Assistant IA" };
+const ANSWER_TYPES = {
+  "yes-no": "Oui / non",
+  scale: "Échelle 0 à 10",
+  duration: "Durée",
+  text: "Texte libre",
+  single: "Un choix",
+  multi: "Plusieurs choix",
+} as const;
+type EditableType = keyof typeof ANSWER_TYPES;
+
+/** Builds the answer spec from the doctor's form. Options: one per line. */
+function specOf(type: EditableType, options: string): AnswerSpec {
+  if (type === "single" || type === "multi") {
+    const labels = options.split("\n").map((s) => s.trim()).filter(Boolean);
+    return AnswerSpec.parse({
+      type,
+      options: labels.map((label, i) => ({ id: `option-${i + 1}`, label: { fr: label } })),
+    });
+  }
+  return AnswerSpec.parse(type === "scale" ? { type, min: 0, max: 10 } : { type });
+}
+
+/**
+ * Doctor's view of one questionnaire for one patient: every submission with each question as it was
+ * asked (and why, for AI questions), and the doctor's own questions for this patient.
+ */
+export function makeFollowUpPage(templateId: TemplateId) {
+  return function FollowUpPage({ patient, api }: ClinicPageProps) {
+    const pid = patient.patient.id;
+    const [history, setHistory] = useState<HistoryItem[] | null>(null);
+    const [questions, setQuestions] = useState<DoctorQuestion[]>([]);
+    const [error, setError] = useState<string | null>(null);
+    const [text, setText] = useState("");
+    const [type, setType] = useState<EditableType>("yes-no");
+    const [options, setOptions] = useState("");
+    const [once, setOnce] = useState(false);
+
+    useEffect(() => {
+      api.get<HistoryItem[]>(`/zone-a/patients/${pid}/responses`).then((all) => setHistory(all.filter((h) => h.response.templateId === templateId)), () => setError("Impossible de charger l'historique."));
+      api.get<DoctorQuestion[]>(`/zone-a/patients/${pid}/questions`).then((all) => setQuestions(all.filter((q) => q.target === templateId)), () => undefined);
+    }, [api, pid]);
+
+    async function add(e: FormEvent) {
+      e.preventDefault();
+      setError(null);
+      try {
+        const input: DoctorQuestionInput = { target: templateId, once, active: true, question: { topic: Topic.enum.autres, text: { fr: text.trim() }, machineTranslated: false, answer: specOf(type, options) } };
+        const created = await api.post<DoctorQuestion>(`/zone-a/patients/${pid}/questions`, input);
+        setQuestions((qs) => [...qs, created]);
+        setText("");
+        setOptions("");
+      } catch {
+        setError("Question refusée : vérifiez le texte et les choix (au moins deux).");
+      }
+    }
+
+    async function toggle(q: DoctorQuestion) {
+      const updated = await api.put<DoctorQuestion>(`/zone-a/patients/${pid}/questions/${q.id}`, { target: q.target, once: q.once, question: q.question, active: !q.active });
+      setQuestions((qs) => qs.map((x) => (x.id === q.id ? updated : x)));
+    }
+
+    return (
+      <div className="card">
+        <h2>{TITLES[templateId]}</h2>
+
+        <h3>Vos questions pour ce patient</h3>
+        {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}
+        <ul>
+          {questions.map((q) => (
+            <li key={q.id}>
+              {q.question.text.fr} <span className="muted">({ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}{q.once ? ", une seule fois" : ""}{q.active ? "" : ", désactivée"})</span>{" "}
+              <button className="secondary" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={add}>
+          <label htmlFor={`q-${templateId}`}>Nouvelle question</label>
+          <input id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />
+          <label htmlFor={`t-${templateId}`}>Type de réponse</label>
+          <select id={`t-${templateId}`} value={type} onChange={(e) => setType(e.target.value as EditableType)}>
+            {(Object.keys(ANSWER_TYPES) as EditableType[]).map((t) => <option key={t} value={t}>{ANSWER_TYPES[t]}</option>)}
+          </select>
+          {(type === "single" || type === "multi") && (
+            <>
+              <label htmlFor={`o-${templateId}`}>Choix (un par ligne)</label>
+              <textarea id={`o-${templateId}`} value={options} onChange={(e) => setOptions(e.target.value)} rows={4} />
+            </>
+          )}
+          <label><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Poser une seule fois</label>
+          <p><button type="submit">Ajouter</button></p>
+        </form>
+
+        <h3>Réponses du patient</h3>
+        {error && <p className="error">{error}</p>}
+        {!history && !error && <p className="muted">Chargement…</p>}
+        {history?.length === 0 && <p className="muted">Pas encore de réponse.</p>}
+        {history?.map((h) => (
+          <details key={h.entryId}>
+            <summary>{new Date(h.submittedAt).toLocaleString("fr-TN")}</summary>
+            <table>
+              <tbody>
+                {h.response.items.map((i) => (
+                  <tr key={i.question.id}>
+                    <td>{i.question.text.fr}</td>
+                    <td><strong>{showAnswer(i.question, i.value, "fr")}</strong></td>
+                    <td className="muted">
+                      {ORIGIN[i.question.origin]}
+                      {i.question.origin === "ai" && ` · source : ${i.question.ai.passageIds.join(", ")} · ${i.question.ai.reason}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        ))}
+        <p className="muted">Les questions de l'assistant IA sont générées à partir de la documentation de la maladie ; elles ne contiennent ni diagnostic ni interprétation.</p>
+      </div>
+    );
+  };
+}
+
+export const DailyCheckinFollowUp = makeFollowUpPage("daily-checkin");
+export const SymptomReportFollowUp = makeFollowUpPage("symptom-report");
