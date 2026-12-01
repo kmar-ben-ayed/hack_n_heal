@@ -9,5 +9,9 @@
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests"
   },
-  "dependencies": {"@hk/contracts": "workspace:*"}
+  "dependencies": {
+    "@hk/contracts": "workspace:*",
+    "@hk/db": "workspace:*",
+    "drizzle-orm": "^0.38.3"
+  }
 }
