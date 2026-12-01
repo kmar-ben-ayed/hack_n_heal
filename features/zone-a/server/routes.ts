@@ -4,6 +4,7 @@ import { ZodError, z } from "zod";
 import type { ModuleId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
+import { evaluate } from "@hk/safety";
 import {
   DoctorQuestion,
   DoctorQuestionInput,
@@ -11,6 +12,8 @@ import {
   NextQuestionRequest,
   type DoctorSummary,
   type Overview,
+  type SubmitSafety,
+  type ZoneAlert,
   QuestionnaireResponse,
   TemplateId,
   type ResponseItem,
@@ -23,7 +26,8 @@ import { LiveBus, streamEvents } from "./live.js";
 import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
-import { doctorQuestions, patientVisits, responseSummaries } from "./schema.js";
+import { CRISIS_RULE, crisisCandidate, crisisInResponse } from "../safety/crisis.js";
+import { alerts, doctorQuestions, patientVisits, responseSummaries } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -150,6 +154,55 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       });
     }
 
+    const toAlert = (r: typeof alerts.$inferSelect): ZoneAlert => ({
+      id: r.id,
+      entryId: r.entryId,
+      ruleId: r.ruleId,
+      level: r.level,
+      messageKey: r.messageKey,
+      excerpt: r.excerpt,
+      createdAt: r.createdAt.toISOString(),
+      acknowledgedAt: r.acknowledgedAt?.toISOString() ?? null,
+      shownToPatient: r.shownToPatient,
+    });
+
+    /**
+     * Crisis wording in a submission: core/safety decides the level (3), the alert is stored once per
+     * submission and the doctor's screens are told at once. Returns what the patient must see.
+     */
+    async function raiseCrisisAlerts(patientId: string, item: HistoryItem, shownToPatient = false): Promise<SubmitSafety | null> {
+      const matches = crisisInResponse(item.response);
+      if (!matches.length) return null;
+      const decision = evaluate(crisisCandidate(patientId as never, item.entryId), CRISIS_RULE);
+      const inserted = await s.db
+        .insert(alerts)
+        .values({
+          id: globalThis.crypto.randomUUID(),
+          entryId: item.entryId,
+          patientId,
+          ruleId: CRISIS_RULE.id,
+          level: decision.level,
+          messageKey: decision.messageKey,
+          excerpt: matches.map((m) => m.text).join(" | ").slice(0, 500),
+          createdAt: new Date(item.submittedAt),
+          shownToPatient,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (inserted.length) {
+        app.log.warn({ zone: "zone-a", patientId, entryId: item.entryId, level: decision.level }, "crisis wording: alert raised");
+        live.publish(patientId, { type: "alert", data: { level: decision.level, entryId: item.entryId } });
+      }
+      return { level: decision.level, messageKey: decision.messageKey };
+    }
+
+    /** The patient's alerts, newest first. Older submissions are checked too (back-fill). */
+    async function alertsFor(patientId: string): Promise<ZoneAlert[]> {
+      for (const h of await history(patientId)) if (crisisInResponse(h.response).length) await raiseCrisisAlerts(patientId, h);
+      const rows = await s.db.select().from(alerts).where(eq(alerts.patientId, patientId));
+      return rows.map(toAlert).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
     async function lastVisit(patientId: string): Promise<string | null> {
       const [row] = await s.db.select().from(patientVisits).where(eq(patientVisits.patientId, patientId));
       return row ? row.lastVisitAt.toISOString() : null;
@@ -255,8 +308,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       historyCache.delete(ctx.patient.id);
       live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
       writeSummary(ctx, { entryId: entry.id, submittedAt: entry.submittedAt, response });
+      // The app shows 190 as soon as the patient types the words, and again with this answer.
+      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, response }, true);
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
-      return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt });
+      return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
     });
 
     /** Live updates for the calling patient (server-sent events). */
@@ -276,6 +331,28 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? historyForDoctor(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The patient's alerts (crisis wording...), newest first. */
+    app.get("/patients/:patientId/alerts", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? alertsFor(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor confirms they have taken charge of an alert. */
+    app.put("/patients/:patientId/alerts/:alertId/ack", doctorOnly, async (req, reply) => {
+      const { patientId, alertId } = PatientParams.extend({ alertId: z.string().uuid() }).parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const [row] = await s.db
+        .update(alerts)
+        .set({ acknowledgedAt: now(), acknowledgedBy: req.session!.subjectId })
+        .where(and(eq(alerts.id, alertId), eq(alerts.patientId, p.patient.id)))
+        .returning();
+      if (!row) return reply.code(404).send({ error: "not-found" });
+      live.publish(p.patient.id, { type: "alert", data: { level: row.level, entryId: row.entryId } });
+      return toAlert(row);
     });
 
     /** Summary of everything since the last appointment (AI, checked; factual when AI is off). */

@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { DoctorSummary, QuestionContent } from "../contracts.js";
 
 /** Zone A tables, in schema zone_a. They reference core.* only (see migrations/). */
@@ -39,4 +39,21 @@ export const patientVisits = zoneA.table("patient_visits", {
   patientId: uuid("patient_id").primaryKey(),
   lastVisitAt: timestamp("last_visit_at", { withTimezone: true, precision: 3 }).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
+});
+
+/** Alerts decided by core/safety (e.g. crisis wording): one per submission and rule, acknowledged by the doctor. */
+export const alerts = zoneA.table("alerts", {
+  id: uuid("id").primaryKey(),
+  entryId: uuid("entry_id").notNull(),
+  patientId: uuid("patient_id").notNull(),
+  ruleId: text("rule_id").notNull(),
+  level: integer("level").notNull(),
+  messageKey: text("message_key").notNull(),
+  /** What triggered it, verbatim (the patient's words). */
+  excerpt: text("excerpt").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
+  acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true, precision: 3 }),
+  acknowledgedBy: uuid("acknowledged_by"),
+  /** True when the patient's app showed 190 at the time (raised on sending); false when found later (back-fill). */
+  shownToPatient: boolean("shown_to_patient").notNull().default(false),
 });

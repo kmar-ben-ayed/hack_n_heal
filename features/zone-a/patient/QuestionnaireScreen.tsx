@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import type { AnswerValue, NextQuestionResponse, Question, QuestionnaireDraft, TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
@@ -9,6 +9,7 @@ import { draftKey, draftStore } from "./draftStore.js";
 import { answer, newDraft, resumable, toResponse, withPending } from "./flow.js";
 import { HistoryView, showAnswer } from "./HistoryView.js";
 import { enqueue, flushOutbox, type Pending } from "./outbox.js";
+import { findCrisisPhrase } from "../safety/crisis.js";
 import { prefetchCandidates } from "./prefetch.js";
 import { phoneStore } from "./storage.js";
 
@@ -35,6 +36,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
     const [historyVersion, setHistoryVersion] = useState(0);
+    /** Crisis wording seen (on the phone, or confirmed by the server): 190 stays on screen. */
+    const [crisis, setCrisis] = useState(false);
     const mounted = useRef(true);
     useEffect(() => () => void (mounted.current = false), []);
 
@@ -82,6 +85,7 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
         const saved = fresh ? null : resumable(await draftStore.load(key), patient.id, templateId, version, new Date());
         if (!mounted.current) return;
         setResumed(!!saved && saved.items.length > 0);
+        if (saved?.items.some((i) => typeof i.value === "string" && findCrisisPhrase(i.value))) setCrisis(true);
         const d = saved ?? newDraft(patient.id, templateId, version, new Date(), () => globalThis.crypto.randomUUID());
         if (d.pending) {
           store(d);
@@ -113,6 +117,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     const onAnswer = (q: Question, value: AnswerValue) => {
       if (!draft) return;
       setResumed(false);
+      // Checked on the phone at once, before anything is sent: no waiting for the server.
+      if (typeof value === "string" && findCrisisPhrase(value)) setCrisis(true);
       void fetchNext(answer(draft, q, value, new Date()));
     };
 
@@ -122,7 +128,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
       setError(false);
       const response = toResponse(draft, new Date());
       try {
-        await api.post(`/zone-a/questionnaires/${templateId}/responses`, response);
+        const sent = await api.post<{ safety?: { level: number } }>(`/zone-a/questionnaires/${templateId}/responses`, response);
+        if ((sent.safety?.level ?? 0) >= 3) setCrisis(true);
         void draftStore.clear(key);
         setView("sent");
       } catch (e) {
@@ -150,6 +157,16 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
             <Text style={[font, { color: "#1f6feb" }]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
           </Pressable>
         </View>
+
+        {crisis && (
+          <View accessibilityRole="alert" style={{ backgroundColor: "#fdecea", borderColor: "#b42318", borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
+            <Text style={[font, { fontWeight: "700", color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.title")}</Text>
+            <Text style={[font, { color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.body")}</Text>
+            <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: "#b42318", marginTop: 4 }]}>
+              <Text style={[font, styles.primaryText]}>{ta(locale, "a.crisis.call")}</Text>
+            </Pressable>
+          </View>
+        )}
 
         {view === "history" && (
           <HistoryView api={api} patientId={patient.id} templateId={templateId} locale={locale} theme={theme} rtl={rtl} refreshKey={historyVersion} />

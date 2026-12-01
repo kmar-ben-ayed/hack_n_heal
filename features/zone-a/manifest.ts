@@ -1,5 +1,6 @@
 import type { ZoneManifest } from "@hk/contracts";
 import { baseManifest } from "./base.js";
+import { AlertBanner, AlertBannerIfNoCheckin } from "./clinic/AlertBanner.js";
 import { DailyCheckinFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
 import { OverviewPage, OverviewPageIfNoCheckin } from "./clinic/OverviewPage.js";
 import { DailyCheckinScreen, SymptomReportScreen } from "./patient/QuestionnaireScreen.js";
@@ -15,6 +16,9 @@ export const manifest: ZoneManifest = {
     { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportScreen },
   ],
   clinicRoutes: [
+    // Urgent alerts first, shown once (see AlertBannerIfNoCheckin).
+    { path: "/alerts", titleKey: "a.alerts.title", moduleId: "a.daily-checkin", component: AlertBanner },
+    { path: "/alerts-symptoms", titleKey: "a.alerts.title", moduleId: "a.symptom-form", component: AlertBannerIfNoCheckin },
     // Summary since the last appointment, all questionnaires: shown once (see OverviewPageIfNoCheckin).
     { path: "/overview", titleKey: "a.overview.title", moduleId: "a.daily-checkin", component: OverviewPage },
     { path: "/overview-symptoms", titleKey: "a.overview.title", moduleId: "a.symptom-form", component: OverviewPageIfNoCheckin },

@@ -39,7 +39,10 @@
     "a.body.pieds": "Pieds",
     "a.body.peau": "Peau",
     "a.body.autre": "Ailleurs",
-    "a.queued": "Pas de connexion pour l'instant. Vos réponses sont gardées sur ce téléphone et seront envoyées automatiquement à votre médecin."
+    "a.queued": "Pas de connexion pour l'instant. Vos réponses sont gardées sur ce téléphone et seront envoyées automatiquement à votre médecin.",
+    "a.crisis.title": "Vous n'êtes pas seul face à cela.",
+    "a.crisis.body": "Si vous pensez à vous faire du mal ou si vous êtes en danger, appelez le 190 (SAMU) maintenant, ou demandez à un proche de rester avec vous. Votre médecin sera prévenu dès l'envoi de vos réponses.",
+    "a.crisis.call": "Appeler le 190"
   },
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -80,7 +83,10 @@
     "a.body.pieds": "القدمان",
     "a.body.peau": "الجلد",
     "a.body.autre": "مكان آخر",
-    "a.queued": "لا يوجد اتصال حاليًا. إجاباتك محفوظة على هذا الهاتف وسيتم إرسالها تلقائيًا إلى طبيبك."
+    "a.queued": "لا يوجد اتصال حاليًا. إجاباتك محفوظة على هذا الهاتف وسيتم إرسالها تلقائيًا إلى طبيبك.",
+    "a.crisis.title": "لست وحدك في مواجهة هذا.",
+    "a.crisis.body": "إذا كنت تفكر في إيذاء نفسك أو كنت في خطر، اتصل بالرقم 190 (SAMU) الآن، أو اطلب من شخص قريب أن يبقى معك. سيتم إعلام طبيبك عند إرسال إجاباتك.",
+    "a.crisis.call": "اتصل بالرقم 190"
   },
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -121,6 +127,9 @@
     "a.body.pieds": "الساقين",
     "a.body.peau": "الجلد",
     "a.body.autre": "بلاصة أخرى",
-    "a.queued": "ما فماش كونكسيون توّا. إجاباتك محفوظة في التليفون وباش تتبعث وحدها لطبيبك."
+    "a.queued": "ما فماش كونكسيون توّا. إجاباتك محفوظة في التليفون وباش تتبعث وحدها لطبيبك.",
+    "a.crisis.title": "إنتي موش وحدك.",
+    "a.crisis.body": "كان تخمم باش تضر روحك ولا إنتي في خطر، اطلب 190 (SAMU) توّا، ولا قول لحد قريب منك يقعد معاك. طبيبك باش يتعلم كيف تبعث إجاباتك.",
+    "a.crisis.call": "اطلب 190"
   }
 }

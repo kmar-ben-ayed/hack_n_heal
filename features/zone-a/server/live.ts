@@ -10,6 +10,8 @@ export type LiveEvent =
   | { type: "questions"; data: { templateId: string } }
   /** A submission's summary is ready (written in the background after it arrives). */
   | { type: "summary"; data: { templateId: string; entryId: string } }
+  /** core/safety raised an alert (e.g. crisis wording): the doctor's screens show it at once. */
+  | { type: "alert"; data: { level: number; entryId: string } }
   /** The doctor changed the last appointment date. */
   | { type: "visit"; data: Record<string, never> };
 

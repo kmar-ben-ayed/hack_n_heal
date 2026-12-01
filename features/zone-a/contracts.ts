@@ -385,6 +385,25 @@ export type Overview = z.infer<typeof Overview>;
 
 export const LastVisitInput = z.object({ at: z.string().datetime() });
 
+/** An alert shown to the doctor (level from core/safety). */
+export const ZoneAlert = z.object({
+  id: z.string().uuid(),
+  entryId: z.string().uuid(),
+  ruleId: z.string(),
+  level: z.number().int().min(0).max(3),
+  messageKey: z.string(),
+  excerpt: z.string(),
+  createdAt: z.string().datetime(),
+  acknowledgedAt: z.string().datetime().nullable(),
+  /** The patient's app showed 190 when this was sent (false: found later in an older submission). */
+  shownToPatient: z.boolean(),
+});
+export type ZoneAlert = z.infer<typeof ZoneAlert>;
+
+/** What the patient's app is told after sending: the safety level to show right away. */
+export const SubmitSafety = z.object({ level: z.number().int().min(0).max(3), messageKey: z.string() });
+export type SubmitSafety = z.infer<typeof SubmitSafety>;
+
 // ---------------------------------------------------------------------------------------------------
 // Journal entry types owned by zone A
 // ---------------------------------------------------------------------------------------------------
