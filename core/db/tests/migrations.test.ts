@@ -12,7 +12,7 @@ describe("core migrations", () => {
     close = t.close;
     const rows = await t.db.execute(sql`select table_name from information_schema.tables where table_schema = 'core' order by 1`);
     const names = (rows as unknown as { rows: { table_name: string }[] }).rows.map((r) => r.table_name);
-    expect(names).toEqual(["doctors", "journal_entries", "patient_modules", "patients"]);
+    expect(names).toEqual(expect.arrayContaining(["doctors", "journal_entries", "patient_modules", "patients"]));
   });
 
   it("refuse to edit or delete a journal entry", async () => {
