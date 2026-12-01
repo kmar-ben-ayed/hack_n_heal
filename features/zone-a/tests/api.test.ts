@@ -144,3 +144,75 @@ describe("zone A summary route", () => {
     expect((await app.inject({ url: `/zone-a/patients/${patientId}/summary`, headers: { authorization: other } })).statusCode).toBe(404);
   });
 });
+
+describe("zone A live updates and caching", () => {
+  it("stores a resent response once (offline retry)", async () => {
+    const { app, patient } = await setup();
+    const response = await fillIn(app, patient, "daily-checkin");
+    const send = () => app.inject({ method: "POST", url: "/zone-a/questionnaires/daily-checkin/responses", headers: { authorization: patient }, payload: response });
+    const first = await send();
+    const second = await send();
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(200);
+    expect(second.json()).toMatchObject({ entryId: first.json().entryId, duplicate: true });
+    expect((await app.inject({ url: "/zone-a/responses", headers: { authorization: patient } })).json()).toHaveLength(1);
+  });
+
+  it("streams live events to the doctor when the patient sends or the doctor edits questions", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const base = await app.listen({ port: 0, host: "127.0.0.1" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    try {
+      const stream = await fetch(`${base}/zone-a/patients/${patientId}/events`, { headers: { authorization: doctor } });
+      expect(stream.headers.get("content-type")).toContain("text/event-stream");
+      const reader = stream.body!.getReader();
+      const received: string[] = [];
+      const reading = (async () => {
+        const dec = new TextDecoder();
+        while (received.join("").split("event:").length < 4) { // ready, response, questions
+          const { value, done } = await reader.read();
+          if (done) break;
+          received.push(dec.decode(value));
+        }
+      })();
+
+      const response = await fillIn(app, patient, "daily-checkin");
+      await app.inject({ method: "POST", url: "/zone-a/questionnaires/daily-checkin/responses", headers: { authorization: patient }, payload: response });
+      await app.inject({ method: "POST", url: `/zone-a/patients/${patientId}/questions`, headers: { authorization: doctor }, payload: { target: "daily-checkin", once: false, question: { topic: "autres", text: { fr: "Question ?" }, answer: { type: "yes-no" } } } });
+      await Promise.race([reading, new Promise((r) => setTimeout(r, 10_000))]);
+      await reader.cancel();
+
+      const text = received.join("");
+      expect(text).toContain("event: ready");
+      expect(text).toContain("event: response");
+      expect(text).toContain("event: questions");
+      expect(text).not.toContain("Question ?"); // only ids travel on the stream
+      const other = await fetch(`${base}/zone-a/patients/${patientId}/events`, { headers: { authorization: "Bearer nope" } });
+      expect(other.status).toBe(401);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+
+  it("serves the same AI situation from the cache and reports it", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.symptom-form"]);
+    let calls = 0;
+    const counting: QuestionGenerator = { model: "fake", generate: async () => (calls++, { done: true }) };
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: counting, translator: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    await fillIn(app, patient, "symptom-report");
+    await fillIn(app, patient, "symptom-report");
+    expect(calls).toBe(1);
+    const stats = (await app.inject({ url: "/zone-a/cache-stats", headers: { authorization: doctor } })).json();
+    expect(stats.ai).toMatchObject({ hits: 1 });
+  });
+});

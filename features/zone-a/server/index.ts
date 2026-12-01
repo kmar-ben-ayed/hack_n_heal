@@ -32,4 +32,5 @@ export const manifest: ZoneManifest = {
 
 export { createZoneARouter, RESPONSE_ENTRY_TYPE, TEMPLATE_MODULE, type HistoryItem, type ZoneARouterOptions } from "./routes.js";
 export { migrateZoneA } from "./migrate.js";
+export { LiveBus, type LiveEvent } from "./live.js";
 export { alertCandidates, summarize, summaryTextFr } from "./summary.js";

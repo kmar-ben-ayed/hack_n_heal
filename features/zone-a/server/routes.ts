@@ -12,8 +12,10 @@ import {
   TemplateId,
   type ResponseItem,
 } from "../contracts.js";
+import { cachedGenerator, cachedTranslator, TtlCache } from "./cache.js";
 import { loadClinicalContent, type ClinicalContent } from "./content.js";
 import { nextQuestion, type QuestionGenerator } from "./engine.js";
+import { LiveBus, streamEvents } from "./live.js";
 import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
@@ -38,6 +40,8 @@ export interface ZoneARouterOptions {
   generator?: QuestionGenerator | null;
   translator?: Translator | null;
   now?: () => Date;
+  /** Live updates bus; tests pass their own to watch events. */
+  live?: LiveBus;
 }
 
 /** History line shown to the patient and the doctor. */
@@ -56,8 +60,16 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   const content = opts.content ?? loadClinicalContent({ reviewedOnly: process.env.ZONE_A_REVIEWED_ONLY === "1" });
   const banned = opts.banned ?? loadBannedPhrases();
   const client = opts.generator === undefined || opts.translator === undefined ? nvidiaClientFromEnv() : undefined;
-  const generator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
-  const translator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
+  const rawGenerator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
+  const rawTranslator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
+  // Caches: same situation -> same AI question instantly; each string translated once.
+  const ai = rawGenerator && cachedGenerator(rawGenerator);
+  const tr = rawTranslator && cachedTranslator(rawTranslator);
+  const generator = ai?.generator;
+  const translator = tr?.translator;
+  const live = opts.live ?? new LiveBus();
+  /** Each patient's submissions, newest first; dropped when a new one arrives. */
+  const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
   const now = opts.now ?? (() => new Date());
   const passageIds = new Set(content.passages.map((p) => p.id));
   const exampleIds = new Set(content.examples.map((e) => e.id));
@@ -77,10 +89,15 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     const questionsOf = async (patientId: string) =>
       (await s.db.select().from(doctorQuestions).where(eq(doctorQuestions.patientId, patientId)).orderBy(asc(doctorQuestions.createdAt))).map(toDoctorQuestion);
 
-    const history = async (patientId: string): Promise<HistoryItem[]> =>
-      (await s.journal.list({ patientId: patientId as never, types: [RESPONSE_ENTRY_TYPE] }))
+    async function history(patientId: string): Promise<HistoryItem[]> {
+      const hit = historyCache.get(patientId);
+      if (hit) return hit;
+      const items = (await s.journal.list({ patientId: patientId as never, types: [RESPONSE_ENTRY_TYPE] }))
         .map((e) => ({ entryId: e.id, submittedAt: e.submittedAt, response: QuestionnaireResponse.parse(e.payload) }))
         .reverse();
+      historyCache.set(patientId, items);
+      return items;
+    }
 
     /** The calling patient, if this questionnaire is switched on for them. */
     async function patientFor(req: FastifyRequest, reply: FastifyReply, templateId: TemplateId): Promise<PatientWithModules | null> {
@@ -143,6 +160,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const ctx = await patientFor(req, reply, templateId);
       if (!ctx) return;
       if (response.templateVersion !== TEMPLATES[templateId].version) return reply.code(409).send({ error: "template-changed" });
+      // Idempotent: a phone resending after a lost connection gets the stored entry back.
+      const already = (await history(ctx.patient.id)).find((h) => h.response.sessionId === response.sessionId);
+      if (already) return reply.code(200).send({ entryId: already.entryId, submittedAt: already.submittedAt, duplicate: true });
       const dqs = await questionsOf(ctx.patient.id);
       const problem = verify(response.items, templateId, dqs);
       if (problem) return reply.code(400).send({ error: "invalid-response", detail: problem });
@@ -156,7 +176,17 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         if (dqs.find((d) => d.id === id)?.once)
           await s.db.update(doctorQuestions).set({ active: false, updatedAt: now() }).where(eq(doctorQuestions.id, id));
       }
+      historyCache.delete(ctx.patient.id);
+      live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
+      if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt });
+    });
+
+    /** Live updates for the calling patient (server-sent events). */
+    app.get("/events", patientOnly, async (req, reply) => {
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      streamEvents(req, reply, live, ctx.patient.id);
     });
 
     app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
@@ -170,6 +200,21 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? history(p.patient.id) : reply.code(404).send({ error: "not-found" });
     });
+
+    /** Live updates for one of the doctor's patients (server-sent events). */
+    app.get("/patients/:patientId/events", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      streamEvents(req, reply, live, p.patient.id);
+    });
+
+    /** Cache counters, for the doctor dashboard or a demo. */
+    app.get("/cache-stats", doctorOnly, async () => ({
+      ai: ai?.cache.stats() ?? null,
+      translations: tr?.cache.stats() ?? null,
+      history: historyCache.stats(),
+    }));
 
     /** The doctor's one-page summary lines from zone A, last 30 days by default. */
     app.get("/patients/:patientId/summary", doctorOnly, async (req, reply) => {
@@ -200,6 +245,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .insert(doctorQuestions)
         .values({ id: globalThis.crypto.randomUUID(), patientId: p.patient.id, doctorId: req.session!.subjectId, ...input, createdAt: t, updatedAt: t })
         .returning();
+      live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
       return reply.code(201).send(toDoctorQuestion(row!));
     });
 
@@ -213,7 +259,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .set({ ...input, updatedAt: now() })
         .where(and(eq(doctorQuestions.id, questionId), eq(doctorQuestions.patientId, p.patient.id)))
         .returning();
-      return row ? toDoctorQuestion(row) : reply.code(404).send({ error: "not-found" });
+      if (!row) return reply.code(404).send({ error: "not-found" });
+      live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
+      return toDoctorQuestion(row);
     });
   };
 }

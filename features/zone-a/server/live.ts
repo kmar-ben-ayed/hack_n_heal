@@ -1,0 +1,55 @@
+import { EventEmitter } from "node:events";
+import type { FastifyReply, FastifyRequest } from "fastify";
+
+/**
+ * Live updates for zone A, per patient. Only ids travel in events: screens refetch through the
+ * normal routes, so access rules stay in one place and no medical content goes over the stream.
+ */
+export type LiveEvent =
+  | { type: "response"; data: { templateId: string; entryId: string } }
+  | { type: "questions"; data: { templateId: string } };
+
+export class LiveBus {
+  private readonly emitter = new EventEmitter();
+
+  constructor() {
+    this.emitter.setMaxListeners(0); // one listener per open screen
+  }
+
+  publish(patientId: string, event: LiveEvent) {
+    this.emitter.emit(patientId, event);
+  }
+
+  subscribe(patientId: string, fn: (e: LiveEvent) => void): () => void {
+    this.emitter.on(patientId, fn);
+    return () => this.emitter.off(patientId, fn);
+  }
+
+  listeners(patientId: string) {
+    return this.emitter.listenerCount(patientId);
+  }
+}
+
+export const HEARTBEAT_MS = 25_000;
+
+/** Opens a server-sent-events stream on this request and forwards the patient's events until it closes. */
+export function streamEvents(req: FastifyRequest, reply: FastifyReply, bus: LiveBus, patientId: string, heartbeatMs = HEARTBEAT_MS) {
+  reply.hijack();
+  const raw = reply.raw;
+  raw.writeHead(200, {
+    ...(reply.getHeaders() as Record<string, string>), // keeps the CORS headers already set
+    "content-type": "text/event-stream; charset=utf-8",
+    "cache-control": "no-cache, no-transform",
+    connection: "keep-alive",
+    "x-accel-buffering": "no",
+  });
+  raw.write("event: ready\ndata: {}\n\n"); // lets screens show they are live
+  const unsubscribe = bus.subscribe(patientId, (e) => raw.write(`event: ${e.type}\ndata: ${JSON.stringify(e.data)}\n\n`));
+  const beat = setInterval(() => raw.write(": ping\n\n"), heartbeatMs);
+  const close = () => {
+    clearInterval(beat);
+    unsubscribe();
+  };
+  req.raw.on("close", close);
+  raw.on("error", close);
+}

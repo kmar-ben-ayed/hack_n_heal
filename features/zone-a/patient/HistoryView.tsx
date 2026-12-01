@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { Locale } from "@hk/contracts";
 import type { AgeTheme, ZoneApi } from "@hk/ui";
-import type { AnswerValue, Question, QuestionnaireResponse, TemplateId } from "../contracts.js";
+import type { QuestionnaireResponse, TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
+export { showAnswer };
 import { styles } from "./AnswerInput.js";
-import { formatMinutes } from "./flow.js";
+import { showAnswer } from "./format.js";
+import { loadJson, phoneStore, saveJson } from "./storage.js";
 
 interface HistoryItem {
   entryId: string;
@@ -13,37 +15,47 @@ interface HistoryItem {
   response: QuestionnaireResponse;
 }
 
-/** An answer as the patient reads it: option labels, body areas and durations in their language. */
-export function showAnswer(q: Question, v: AnswerValue, locale: Locale): string {
-  if (v === null) return ta(locale, "a.no-answer");
-  const a = q.answer;
-  if (typeof v === "boolean") return ta(locale, v ? "a.yes" : "a.no");
-  if ((a.type === "single" || a.type === "multi") && (typeof v === "string" || Array.isArray(v)))
-    return [v].flat().map((id) => pick(a.options.find((o) => o.id === id)?.label, locale) || id).join(", ");
-  if (a.type === "body-area" && Array.isArray(v)) return v.map((id) => ta(locale, `a.body.${id}` as never)).join(", ");
-  if (a.type === "duration" && typeof v === "number") {
-    const { amount, unit } = formatMinutes(v);
-    return `${amount} ${ta(locale, `a.${unit}`)}`;
-  }
-  if (a.type === "scale") return `${v} / ${a.max}`;
-  if (a.type === "number") return `${v} ${a.unit}`;
-  return String(v);
+interface Props {
+  api: ZoneApi;
+  patientId: string;
+  templateId: TemplateId;
+  locale: Locale;
+  theme: AgeTheme;
+  rtl: boolean;
+  /** Changes when a live event says there is something new. */
+  refreshKey?: number;
 }
 
-/** The patient's own submissions for one questionnaire, newest first. */
-export function HistoryView({ api, templateId, locale, theme, rtl }: { api: ZoneApi; templateId: TemplateId; locale: Locale; theme: AgeTheme; rtl: boolean }) {
+/**
+ * The patient's own submissions for one questionnaire, newest first. Shows the copy kept on the phone
+ * at once (works offline), then refreshes it from the server.
+ */
+export function HistoryView({ api, patientId, templateId, locale, theme, rtl, refreshKey = 0 }: Props) {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [error, setError] = useState(false);
+  const cacheKey = `hk.zone-a.history.${patientId}`;
   useEffect(() => {
+    let live = true;
+    const mine = (all: HistoryItem[]) => all.filter((h) => h.response.templateId === templateId);
+    void loadJson(phoneStore, cacheKey).then((cached) => {
+      if (live && Array.isArray(cached)) setItems((cur) => cur ?? mine(cached as HistoryItem[]));
+    });
     api.get<HistoryItem[]>("/zone-a/responses").then(
-      (all) => setItems(all.filter((h) => h.response.templateId === templateId)),
-      () => setError(true),
+      (all) => {
+        void saveJson(phoneStore, cacheKey, all);
+        if (live) {
+          setItems(mine(all));
+          setError(false);
+        }
+      },
+      () => live && setError(true),
     );
-  }, [api, templateId]);
+    return () => void (live = false);
+  }, [api, templateId, cacheKey, refreshKey]);
 
   const font = { fontSize: 16 * theme.fontScale };
   const dir = rtl ? styles.rtl : undefined;
-  if (error) return <Text style={[font, dir]}>{ta(locale, "a.error")}</Text>;
+  if (error && !items) return <Text style={[font, dir]}>{ta(locale, "a.error")}</Text>;
   if (!items) return <Text style={[font, dir]}>{ta(locale, "a.loading")}</Text>;
   if (!items.length) return <Text style={[font, styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>;
   return (

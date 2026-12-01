@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import type { AnswerValue, NextQuestionResponse, Question, QuestionnaireDraft, TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
 import { TEMPLATE_VERSIONS } from "../versions.js";
@@ -8,12 +8,16 @@ import { AnswerInput, styles } from "./AnswerInput.js";
 import { draftKey, draftStore } from "./draftStore.js";
 import { answer, newDraft, resumable, toResponse, withPending } from "./flow.js";
 import { HistoryView, showAnswer } from "./HistoryView.js";
+import { enqueue, flushOutbox, type Pending } from "./outbox.js";
+import { prefetchCandidates } from "./prefetch.js";
+import { phoneStore } from "./storage.js";
 
-type View_ = "question" | "review" | "sent" | "history";
+type View_ = "loading" | "question" | "review" | "sent" | "queued" | "history";
 
 /**
- * Runs one questionnaire: asks the server for the next question, keeps the unfinished session on
- * the phone (resumed for 24 h), then sends the completed answers to the doctor.
+ * Runs one questionnaire: asks the server for the next question (prefetching likely ones), keeps the
+ * unfinished session on the phone (resumed for 24 h, even after closing the app), sends the completed
+ * answers, and queues them on the phone when there is no network. Updates live from the server.
  */
 export function makeQuestionnaireScreen(templateId: TemplateId) {
   return function QuestionnaireScreen({ ctx, api }: PatientScreenProps) {
@@ -23,47 +27,88 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     const rtl = isRtl(locale);
     const key = draftKey(patient.id, templateId);
     const version = TEMPLATE_VERSIONS[templateId];
+    const nextPath = `/zone-a/questionnaires/${templateId}/next`;
 
     const [draft, setDraft] = useState<QuestionnaireDraft | null>(null);
     const [resumed, setResumed] = useState(false);
-    const [view, setView] = useState<View_>("question");
+    const [view, setView] = useState<View_>("loading");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
+    const [historyVersion, setHistoryVersion] = useState(0);
+    const mounted = useRef(true);
+    useEffect(() => () => void (mounted.current = false), []);
 
-    const store = (d: QuestionnaireDraft) => (draftStore.save(key, d), setDraft(d));
+    const store = (d: QuestionnaireDraft) => {
+      void draftStore.save(key, d);
+      setDraft(d);
+    };
+
+    /** Asks the server, in the background, for the next question after each likely answer to `q`. */
+    const prefetch = useCallback(
+      (d: QuestionnaireDraft, q: Question) => {
+        const at = new Date().toISOString();
+        for (const value of prefetchCandidates(q))
+          api.post(nextPath, { sessionId: d.sessionId, items: [...d.items, { question: q, value, answeredAt: at }] }).catch(() => undefined);
+      },
+      [api, nextPath],
+    );
 
     const fetchNext = useCallback(
       async (d: QuestionnaireDraft) => {
         setBusy(true);
         setError(false);
         try {
-          const next = await api.post<NextQuestionResponse>(`/zone-a/questionnaires/${templateId}/next`, { sessionId: d.sessionId, items: d.items });
+          const next = await api.post<NextQuestionResponse>(nextPath, { sessionId: d.sessionId, items: d.items });
+          if (!mounted.current) return;
           if (next.done) {
             store(d);
             setView("review");
-          } else store(withPending(d, next.question, new Date()));
+          } else {
+            store(withPending(d, next.question, new Date()));
+            setView("question");
+            prefetch(d, next.question);
+          }
         } catch {
           setError(true);
         } finally {
           setBusy(false);
         }
       },
-      [api],
+      [api, nextPath, prefetch],
     );
 
     const start = useCallback(
-      (fresh: boolean) => {
-        const saved = fresh ? null : resumable(draftStore.load(key), patient.id, templateId, version, new Date());
+      async (fresh: boolean) => {
+        const saved = fresh ? null : resumable(await draftStore.load(key), patient.id, templateId, version, new Date());
+        if (!mounted.current) return;
         setResumed(!!saved && saved.items.length > 0);
         const d = saved ?? newDraft(patient.id, templateId, version, new Date(), () => globalThis.crypto.randomUUID());
-        setView("question");
-        if (d.pending) store(d);
-        else void fetchNext(d);
+        if (d.pending) {
+          store(d);
+          setView("question");
+          prefetch(d, d.pending);
+        } else void fetchNext(d);
       },
-      [fetchNext, key],
+      [fetchNext, key, prefetch],
     );
 
-    useEffect(() => start(false), [start]);
+    /** Sends answers that waited on the phone; refreshes the history if some went through. */
+    const flush = useCallback(async () => {
+      const post = (p: Pending) => api.post(`/zone-a/questionnaires/${p.templateId}/responses`, p.response);
+      const { sent } = await flushOutbox(phoneStore, patient.id, post);
+      if (sent && mounted.current) setHistoryVersion((v) => v + 1);
+    }, [api, patient.id]);
+
+    useEffect(() => {
+      void start(false);
+      void flush();
+      // Live: refresh the history when a response lands (also from another device); retry the outbox
+      // when the connection comes back (or on each poll tick where streaming is not available).
+      return api.events("/zone-a/events", (e) => {
+        if (e.type === "response") setHistoryVersion((v) => v + 1);
+        if (e.type === "reconnected" || e.type === "poll") void flush();
+      });
+    }, [api, start, flush]);
 
     const onAnswer = (q: Question, value: AnswerValue) => {
       if (!draft) return;
@@ -75,12 +120,18 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
       if (!draft) return;
       setBusy(true);
       setError(false);
+      const response = toResponse(draft, new Date());
       try {
-        await api.post(`/zone-a/questionnaires/${templateId}/responses`, toResponse(draft, new Date()));
-        draftStore.clear(key);
+        await api.post(`/zone-a/questionnaires/${templateId}/responses`, response);
+        void draftStore.clear(key);
         setView("sent");
-      } catch {
-        setError(true);
+      } catch (e) {
+        if (e instanceof ZoneApiError && e.status === 0) {
+          // No network: keep it on the phone and send it automatically later.
+          await enqueue(phoneStore, patient.id, { templateId, response });
+          void draftStore.clear(key);
+          setView("queued");
+        } else setError(true);
       } finally {
         setBusy(false);
       }
@@ -95,24 +146,26 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <View style={[styles.between, rtl && styles.rowReverse]}>
           <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, `${templateId === "daily-checkin" ? "a.daily-checkin" : "a.symptom-form"}.title`)}</Text>
-          <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? "question" : "history")}>
+          <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}>
             <Text style={[font, { color: "#1f6feb" }]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
           </Pressable>
         </View>
 
-        {view === "history" && <HistoryView api={api} templateId={templateId} locale={locale} theme={theme} rtl={rtl} />}
+        {view === "history" && (
+          <HistoryView api={api} patientId={patient.id} templateId={templateId} locale={locale} theme={theme} rtl={rtl} refreshKey={historyVersion} />
+        )}
 
-        {view === "question" && (
+        {(view === "loading" || view === "question") && (
           <>
             {resumed && (
               <View style={[styles.between, rtl && styles.rowReverse]}>
                 <Text style={[styles.muted, dir, { flex: 1 }]}>{ta(locale, "a.resume")}</Text>
-                <Pressable onPress={() => (draftStore.clear(key), start(true))}>
+                <Pressable onPress={() => void draftStore.clear(key).then(() => start(true))}>
                   <Text style={{ color: "#1f6feb" }}>{ta(locale, "a.restart")}</Text>
                 </Pressable>
               </View>
             )}
-            {q && (
+            {view === "question" && q && (
               <View key={q.id} style={{ gap: 12 }}>
                 <Text style={[font, { fontSize: 22 * theme.fontScale }, dir]}>{pick(q.text, locale)}</Text>
                 {(q.origin === "ai" || q.machineTranslated) && (
@@ -146,6 +199,7 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
         )}
 
         {view === "sent" && <Text style={[font, dir]}>{ta(locale, "a.sent")}</Text>}
+        {view === "queued" && <Text style={[font, dir]}>{ta(locale, "a.queued")}</Text>}
 
         {error && (
           <Pressable onPress={() => (view === "review" ? send() : draft && fetchNext(draft))}>

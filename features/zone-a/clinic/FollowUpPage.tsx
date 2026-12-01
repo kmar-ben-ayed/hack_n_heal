@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type TemplateId } from "../contracts.js";
-import { showAnswer } from "../patient/HistoryView.js";
+import { showAnswer } from "../patient/format.js";
 
 interface HistoryItem {
   entryId: string;
@@ -52,11 +52,32 @@ export function makeFollowUpPage(templateId: TemplateId) {
     const [once, setOnce] = useState(false);
     const [summary, setSummary] = useState<string[] | null>(null);
 
-    useEffect(() => {
+    const [live, setLive] = useState(false);
+    const [fresh, setFresh] = useState<string | null>(null);
+
+    const loadAnswers = useCallback(() => {
       api.get<HistoryItem[]>(`/zone-a/patients/${pid}/responses`).then((all) => setHistory(all.filter((h) => h.response.templateId === templateId)), () => setError("Impossible de charger l'historique."));
       api.get<{ linesFr: string[] }>(`/zone-a/patients/${pid}/summary?template=${templateId}`).then((s) => setSummary(s.linesFr), () => undefined);
+    }, [api, pid]);
+    const loadQuestions = useCallback(() => {
       api.get<DoctorQuestion[]>(`/zone-a/patients/${pid}/questions`).then((all) => setQuestions(all.filter((q) => q.target === templateId)), () => undefined);
     }, [api, pid]);
+
+    useEffect(() => {
+      loadAnswers();
+      loadQuestions();
+      // Live: new answers and question changes show up without reloading the page.
+      return api.events(`/zone-a/patients/${pid}/events`, (e) => {
+        const forThisPage = (e.data as { templateId?: string } | undefined)?.templateId === templateId;
+        if (e.type === "response" && forThisPage) {
+          loadAnswers();
+          setFresh((e.data as { entryId: string }).entryId);
+        }
+        if (e.type === "questions" && forThisPage) loadQuestions();
+        if (e.type === "reconnected" || e.type === "poll") (loadAnswers(), loadQuestions());
+        setLive(e.type !== "poll");
+      });
+    }, [api, pid, loadAnswers, loadQuestions]);
 
     async function add(e: FormEvent) {
       e.preventDefault();
@@ -79,7 +100,9 @@ export function makeFollowUpPage(templateId: TemplateId) {
 
     return (
       <div className="card">
-        <h2>{TITLES[templateId]}</h2>
+        <h2>
+          {TITLES[templateId]} {live && <span className="muted" title="Mise à jour automatique">· en direct</span>}
+        </h2>
 
         <h3>Résumé des 30 derniers jours</h3>
         {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
@@ -117,8 +140,10 @@ export function makeFollowUpPage(templateId: TemplateId) {
         {!history && !error && <p className="muted">Chargement…</p>}
         {history?.length === 0 && <p className="muted">Pas encore de réponse.</p>}
         {history?.map((h) => (
-          <details key={h.entryId}>
-            <summary>{new Date(h.submittedAt).toLocaleString("fr-TN")}</summary>
+          <details key={h.entryId} open={h.entryId === fresh}>
+            <summary>
+              {new Date(h.submittedAt).toLocaleString("fr-TN")} {h.entryId === fresh && <strong>· nouveau</strong>}
+            </summary>
             <table>
               <tbody>
                 {h.response.items.map((i) => (
