@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { ModuleId, routesFor, type ActivationCodeResponse, type PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS_FR, ZONE_LABELS_FR } from "@hk/i18n";
-import { api } from "@/lib/api";
+import { createZoneApi, type ClinicPageProps } from "@hk/ui";
+import { api, API_URL, session } from "@/lib/api";
 import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
 import { zones } from "@/zones";
@@ -24,6 +25,7 @@ export default function PatientPage() {
   const [data, setData] = useState<PatientWithModules | null>(null);
   const [code, setCode] = useState<ActivationCodeResponse | null>(null);
   const [saving, setSaving] = useState(false);
+  const zoneApi = useMemo(() => createZoneApi(API_URL, session.get), []);
 
   useEffect(() => {
     if (!ready) return;
@@ -106,12 +108,10 @@ export default function PatientPage() {
         </div>
       </div>
 
-      {zonePages.length > 0 && (
-        <div className="card">
-          <h2>Suivi</h2>
-          <ul>{zonePages.map(({ zone, route }) => <li key={zone + route.path}>{zone} · {route.titleKey}</li>)}</ul>
-        </div>
-      )}
+      {zonePages.map(({ zone, route }) => {
+        const Page = route.component as ComponentType<ClinicPageProps>;
+        return <Page key={zone + route.path} patient={data} api={zoneApi} />;
+      })}
     </>
   );
 }
