@@ -27,5 +27,11 @@
     "yaml": "^2.6.1",
     "eslint-import-resolver-typescript": "^3.7.0"
   },
-  "type": "module"
+  "type": "module",
+  "pnpm": {
+    "overrides": {
+      "@types/react": "~19.0.10",
+      "@types/react-dom": "~19.0.2"
+    }
+  }
 }
