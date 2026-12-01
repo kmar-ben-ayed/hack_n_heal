@@ -10,6 +10,7 @@ import {
   type ResponseItem,
 } from "../contracts.js";
 import { examplesFor, passagesFor, type ClinicalContent } from "./content.js";
+import { localizeQuestion, type Translator } from "./translate.js";
 import { findBannedPhrases } from "./wording.js";
 
 /**
@@ -38,6 +39,8 @@ export interface EngineDeps {
   banned: readonly string[];
   /** Absent = no AI questions (static and doctor questions only). */
   generator?: QuestionGenerator;
+  /** Absent = questions stay in French. */
+  translator?: Translator;
   timeoutMs?: number;
   newId?: () => string;
 }
@@ -180,10 +183,12 @@ export async function nextQuestion(deps: EngineDeps, req: EngineRequest): Promis
 
   // 4. Closing questions, then done.
   const nextClosing = template.closingQuestions.find((q) => !askedIds.has(q.id));
-  if (nextClosing) return { response: { done: false, question: { ...nextClosing, origin: "static" } }, aiRejected };
+  if (nextClosing) return ask({ ...nextClosing, origin: "static" }, aiRejected);
   return { response: { done: true }, aiRejected };
 
-  function ask(question: Question): EngineResult {
-    return { response: { done: false, question } };
+  /** Shows the question in the patient's language (machine-translated when needed). */
+  async function ask(question: Question, rejected?: string): Promise<EngineResult> {
+    const localized = await localizeQuestion(question, req.patient.locale, deps.translator, deps.banned);
+    return { response: { done: false, question: localized }, ...(rejected ? { aiRejected: rejected } : {}) };
   }
 }
