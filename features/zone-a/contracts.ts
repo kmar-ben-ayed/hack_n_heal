@@ -160,6 +160,11 @@ export const QuestionnaireTemplate = z.object({
   /** Append this patient's active doctor questions targeting this template. */
   includeDoctorQuestions: z.boolean(),
   maxAiQuestions: z.number().int().min(0).max(MAX_AI_QUESTIONS),
+  /** Asked last, after doctor and AI questions (e.g. "anything to add for your doctor?"). */
+  closingQuestions: z.array(QuestionContent.extend({ id: Slug })).default([]),
+}).superRefine((t, ctx) => {
+  const ids = [...t.staticQuestions, ...t.closingQuestions].map((q) => q.id);
+  if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "question ids must be unique in a template" });
 });
 export type QuestionnaireTemplate = z.infer<typeof QuestionnaireTemplate>;
 
