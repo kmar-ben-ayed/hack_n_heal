@@ -26,7 +26,12 @@ export interface AnalysisReport {
   since: string;
   scores: {
     rapid3: { score: number; previous: number | null; band: string } | null;
-    das28: { computable: boolean; reason: string };
+    /** DAS28 from the weekly joint counts and a CRP (or VS) of the 30 days before; approximation. */
+    das28:
+      | { computable: false; reason: string }
+      | { computable: true; reason: ""; value: number; kind: "crp" | "vs"; band: string; previous: number | null; reference: number | null };
+    /** Simplified HAQ (quarterly); due = more than 3 months old. */
+    haq: { score: number; date: string; previous: number | null; due: boolean } | null;
   };
   facts: Record<string, string>;
   items: AnalysisItem[];

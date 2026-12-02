@@ -42,7 +42,8 @@ import { RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
-import { accessLog, alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries, thresholdRules } from "./schema.js";
+import { accessLog, alerts, doctorQuestions, patientVisits, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
+import { LAB_ENTRY_TYPE, LAB_MODULE, LabResultInput, RaSetup, type LabResult } from "../ra.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -61,10 +62,11 @@ export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
   "symptom-report": "a.symptom-form",
   // From the med student's RA guide; offered with the daily check-in, to RA patients only.
   "ra-weekly": "a.daily-checkin",
+  "ra-haq": "a.daily-checkin",
 };
 
 /** Questionnaires reserved to some diseases (declared by the doctor). */
-export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis" };
+export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis", "ra-haq": "rheumatoid-arthritis" };
 const offered = (ctx: PatientWithModules, id: TemplateId) =>
   ctx.enabledModules.includes(TEMPLATE_MODULE[id]) && (!TEMPLATE_PROFILE[id] || ctx.patient.profiles.includes(TEMPLATE_PROFILE[id]!));
 
@@ -149,6 +151,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       analysis: "aide à l'analyse",
       glucose: "glycémies",
       "patient-questions": "questions au médecin",
+      labs: "bilans biologiques",
+      "ra-setup": "dossier polyarthrite",
       alerts: "alertes",
     };
     const lastLogged = new Map<string, number>();
@@ -322,6 +326,20 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         if (crisisInTexts([q.text]).length) await raiseCrisisAlerts(patientId, { entryId: q.entryId, submittedAt: q.askedAt, texts: [q.text] });
       const rows = await s.db.select().from(alerts).where(eq(alerts.patientId, patientId));
       return rows.map(toAlert).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    // RA (med student's guide): the doctor's setup (section 1A) and the lab results (section 1B).
+    const raRef = (content.references ?? []).find((r) => r.profile === "rheumatoid-arthritis") ?? null;
+    async function raSetupOf(patientId: string): Promise<RaSetup | null> {
+      const [row] = await s.db.select().from(raSetup).where(eq(raSetup.patientId, patientId));
+      return row ? RaSetup.parse(row.setup) : null;
+    }
+    /** Lab results typed by the patient, newest sample first. */
+    async function labResults(patientId: string): Promise<LabResult[]> {
+      const entries = await s.journal.list({ patientId: patientId as never, types: [LAB_ENTRY_TYPE] });
+      return entries
+        .map((e) => ({ ...LabResultInput.parse(e.payload), entryId: e.id, submittedAt: e.submittedAt }))
+        .sort((a, b) => b.sampledOn.localeCompare(a.sampledOn) || b.submittedAt.localeCompare(a.submittedAt));
     }
 
     /** The patient's glucose readings, newest measurement first. */
@@ -549,6 +567,24 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     app.get("/glucose", patientOnly, async (req) => glucoseReadings((await s.currentPatient(req))!.patient.id));
 
+    // ---------------------------------------------------------------- lab results (RA guide, section 1B)
+
+    /** The patient types the values of their lab report. The app records them; it does not comment on them. */
+    app.post("/labs", patientOnly, async (req, reply) => {
+      const input = LabResultInput.parse(req.body);
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      if (!ctx.enabledModules.includes(LAB_MODULE as never)) return reply.code(403).send({ error: "module-disabled" });
+      if (input.sampledOn > now().toISOString().slice(0, 10)) return reply.code(400).send({ error: "invalid-request", detail: "sampledOn is in the future" });
+      const entry = await s.journal.append(
+        makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: LAB_ENTRY_TYPE, payload: input, occurredAt: `${input.sampledOn}T12:00:00.000Z` }, now),
+      );
+      live.publish(ctx.patient.id, { type: "labs", data: { entryId: entry.id } });
+      return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt });
+    });
+
+    app.get("/labs", patientOnly, async (req) => labResults((await s.currentPatient(req))!.patient.id));
+
     // ---------------------------------------------------------------- doctor
 
     const PatientParams = z.object({ patientId: z.string() });
@@ -563,6 +599,35 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? glucoseReadings(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** Lab results with the guide's limits (draft adult values), for the doctor. */
+    app.get("/patients/:patientId/labs", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? { results: await labResults(p.patient.id), limits: raRef?.lab_limits ?? [], referenceStatus: raRef?.status ?? null } : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor's RA setup for this patient, with the guide's treatment table to pick from. */
+    app.get("/patients/:patientId/ra-setup", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? { setup: await raSetupOf(p.patient.id), treatments: raRef?.treatments ?? [] } : reply.code(404).send({ error: "not-found" });
+    });
+
+    app.put("/patients/:patientId/ra-setup", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const setup = RaSetup.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      if (!p.patient.profiles.includes("rheumatoid-arthritis")) return reply.code(409).send({ error: "not-ra-patient" });
+      const known = new Set((raRef?.treatments ?? []).map((t) => t.id));
+      const unknown = setup.treatments.find((t) => !known.has(t.id));
+      if (unknown) return reply.code(400).send({ error: "invalid-request", detail: `unknown treatment ${unknown.id}` });
+      const values = { patientId: p.patient.id, setup, setBy: req.session!.subjectId, updatedAt: now() };
+      await s.db.insert(raSetup).values(values).onConflictDoUpdate({ target: raSetup.patientId, set: { setup, setBy: values.setBy, updatedAt: values.updatedAt } });
+      live.publish(p.patient.id, { type: "ra-setup", data: {} });
+      return { setup, updatedAt: values.updatedAt.toISOString() };
     });
 
     app.get("/patients/:patientId/patient-questions", doctorOnly, async (req, reply) => {
@@ -696,6 +761,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         glucose: await glucoseReadings(pid),
         questions: await patientQuestions(pid),
         alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
+        ra: { setup: await raSetupOf(pid), labs: await labResults(pid), reference: raRef },
       };
       const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, model: summarizer?.model ?? null });
       const hit = analysisCache.get(key);

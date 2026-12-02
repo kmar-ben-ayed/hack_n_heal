@@ -90,3 +90,11 @@ export const accessLog = zoneA.table("access_log", {
   what: text("what").notNull(),
   at: timestamp("at", { withTimezone: true, precision: 3 }).notNull(),
 });
+
+/** The doctor's RA setup for a patient (guide section 1A). */
+export const raSetup = zoneA.table("ra_setup", {
+  patientId: uuid("patient_id").primaryKey(),
+  setup: jsonb("setup").$type<import("../ra.js").RaSetup>().notNull(),
+  setBy: uuid("set_by").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
+});

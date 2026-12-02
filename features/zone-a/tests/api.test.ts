@@ -50,14 +50,14 @@ type App = Awaited<ReturnType<typeof setup>>["app"];
 /** Plays a whole questionnaire through /next, like the phone would. */
 async function fillIn(app: App, auth: string, templateId: string) {
   const items: ResponseItem[] = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     const r = await app.inject({ method: "POST", url: `/zone-a/questionnaires/${templateId}/next`, headers: { authorization: auth }, payload: { sessionId: crypto.randomUUID(), items } });
     expect(r.statusCode).toBe(200);
     const next = r.json<NextQuestionResponse>();
     if (next.done) break;
     items.push({ question: next.question, value: answerFor(next.question), answeredAt: "2026-12-01T10:01:00.000Z" });
   }
-  return { templateId, templateVersion: 1, sessionId: crypto.randomUUID(), startedAt: "2026-12-01T10:00:00.000Z", completedAt: "2026-12-01T10:05:00.000Z", items };
+  return { templateId, templateVersion: templateId === "ra-weekly" ? 2 : 1, sessionId: crypto.randomUUID(), startedAt: "2026-12-01T10:00:00.000Z", completedAt: "2026-12-01T10:05:00.000Z", items };
 }
 
 describe("zone A API", () => {
@@ -294,7 +294,7 @@ describe("zone A crisis safety net", () => {
 
     const sent = await submitWithNote(app, patient, "JE VEUX MOURIR");
     expect(sent.statusCode).toBe(201);
-    expect(sent.json().safety).toEqual({ level: 3, messageKey: "safety.emergency-call-190" });
+    expect(sent.json()).toMatchObject({ safety: { level: 3, messageKey: "safety.emergency-call-190" } });
     expect(events).toContain("alert");
 
     const list = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
@@ -511,20 +511,49 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     const { patients } = await import("@hk/db");
     const { eq } = await import("drizzle-orm");
     await t.db.update(patients).set({ profiles: ["rheumatoid-arthritis"] }).where(eq(patients.id, patientId));
-    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-weekly", version: 1 });
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-weekly", version: 2 });
 
     const r = await fillIn(app, patient, "ra-weekly");
     const set = (qid: string, v: unknown) => (r.items.find((i) => i.question.id === qid)!.value = v as never);
     set("ra-derouillage", "plus-60");
     set("ra-rf-toux", true);
     set("ra-rf-fievre", true);
+    set("ra-globale", 6);
+    set("ra-nad", ["poignet-d", "mcp2-d", "genou-g", "ipp3-g"]);
+    set("ra-nag", ["poignet-d"]);
     const sent = await app.inject({ method: "POST", url: "/zone-a/questionnaires/ra-weekly/responses", headers: { authorization: patient }, payload: { ...r, completedAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60_000).toISOString() } });
-    expect(sent.json().safety).toEqual({ level: 3, messageKey: "safety.emergency-call-190" });
+    expect(sent.json()).toMatchObject({ safety: { level: 3, messageKey: "safety.emergency-call-190" } });
 
     const analysis = (await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json();
     expect(analysis.supported).toBe(true);
     expect(analysis.items.map((i: { situationId: string }) => i.situationId)).toEqual(expect.arrayContaining(["ra-pneumopathie-mtx", "ra-infection-severe", "ra-poussee"]));
     expect(analysis.items[0].level).toBe("rouge");
+    expect(analysis.scores.das28).toMatchObject({ computable: false });
+
+    // The doctor's RA setup (guide 1A) and a lab report typed by the patient (guide 1B).
+    const put = (body: unknown) => app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/ra-setup`, headers: { authorization: doctor }, payload: body as object });
+    expect((await put({ treatments: [{ id: "unknown-drug" }] })).statusCode).toBe(400);
+    expect(
+      (await put({ serology: "seropositive", treatments: [{ id: "methotrexate", dose: "15 mg", day: "lundi" }, { id: "tocilizumab" }], corticoidsSince: "2026-01-10", labEveryWeeks: 4, smoker: "yes", comorbidities: ["hta"] })).statusCode,
+    ).toBe(200);
+    const lab = (body: object) => app.inject({ method: "POST", url: "/zone-a/labs", headers: { authorization: patient }, payload: body });
+    expect((await lab({ sampledOn: new Date().toISOString().slice(0, 10), crp: 20 })).statusCode).toBe(403);
+    await setModules(t.db, patientId, ["a.daily-checkin", "a.lab-scan"]);
+    expect((await lab({ sampledOn: "2099-01-01", crp: 20 })).statusCode).toBe(400);
+    expect((await lab({ sampledOn: new Date().toISOString().slice(0, 10) })).statusCode).toBe(400);
+    expect((await lab({ sampledOn: new Date().toISOString().slice(0, 10), crp: 20, gb: 3.1, alat: 35 })).statusCode).toBe(201);
+    const labs = (await app.inject({ url: `/zone-a/patients/${patientId}/labs`, headers: { authorization: doctor } })).json();
+    expect(labs.results).toHaveLength(1);
+    expect(labs.limits.map((l: { id: string }) => l.id)).toContain("gb");
+
+    const after = (await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json();
+    const ids = after.items.map((i: { situationId: string }) => i.situationId);
+    expect(ids).toEqual(expect.arrayContaining(["ra-toxicite", "ra-cortico-6-mois", "ra-tabac", "ra-mauvais-pronostic"]));
+    expect(ids).not.toContain("ra-bilan-retard");
+    expect(after.scores.das28).toMatchObject({ computable: true, kind: "crp" });
+    expect(after.facts["surveillance.methotrexate"]).toMatch(/acide folique/);
+    expect(after.facts["setup.crp-tocilizumab"]).toMatch(/CRP/);
+    expect(after.facts["lab.anomalies"]).toMatch(/Globules blancs 3,1/);
   });
 });
 

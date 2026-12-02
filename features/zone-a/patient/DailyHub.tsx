@@ -3,25 +3,34 @@ import { Pressable, Text, View } from "react-native";
 import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { ta } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
-import { DailyCheckinScreen, RaWeeklyScreen } from "./QuestionnaireScreen.js";
+import { DailyCheckinScreen, RaHaqScreen, RaWeeklyScreen } from "./QuestionnaireScreen.js";
+
+type View_ = "daily" | "weekly" | "haq";
 
 /**
  * The daily check-in module. Patients with rheumatoid arthritis (declared by the doctor) also get the
- * weekly questionnaire from the med student's monitoring guide.
+ * weekly questionnaire and the quarterly function questionnaire (HAQ) from the med student's guide.
  */
 export function DailyHub(props: PatientScreenProps) {
   const { profiles, locale, ageBand } = props.ctx.patient;
-  const [weekly, setWeekly] = useState(false);
+  const [view, setView] = useState<View_>("daily");
   if (!profiles.includes("rheumatoid-arthritis")) return <DailyCheckinScreen {...props} />;
   const theme = AGE_THEMES[ageBand];
   const touch = { minHeight: theme.minTouch };
   const dir = isRtl(locale) ? styles.rtl : undefined;
+  const tab = (v: View_, key: "a.ra-weekly.back" | "a.ra-weekly.open" | "a.ra-haq.open") => (
+    <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: view === v }} onPress={() => setView(v)} style={[styles.chip, touch, view === v && styles.chipOn]}>
+      <Text style={[{ fontSize: 16 * theme.fontScale }, view === v ? styles.chipOnText : { color: "#1f6feb" }, dir]}>{ta(locale, key)}</Text>
+    </Pressable>
+  );
   return (
     <View style={{ flex: 1 }}>
-      <Pressable accessibilityRole="button" onPress={() => setWeekly((w) => !w)} style={[styles.chip, touch, { margin: 16, marginBottom: 0 }]}>
-        <Text style={[{ fontSize: 17 * theme.fontScale, color: "#1f6feb" }, dir]}>{weekly ? ta(locale, "a.ra-weekly.back") : ta(locale, "a.ra-weekly.open")}</Text>
-      </Pressable>
-      {weekly ? <RaWeeklyScreen {...props} /> : <DailyCheckinScreen {...props} />}
+      <View style={[styles.wrap, { margin: 16, marginBottom: 0 }]}>
+        {tab("daily", "a.ra-weekly.back")}
+        {tab("weekly", "a.ra-weekly.open")}
+        {tab("haq", "a.ra-haq.open")}
+      </View>
+      {view === "weekly" ? <RaWeeklyScreen {...props} /> : view === "haq" ? <RaHaqScreen {...props} /> : <DailyCheckinScreen {...props} />}
     </View>
   );
 }

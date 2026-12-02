@@ -63,4 +63,4 @@ offline. They are keyed per patient. See open point 2.
 | 4 | Right to access and erasure: export and delete a patient's zone A data | zone A + core |
 | 5 | NVIDIA's retention and location of API data: check the terms before any real use | team |
 | 6 | HTTPS, secret storage and backups in deployment | team |
-| 7 | Review by the med student of the crisis phrase list, the RA guide encoding and every draft content | med student |
+| 7 | Review by the med student of the crisis phrase list, the RA guide encoding and every draft content, in particular: the lab limits (adult values added by the team), the red-flag levels shown to the patient, DAS28 from joints counted by the patient, the DAS28-VS formula (not in the guide), the simplified HAQ (one item per domain) and the weekly v2 wording | med student |

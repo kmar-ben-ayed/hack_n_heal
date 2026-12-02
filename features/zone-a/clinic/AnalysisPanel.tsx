@@ -31,7 +31,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   useEffect(() => {
     load();
     return subscribeLive(api, `/zone-a/patients/${patientId}/events`, (e) => {
-      if (["response", "glucose", "alert", "visit", "reconnected", "poll"].includes(e.type)) load();
+      if (["response", "glucose", "alert", "visit", "labs", "ra-setup", "reconnected", "poll"].includes(e.type)) load();
     });
   }, [api, patientId, load]);
 
@@ -59,7 +59,25 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           <span className="muted">RAPID3 : pas encore de questionnaire hebdomadaire</span>
         )}
         {" · "}
-        <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
+        {report.scores.das28.computable ? (
+          <>
+            DAS28-{report.scores.das28.kind.toUpperCase()} {String(report.scores.das28.value).replace(".", ",")} ({report.scores.das28.band})
+            {report.scores.das28.previous !== null && `, précédent ${String(report.scores.das28.previous).replace(".", ",")}`}
+            {report.scores.das28.reference !== null && `, référence ${String(report.scores.das28.reference).replace(".", ",")}`}{" "}
+            <span className="muted">· approximation (articulations comptées par le patient)</span>
+          </>
+        ) : (
+          <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
+        )}
+        {" · "}
+        {report.scores.haq ? (
+          <>
+            HAQ simplifié {String(report.scores.haq.score).replace(".", ",")}/3{report.scores.haq.previous !== null && `, précédent ${String(report.scores.haq.previous).replace(".", ",")}`}
+            {report.scores.haq.due && <strong> · à refaire (plus de 3 mois)</strong>} <span className="muted">· approximation</span>
+          </>
+        ) : (
+          <span className="muted">HAQ : pas encore rempli</span>
+        )}
       </p>
 
       {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
