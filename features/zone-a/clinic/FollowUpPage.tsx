@@ -3,6 +3,14 @@ import type { ClinicPageProps } from "@hk/ui";
 import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type SideEffectSet, type TemplateId } from "../contracts.js";
 import { showAnswer } from "../patient/format.js";
 import { SummaryView } from "./SummaryView.js";
+import { ThresholdsEditor } from "./ThresholdsEditor.js";
+import type { ThresholdMetric } from "../thresholds.js";
+import { subscribeLive } from "../liveShared.js";
+
+const SCALE_METRICS: Record<TemplateId, ThresholdMetric[]> = {
+  "daily-checkin": ["a.daily-checkin.fatigue", "a.daily-checkin.douleur"],
+  "symptom-report": ["a.symptom-report.intensite"],
+};
 
 interface HistoryItem {
   entryId: string;
@@ -89,7 +97,7 @@ export function makeFollowUpPage(templateId: TemplateId) {
       loadAnswers();
       loadQuestions();
       // Live: new answers and question changes show up without reloading the page.
-      return api.events(`/zone-a/patients/${pid}/events`, (e) => {
+      return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
         const forThisPage = (e.data as { templateId?: string } | undefined)?.templateId === templateId;
         if (e.type === "response" && forThisPage) {
           loadAnswers();
@@ -130,6 +138,8 @@ export function makeFollowUpPage(templateId: TemplateId) {
         <h3>Chiffres des 30 derniers jours</h3>
         {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
         <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
+
+        <ThresholdsEditor api={api} patientId={pid} metrics={SCALE_METRICS[templateId]} />
 
         <h3>Vos questions pour ce patient</h3>
         {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}

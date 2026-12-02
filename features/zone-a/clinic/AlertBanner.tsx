@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import type { ZoneAlert } from "../contracts.js";
+import { subscribeLive } from "../liveShared.js";
 
 const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const LEVEL: Record<number, string> = { 3: "Urgence (niveau 3)", 2: "À traiter aujourd'hui (niveau 2)", 1: "À noter (niveau 1)" };
 const REASON: Record<string, string> = { "a.crisis-wording": "Propos évoquant un risque suicidaire ou d'automutilation" };
+const reason = (ruleId: string) => REASON[ruleId] ?? "Seuil fixé par le médecin dépassé";
+const COLORS: Record<number, { border: string; bg: string; text: string }> = {
+  3: { border: "#b42318", bg: "#fdecea", text: "#7a1a12" },
+  2: { border: "#bf5600", bg: "#fff1e5", text: "#7a3800" },
+  1: { border: "#1f6feb", bg: "#eef4ff", text: "#0b3d91" },
+};
 
 /**
  * Urgent alerts for this patient (e.g. crisis wording), above everything else in zone A. Live: an
@@ -20,7 +27,7 @@ function Banner({ patient, api }: ClinicPageProps) {
 
   useEffect(() => {
     load();
-    return api.events(`/zone-a/patients/${pid}/events`, (e) => {
+    return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
       if (e.type === "alert" || e.type === "response" || e.type === "reconnected" || e.type === "poll") load();
     });
   }, [api, pid, load]);
@@ -36,20 +43,31 @@ function Banner({ patient, api }: ClinicPageProps) {
   return (
     <>
       {open.map((a) => (
-        <div key={a.id} className="card" role="alert" style={{ border: "2px solid #b42318", background: "#fdecea" }}>
-          <h2 style={{ color: "#7a1a12", marginTop: 0 }}>⚠ {LEVEL[a.level] ?? `Niveau ${a.level}`}</h2>
+        <div key={a.id} className="card" role="alert" style={{ border: `2px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
+          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0 }}>⚠ {LEVEL[a.level] ?? `Niveau ${a.level}`}</h2>
           <p style={{ margin: "4px 0" }}>
-            <strong>{REASON[a.ruleId] ?? a.ruleId}</strong> · réponse envoyée le {when(a.createdAt)}
+            <strong>{reason(a.ruleId)}</strong> · envoyé le {when(a.createdAt)}
           </p>
-          <p style={{ margin: "4px 0" }}>
-            Le patient a écrit : <strong>« {a.excerpt} »</strong>
-          </p>
-          <p className="muted" style={{ margin: "4px 0" }}>
-            {a.shownToPatient
-              ? "L'application a affiché au patient le numéro d'urgence 190 (SAMU)."
-              : "Trouvé dans une réponse plus ancienne : le patient n'a pas vu de message d'urgence à ce moment-là."}{" "}
-            Détection automatique par liste de mots (sans IA) : à confirmer en contactant le patient.
-          </p>
+          {a.ruleId === "a.crisis-wording" ? (
+            <>
+              <p style={{ margin: "4px 0" }}>
+                Le patient a écrit : <strong>« {a.excerpt} »</strong>
+              </p>
+              <p className="muted" style={{ margin: "4px 0" }}>
+                {a.shownToPatient
+                  ? "L'application a affiché au patient le numéro d'urgence 190 (SAMU)."
+                  : "Trouvé dans une réponse plus ancienne : le patient n'a pas vu de message d'urgence à ce moment-là."}{" "}
+                Détection automatique par liste de mots (sans IA) : à confirmer en contactant le patient.
+              </p>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: "4px 0" }}><strong>{a.excerpt}</strong></p>
+              <p className="muted" style={{ margin: "4px 0" }}>
+                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} Niveau décidé par core/safety à partir de votre seuil.
+              </p>
+            </>
+          )}
           <button onClick={() => ack(a)}>J'ai pris en charge</button>
         </div>
       ))}
@@ -61,7 +79,7 @@ function Banner({ patient, api }: ClinicPageProps) {
           {showLog &&
             done.map((a) => (
               <span key={a.id} style={{ display: "block" }}>
-                {when(a.createdAt)} · {REASON[a.ruleId] ?? a.ruleId} · « {a.excerpt} » · traitée le {when(a.acknowledgedAt!)}
+                {when(a.createdAt)} · {reason(a.ruleId)} · {a.excerpt} · traitée le {when(a.acknowledgedAt!)}
               </span>
             ))}
         </p>

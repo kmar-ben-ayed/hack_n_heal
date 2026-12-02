@@ -74,7 +74,11 @@
     "a.glucose.save": "Enregistrer",
     "a.glucose.saved": "Mesure enregistrée. Votre médecin la verra.",
     "a.glucose.range": "Vérifiez la valeur : elle doit être entre 20 et 600 mg/dL (0,20 à 6,00 g/L).",
-    "a.glucose.mine": "Mes mesures"
+    "a.glucose.mine": "Mes mesures",
+    "a.safety.level3.title": "Selon les consignes de votre médecin : appelez le 190 maintenant.",
+    "a.safety.level3.body": "Cette valeur dépasse le seuil fixé par votre médecin pour une urgence. Appelez le 190 (SAMU) ou faites-vous accompagner aux urgences. Votre médecin a été prévenu.",
+    "a.safety.level2.title": "Selon les consignes de votre médecin : contactez-le aujourd'hui.",
+    "a.safety.level2.body": "Cette valeur dépasse le seuil fixé par votre médecin. Contactez votre médecin aujourd'hui. Il a été prévenu. En cas de malaise, appelez le 190 (SAMU)."
   },
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -150,7 +154,11 @@
     "a.glucose.save": "حفظ",
     "a.glucose.saved": "تم حفظ القياس. سيراه طبيبك.",
     "a.glucose.range": "تحقق من القيمة: يجب أن تكون بين 20 و600 ملغ/دل (0,20 إلى 6,00 غ/ل).",
-    "a.glucose.mine": "قياساتي"
+    "a.glucose.mine": "قياساتي",
+    "a.safety.level3.title": "حسب تعليمات طبيبك: اتصل بالرقم 190 الآن.",
+    "a.safety.level3.body": "هذه القيمة تتجاوز الحد الذي حدده طبيبك للطوارئ. اتصل بالرقم 190 (SAMU) أو اطلب من أحد مرافقتك إلى الطوارئ. تم إعلام طبيبك.",
+    "a.safety.level2.title": "حسب تعليمات طبيبك: اتصل به اليوم.",
+    "a.safety.level2.body": "هذه القيمة تتجاوز الحد الذي حدده طبيبك. اتصل بطبيبك اليوم. تم إعلامه. في حالة الشعور بتوعك، اتصل بالرقم 190 (SAMU)."
   },
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -226,6 +234,10 @@
     "a.glucose.save": "سجّل",
     "a.glucose.saved": "القيس تسجّل. طبيبك باش يشوفو.",
     "a.glucose.range": "ثبّت في القيمة: لازم تكون بين 20 و600 ملغ/دل (0,20 حتى 6,00 غ/ل).",
-    "a.glucose.mine": "القيسات متاعي"
+    "a.glucose.mine": "القيسات متاعي",
+    "a.safety.level3.title": "حسب تعليمات طبيبك: اطلب 190 توّا.",
+    "a.safety.level3.body": "القيمة هذي فاتت الحد اللي حطو طبيبك للحالات المستعجلة. اطلب 190 (SAMU) ولا خلي حد يمشي بيك للاستعجالي. طبيبك تعلم.",
+    "a.safety.level2.title": "حسب تعليمات طبيبك: اتصل بيه اليوم.",
+    "a.safety.level2.body": "القيمة هذي فاتت الحد اللي حطو طبيبك. اتصل بطبيبك اليوم. هو تعلم. كان حسيت بروحك موش لاباس، اطلب 190 (SAMU)."
   }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import type { Overview } from "../contracts.js";
 import { SummaryView } from "./SummaryView.js";
+import { subscribeLive } from "../liveShared.js";
 
 const toInputDate = (iso: string) => iso.slice(0, 10);
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("fr-TN", { day: "2-digit", month: "long", year: "numeric" });
@@ -35,7 +36,7 @@ function Overview_({ patient, api }: ClinicPageProps) {
 
   useEffect(() => {
     load();
-    return api.events(`/zone-a/patients/${pid}/events`, (e) => {
+    return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
       if (e.type === "response" || e.type === "visit" || e.type === "reconnected" || e.type === "poll") load();
     });
   }, [api, pid, load]);

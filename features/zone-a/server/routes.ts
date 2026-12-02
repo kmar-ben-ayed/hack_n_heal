@@ -5,6 +5,7 @@ import type { ModuleId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
 import { evaluate } from "@hk/safety";
+import { ThresholdRule, type AlertCandidate } from "@hk/contracts";
 import {
   AnswerQuestionInput,
   DoctorQuestion,
@@ -33,7 +34,10 @@ import { nvidiaClientFromEnv } from "./nvidia.js";
 import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js";
 import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseReading } from "../glucose.js";
 import { glucoseFacts } from "./glucoseSummary.js";
-import { alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries } from "./schema.js";
+import { describeReadingFr } from "../glucose.js";
+import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
+import { alertCandidates } from "./summary.js";
+import { alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries, thresholdRules } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -209,6 +213,38 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       return { level: decision.level, messageKey: decision.messageKey };
     }
 
+    const maxSafety = (...all: (SubmitSafety | null)[]): SubmitSafety | null =>
+      all.reduce<SubmitSafety | null>((best, s) => (s && (!best || s.level > best.level) ? s : best), null);
+
+    async function rulesOf(patientId: string): Promise<ThresholdRule[]> {
+      return (await s.db.select().from(thresholdRules).where(eq(thresholdRules.patientId, patientId))).map((r) => ThresholdRule.parse(r.rule));
+    }
+
+    /**
+     * Checks observations against the doctor's thresholds with core/safety; stores and pushes an alert for
+     * each level >= 1. Returns the highest level, which the patient's app turns into its fixed message.
+     */
+    async function raiseThresholdAlerts(
+      patientId: string,
+      entryId: string,
+      submittedAt: string,
+      found: { candidate: AlertCandidate; rule: ThresholdRule; excerpt: string }[],
+    ): Promise<SubmitSafety | null> {
+      let best: SubmitSafety | null = null;
+      for (const { candidate, rule, excerpt } of found) {
+        const d = evaluate(candidate, rule);
+        if (d.level === 0) continue;
+        const inserted = await s.db
+          .insert(alerts)
+          .values({ id: globalThis.crypto.randomUUID(), entryId, patientId, ruleId: rule.id, level: d.level, messageKey: d.messageKey, excerpt, createdAt: new Date(submittedAt), shownToPatient: d.level >= 2 })
+          .onConflictDoNothing()
+          .returning();
+        if (inserted.length) live.publish(patientId, { type: "alert", data: { level: d.level, entryId } });
+        best = maxSafety(best, { level: d.level, messageKey: d.messageKey });
+      }
+      return best;
+    }
+
     /** The patient's alerts, newest first. Older submissions are checked too (back-fill). */
     async function alertsFor(patientId: string): Promise<ZoneAlert[]> {
       for (const h of await history(patientId)) {
@@ -361,7 +397,17 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
       writeSummary(ctx, { entryId: entry.id, submittedAt: entry.submittedAt, response });
       // The app shows 190 as soon as the patient types the words, and again with this answer.
-      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: responseTexts(response) }, true);
+      const crisisSafety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: responseTexts(response) }, true);
+      const rules = await rulesOf(ctx.patient.id);
+      const stored = { entryId: entry.id, submittedAt: entry.submittedAt, response };
+      const found = alertCandidates(ctx.patient.id, stored, rules).map((candidate) => {
+        const rule = rules.find((r) => r.id === candidate.ruleId)!;
+        const metric = candidate.observation.metric as ThresholdMetric;
+        const label = THRESHOLD_METRICS[metric]?.label ?? metric;
+        const value = candidate.observation.value === null ? "sans réponse" : `${candidate.observation.value}${THRESHOLD_METRICS[metric]?.unit ?? ""}`;
+        return { candidate, rule, excerpt: `${label} : ${value} (seuil fixé : ${describeRuleFr(metric, rule.bands)})` };
+      });
+      const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
     });
@@ -403,7 +449,16 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: GLUCOSE_ENTRY_TYPE, payload: input, occurredAt: input.measuredAt }, now),
       );
       live.publish(ctx.patient.id, { type: "glucose", data: { entryId: entry.id } });
-      const safety = input.note ? await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: [input.note] }, true) : null;
+      const crisisSafety = input.note ? await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: [input.note] }, true) : null;
+      const metric = `a.glucose.${input.context}`;
+      const found = (await rulesOf(ctx.patient.id))
+        .filter((r) => r.metric === metric)
+        .map((rule) => ({
+          rule,
+          candidate: { zone: "zone-a" as const, patientId: ctx.patient.id, ruleId: rule.id, observation: { metric, value: input.valueMgDl }, sourceEntryIds: [entry.id] } as AlertCandidate,
+          excerpt: `Glycémie : ${describeReadingFr(input)} (seuil fixé : ${describeRuleFr(metric as ThresholdMetric, rule.bands)})`,
+        }));
+      const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
     });
 
@@ -442,6 +497,38 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       await s.db.insert(questionAnswers).values(values).onConflictDoUpdate({ target: questionAnswers.entryId, set: { reply: values.reply, answeredAt: values.answeredAt, answeredBy: values.answeredBy } });
       live.publish(p.patient.id, { type: "patient-question", data: { entryId } });
       return (await patientQuestions(p.patient.id)).find((q) => q.entryId === entryId);
+    });
+
+    /** The doctor's alert thresholds for this patient. */
+    app.get("/patients/:patientId/thresholds", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? rulesOf(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** Sets (or removes, with no band) the threshold rule for one metric. */
+    app.put("/patients/:patientId/thresholds/:metric", doctorOnly, async (req, reply) => {
+      const { patientId, metric } = PatientParams.extend({ metric: ThresholdMetric }).parse(req.params);
+      const input = ThresholdInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const range = THRESHOLD_METRICS[metric];
+      for (const b of [input.above, input.below]) if (b && (b.value < range.min || b.value > range.max)) return reply.code(400).send({ error: "invalid-request", detail: `value out of ${range.min}-${range.max}` });
+      const id = `${p.patient.id}:${metric}`;
+      const bands = [
+        ...(input.above ? [{ above: input.above.value, level: input.above.level }] : []),
+        ...(input.below ? [{ below: input.below.value, level: input.below.level }] : []),
+      ];
+      if (!bands.length) {
+        await s.db.delete(thresholdRules).where(eq(thresholdRules.id, id));
+        return { removed: true };
+      }
+      const rule = ThresholdRule.parse({ id, patientId: p.patient.id, metric, bands, levelIfMissing: 1, setBy: "doctor" });
+      await s.db
+        .insert(thresholdRules)
+        .values({ id, patientId: p.patient.id, metric, rule, setBy: req.session!.subjectId, updatedAt: now() })
+        .onConflictDoUpdate({ target: thresholdRules.id, set: { rule, setBy: req.session!.subjectId, updatedAt: now() } });
+      return rule;
     });
 
     /** The patient's alerts (crisis wording...), newest first. */
