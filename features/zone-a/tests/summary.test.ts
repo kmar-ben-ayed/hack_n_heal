@@ -24,12 +24,11 @@ function stored(day: number, values: { fatigue?: number | null; douleur?: number
 const period = { from: "2026-11-01T00:00:00.000Z", to: "2026-11-30T23:59:59.000Z" };
 
 describe("summary for the doctor", () => {
-  it("reports count, average and highest for each scale, citing the entries", () => {
-    const rs = [stored(1, { fatigue: 4 }), stored(2, { fatigue: 8 }), stored(3, { fatigue: 6 })];
-    const line = summarize(rs, period).find((i) => i.params.question === "daily-checkin.fatigue")!;
-    expect(line.params).toMatchObject({ count: 3, average: 6, highest: 8, max: 10 });
+  it("puts every scale on one line with short names, citing the entries", () => {
+    const rs = [stored(1, { fatigue: 4, douleur: 2 }), stored(2, { fatigue: 8, douleur: 3 }), stored(3, { fatigue: 6 })];
+    const line = summarize(rs, period).find((i) => i.messageKey === "a.summary.scales")!;
+    expect(summaryTextFr(line)).toBe("Moyennes sur 3 réponse(s) : fatigue 6/10 (max 8) · douleur 2,5/10 (max 3).");
     expect(line.sourceEntryIds).toEqual(rs.map((r) => r.entryId));
-    expect(summaryTextFr(line)).toContain("3 réponse(s), moyenne 6/10, maximum 8/10");
   });
 
   it("keeps the patient's notes verbatim and ignores entries outside the period", () => {

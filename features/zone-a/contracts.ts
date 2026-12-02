@@ -405,8 +405,8 @@ export const DoctorSummary = z.object({
   format: z.number().int().optional(),
 });
 
-/** Bump when the way summaries are built changes (3: short notes grouped, free text kept away from the AI, readable points). */
-export const SUMMARY_FORMAT = 3;
+/** Bump when the way summaries are built changes (5: compact: scales on one line, latest notes, few AI points, no empty points). */
+export const SUMMARY_FORMAT = 5;
 export type DoctorSummary = z.infer<typeof DoctorSummary>;
 
 /** What Nemotron must return when summarizing. */
