@@ -60,6 +60,7 @@ const doctorQuestion = (over: Partial<DoctorQuestion> = {}): DoctorQuestion => (
   once: false,
   question: { topic: "autres", text: { fr: "Avez-vous pris votre traitement ce matin ?" }, machineTranslated: false, answer: { type: "yes-no" } },
   active: true,
+  catalogId: null,
   createdAt: t,
   updatedAt: t,
   ...over,

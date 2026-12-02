@@ -1,0 +1,24 @@
+id: side-effects-metformin
+source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : résumé des caractéristiques du produit metformine (troubles digestifs)"
+status: draft
+reviewed_by: null
+languages: [fr]
+treatment_fr: "Metformine"
+questions:
+  - id: se-metformine-digestif
+    topic: signes-associes
+    text_fr: "Avez-vous eu des nausées, des douleurs au ventre ou de la diarrhée ces derniers jours ?"
+    answer: { type: yes-no }
+  - id: se-metformine-appetit
+    topic: signes-associes
+    text_fr: "Avez-vous moins d'appétit que d'habitude ?"
+    answer: { type: yes-no }
+  - id: se-metformine-prise
+    topic: facteurs-declenchants
+    text_fr: "Prenez-vous le comprimé pendant ou juste après le repas ?"
+    answer:
+      type: single
+      options:
+        - { id: pendant, label: { fr: "Pendant le repas" } }
+        - { id: apres, label: { fr: "Juste après" } }
+        - { id: a-jeun, label: { fr: "À jeun" } }

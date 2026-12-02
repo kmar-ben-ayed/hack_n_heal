@@ -1,0 +1,23 @@
+id: side-effects-methotrexate
+source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : HAS, Polyarthrite rhumatoïde ; EULAR 2022 (surveillance du méthotrexate)"
+status: draft
+reviewed_by: null
+languages: [fr]
+treatment_fr: "Méthotrexate"
+questions:
+  - id: se-mtx-nausees
+    topic: signes-associes
+    text_fr: "Avez-vous eu des nausées dans les jours qui ont suivi la prise ?"
+    answer: { type: yes-no }
+  - id: se-mtx-bouche
+    topic: signes-associes
+    text_fr: "Avez-vous des aphtes ou des plaies dans la bouche ?"
+    answer: { type: yes-no }
+  - id: se-mtx-fatigue
+    topic: intensite
+    text_fr: "Sur 10, quelle a été votre fatigue le lendemain de la prise ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: se-mtx-fievre
+    topic: signes-associes
+    text_fr: "Avez-vous eu de la fièvre ou des signes d'infection ?"
+    answer: { type: yes-no }

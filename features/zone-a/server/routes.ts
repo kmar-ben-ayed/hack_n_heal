@@ -11,6 +11,7 @@ import {
   PatientQuestionInput,
   type PatientQuestion,
   DoctorQuestionInput,
+  FromCatalogInput,
   LastVisitInput,
   NextQuestionRequest,
   type DoctorSummary,
@@ -42,6 +43,8 @@ export const RESPONSE_ENTRY_TYPE = "a.questionnaire-response";
 export const QUESTION_ENTRY_TYPE = "a.doctor-question";
 /** Module the doctor switches on for "Question pour mon médecin". */
 export const QUESTION_MODULE: ModuleId = "a.doctor-question";
+/** Module that switches the doctor's catalogue side-effect questions on or off for a patient. */
+export const SIDE_EFFECTS_MODULE: ModuleId = "a.side-effect-questions";
 
 /** Which module the doctor must switch on for each questionnaire. */
 export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
@@ -323,7 +326,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         {
           patient: { profiles: patient.profiles, ageBand: patient.ageBand, sex: patient.sex, locale: patient.locale },
           template: TEMPLATES[templateId],
-          doctorQuestions: await questionsOf(patient.id),
+          // Catalogue side-effect questions are asked only while their module is on.
+          doctorQuestions: (await questionsOf(patient.id)).filter((d) => !d.catalogId || ctx.enabledModules.includes(SIDE_EFFECTS_MODULE)),
           items: body.items,
         },
       );
@@ -529,6 +533,42 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .returning();
       live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
       return reply.code(201).send(toDoctorQuestion(row!));
+    });
+
+    /** The reviewed side-effect catalogue, per treatment. */
+    app.get("/side-effect-catalog", doctorOnly, async () => content.sideEffects ?? []);
+
+    /** Adds catalogue questions for this patient; the wording is taken from the catalogue, not from the request. */
+    app.post("/patients/:patientId/questions/from-catalog", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const input = FromCatalogInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const catalog = new Map((content.sideEffects ?? []).flatMap((set) => set.questions.map((q) => [q.id, q] as const)));
+      const unknown = input.catalogIds.filter((id) => !catalog.has(id));
+      if (unknown.length) return reply.code(400).send({ error: "invalid-request", detail: `unknown catalogue questions: ${unknown.join(", ")}` });
+      const already = new Set((await questionsOf(p.patient.id)).filter((d) => d.target === input.target && d.active).map((d) => d.catalogId));
+      const t = now();
+      const rows = input.catalogIds
+        .filter((id) => !already.has(id))
+        .map((id) => {
+          const q = catalog.get(id)!;
+          return {
+            id: globalThis.crypto.randomUUID(),
+            patientId: p.patient.id,
+            doctorId: req.session!.subjectId,
+            target: input.target,
+            once: input.once,
+            question: { topic: q.topic, text: { fr: q.text_fr }, machineTranslated: false, answer: q.answer },
+            active: true,
+            catalogId: id,
+            createdAt: t,
+            updatedAt: t,
+          };
+        });
+      const inserted = rows.length ? await s.db.insert(doctorQuestions).values(rows).returning() : [];
+      if (inserted.length) live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
+      return reply.code(201).send(inserted.map(toDoctorQuestion));
     });
 
     app.put("/patients/:patientId/questions/:questionId", doctorOnly, async (req, reply) => {
