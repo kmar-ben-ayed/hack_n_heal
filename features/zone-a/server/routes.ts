@@ -14,6 +14,7 @@ import {
   DoctorQuestionInput,
   FromCatalogInput,
   LastVisitInput,
+  SUMMARY_FORMAT,
   NextQuestionRequest,
   type DoctorSummary,
   type Overview,
@@ -154,7 +155,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     async function storedSummaries(patientId: string): Promise<Map<string, DoctorSummary>> {
       const rows = await s.db.select().from(responseSummaries).where(eq(responseSummaries.patientId, patientId));
-      return new Map(rows.map((r) => [r.entryId, r.summary]));
+      // Summaries built the old way count as missing: they are written again in the background.
+      return new Map(rows.filter((r) => r.summary.format === SUMMARY_FORMAT).map((r) => [r.entryId, r.summary]));
     }
 
     /** Writes a submission's summary in the background (once), then tells the doctor's screens. */
@@ -165,7 +167,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       void (async () => {
         try {
           const summary = await summarizeEntries(summaryDeps, forSummary(p), [item]);
-          await s.db.insert(responseSummaries).values({ entryId: item.entryId, patientId: p.patient.id, summary, createdAt: now() }).onConflictDoNothing();
+          await s.db
+            .insert(responseSummaries)
+            .values({ entryId: item.entryId, patientId: p.patient.id, summary, createdAt: now() })
+            .onConflictDoUpdate({ target: responseSummaries.entryId, set: { summary, createdAt: now() } });
           live.publish(p.patient.id, { type: "summary", data: { templateId: item.response.templateId, entryId: item.entryId } });
         } catch (e) {
           app.log.error(e);

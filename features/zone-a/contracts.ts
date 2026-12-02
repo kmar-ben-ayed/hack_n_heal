@@ -401,7 +401,12 @@ export const DoctorSummary = z.object({
   generatedAt: z.string().datetime(),
   /** Points the checks removed (count only), so the doctor knows the summary was filtered. */
   dropped: z.number().int().min(0).default(0),
+  /** How the summary was built; stored summaries of an older format are rewritten. */
+  format: z.number().int().optional(),
 });
+
+/** Bump when the way summaries are built changes (3: short notes grouped, free text kept away from the AI, readable points). */
+export const SUMMARY_FORMAT = 3;
 export type DoctorSummary = z.infer<typeof DoctorSummary>;
 
 /** What Nemotron must return when summarizing. */
