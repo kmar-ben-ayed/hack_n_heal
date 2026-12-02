@@ -425,7 +425,11 @@ export type PatientQuestion = z.infer<typeof PatientQuestion>;
 
 export const AnswerQuestionInput = z.object({ reply: z.string().trim().max(2000).optional() });
 
+export { GlucoseReadingInput } from "./glucose.js";
+import { GlucoseReadingInput as GlucoseEntry } from "./glucose.js";
+
 export const EntryTypes = {
   "a.questionnaire-response": QuestionnaireResponse,
   "a.doctor-question": PatientQuestionInput,
+  "a.glucose-reading": GlucoseEntry,
 } satisfies Record<`a.${string}`, z.ZodTypeAny>;

@@ -12,6 +12,8 @@ export type LiveEvent =
   | { type: "summary"; data: { templateId: string; entryId: string } }
   /** core/safety raised an alert (e.g. crisis wording): the doctor's screens show it at once. */
   | { type: "alert"; data: { level: number; entryId: string } }
+  /** A glucose reading was recorded. */
+  | { type: "glucose"; data: { entryId: string } }
   /** A question for the doctor was asked or answered. */
   | { type: "patient-question"; data: { entryId: string } }
   /** The doctor changed the last appointment date. */

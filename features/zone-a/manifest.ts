@@ -4,6 +4,8 @@ import { AlertBanner, AlertBannerIfNoCheckin } from "./clinic/AlertBanner.js";
 import { DailyCheckinFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
 import { OverviewPage, OverviewPageIfNoCheckin } from "./clinic/OverviewPage.js";
 import { DoctorQuestionScreen } from "./patient/DoctorQuestionScreen.js";
+import { GlucoseScreen } from "./patient/GlucoseScreen.js";
+import { GlucosePage } from "./clinic/GlucosePage.js";
 import { DailyCheckinScreen, SymptomReportScreen } from "./patient/QuestionnaireScreen.js";
 import { PatientQuestionsPage } from "./clinic/PatientQuestionsPage.js";
 
@@ -17,6 +19,7 @@ export const manifest: ZoneManifest = {
     { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinScreen },
     { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportScreen },
     { path: "/question", titleKey: "a.doctor-question.title", moduleId: "a.doctor-question", component: DoctorQuestionScreen },
+    { path: "/glucose", titleKey: "a.glucose.title", moduleId: "a.glucose-postprandial", component: GlucoseScreen },
   ],
   clinicRoutes: [
     // Urgent alerts first, shown once (see AlertBannerIfNoCheckin).
@@ -27,6 +30,7 @@ export const manifest: ZoneManifest = {
     { path: "/overview-symptoms", titleKey: "a.overview.title", moduleId: "a.symptom-form", component: OverviewPageIfNoCheckin },
     { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinFollowUp },
     { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportFollowUp },
+    { path: "/glucose", titleKey: "a.glucose.title", moduleId: "a.glucose-postprandial", component: GlucosePage },
     { path: "/questions", titleKey: "a.doctor-question.title", moduleId: "a.doctor-question", component: PatientQuestionsPage },
   ],
 };
