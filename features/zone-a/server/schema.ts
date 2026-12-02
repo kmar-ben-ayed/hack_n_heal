@@ -68,3 +68,13 @@ export const questionAnswers = zoneA.table("question_answers", {
   answeredAt: timestamp("answered_at", { withTimezone: true, precision: 3 }).notNull(),
   answeredBy: uuid("answered_by").notNull(),
 });
+
+/** The doctor's alert thresholds for a patient: one core ThresholdRule per metric, evaluated by core/safety. */
+export const thresholdRules = zoneA.table("threshold_rules", {
+  id: text("id").primaryKey(),
+  patientId: uuid("patient_id").notNull(),
+  metric: text("metric").notNull(),
+  rule: jsonb("rule").$type<import("@hk/contracts").ThresholdRule>().notNull(),
+  setBy: uuid("set_by").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
+});

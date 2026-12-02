@@ -446,3 +446,49 @@ describe("zone A side-effect catalogue", () => {
     expect(on.items.filter((i) => i.question.origin === "doctor")).toHaveLength(2);
   });
 });
+
+describe("zone A doctor thresholds", () => {
+  it("glucose and scale values are checked by core/safety against the doctor's thresholds only", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.glucose-postprandial", "a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    const glucose = (valueMgDl: number) =>
+      app.inject({ method: "POST", url: "/zone-a/glucose", headers: { authorization: patient }, payload: { valueMgDl, measuredAt: new Date().toISOString(), context: "after-meal", minutesAfterMeal: 120 } });
+    const setRule = (metric: string, body: Record<string, unknown>) => app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/thresholds/${metric}`, headers: { authorization: doctor }, payload: body });
+
+    // No threshold yet: nothing alerts, whatever the value.
+    expect((await glucose(420)).json().safety).toBeUndefined();
+
+    expect((await setRule("a.glucose.after-meal", { above: { value: 300, level: 3 }, below: { value: 70, level: 2 } })).statusCode).toBe(200);
+    expect((await setRule("a.glucose.after-meal", { above: { value: 900, level: 3 } })).statusCode).toBe(400); // out of range
+    expect((await setRule("a.glucose.after-meal", { above: { value: 100, level: 2 }, below: { value: 200, level: 2 } })).statusCode).toBe(400); // low above high
+    expect((await setRule("not-a-metric", { above: { value: 1, level: 1 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/thresholds/a.glucose.fasting`, headers: { authorization: patient }, payload: {} })).statusCode).toBe(401);
+
+    expect((await glucose(180)).json().safety).toBeUndefined();
+    expect((await glucose(320)).json().safety).toEqual({ level: 3, messageKey: "safety.emergency-call-190" });
+    expect((await glucose(60)).json().safety).toEqual({ level: 2, messageKey: "safety.contact-doctor-today" });
+
+    // Scale from the daily check-in: level 1 goes to the doctor only (the patient sees nothing).
+    await setRule("a.daily-checkin.fatigue", { above: { value: 7, level: 1 } });
+    const r = await fillIn(app, patient, "daily-checkin");
+    r.items.find((i) => i.question.id === "fatigue")!.value = 9;
+    const sent = await app.inject({ method: "POST", url: "/zone-a/questionnaires/daily-checkin/responses", headers: { authorization: patient }, payload: { ...r, sessionId: crypto.randomUUID() } });
+    expect(sent.json().safety).toEqual({ level: 1, messageKey: "safety.added-to-summary" });
+
+    const list = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
+    expect(list.map((a) => a.level).sort()).toEqual([1, 2, 3]);
+    expect(list.find((a) => a.level === 3)!.excerpt).toContain("320 mg/dL");
+    expect(list.find((a) => a.level === 1)!.excerpt).toContain("Fatigue (point du jour) : 9/10");
+
+    // Removing the threshold (no band) stops the alerts.
+    expect((await setRule("a.glucose.after-meal", {})).json()).toEqual({ removed: true });
+    expect((await glucose(500)).json().safety).toBeUndefined();
+    const rules = (await app.inject({ url: `/zone-a/patients/${patientId}/thresholds`, headers: { authorization: doctor } })).json();
+    expect(rules.map((x: { metric: string }) => x.metric)).toEqual(["a.daily-checkin.fatigue"]);
+  });
+});

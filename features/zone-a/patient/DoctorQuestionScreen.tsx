@@ -5,6 +5,7 @@ import type { PatientQuestion } from "../contracts.js";
 import { ta } from "../i18n/index.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
 import { styles } from "./AnswerInput.js";
+import { subscribeLive } from "../liveShared.js";
 
 /**
  * "Question pour mon médecin": the patient writes a question; the doctor answers in writing or at the
@@ -26,7 +27,7 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
 
   useEffect(() => {
     load();
-    return api.events("/zone-a/events", (e) => {
+    return subscribeLive(api, "/zone-a/events", (e) => {
       if (e.type === "patient-question" || e.type === "reconnected" || e.type === "poll") load();
     });
   }, [api, load]);

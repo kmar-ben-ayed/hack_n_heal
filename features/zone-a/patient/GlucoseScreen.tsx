@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { formatGL, GlucoseContext, Meal, toMgDl, GLUCOSE_MAX_MGDL, GLUCOSE_MIN_MGDL, type GlucoseReading } from "../glucose.js";
 import { ta } from "../i18n/index.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
 import { styles } from "./AnswerInput.js";
+import { SafetyPanel } from "./SafetyPanel.js";
+import { subscribeLive } from "../liveShared.js";
 
 const DELAYS = [60, 90, 120, 180];
 const HOURS_AGO = [0, 1, 2, 3, 6];
@@ -28,13 +30,14 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
   const [notice, setNotice] = useState<"saved" | "error" | "range" | null>(null);
   const [busy, setBusy] = useState(false);
   const [crisis, setCrisis] = useState(false);
+  const [level, setLevel] = useState<0 | 2 | 3>(0);
 
   const load = useCallback(() => {
     api.get<GlucoseReading[]>("/zone-a/glucose").then(setItems, () => undefined);
   }, [api]);
   useEffect(() => {
     load();
-    return api.events("/zone-a/events", (e) => {
+    return subscribeLive(api, "/zone-a/events", (e) => {
       if (e.type === "glucose" || e.type === "reconnected" || e.type === "poll") load();
     });
   }, [api, load]);
@@ -56,7 +59,8 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
         ...(meal ? { meal } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       });
-      if ((r.safety?.level ?? 0) >= 3) setCrisis(true);
+      const got = r.safety?.level ?? 0;
+      setLevel(got >= 3 ? 3 : got === 2 ? 2 : 0);
       setRaw("");
       setNote("");
       setNotice("saved");
@@ -83,15 +87,8 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
     <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
       <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.glucose.title")}</Text>
 
-      {crisis && (
-        <View accessibilityRole="alert" style={{ backgroundColor: "#fdecea", borderColor: "#b42318", borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
-          <Text style={[font, { fontWeight: "700", color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.title")}</Text>
-          <Text style={[font, { color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.body")}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: "#b42318" }]}>
-            <Text style={[font, styles.primaryText]}>{ta(locale, "a.crisis.call")}</Text>
-          </Pressable>
-        </View>
-      )}
+      {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
+      {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}
 
       {label("a.glucose.value")}
       <View style={[styles.row, rtl && styles.rowReverse]}>

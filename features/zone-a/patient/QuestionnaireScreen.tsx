@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import type { AnswerValue, NextQuestionResponse, Question, QuestionnaireDraft, TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
@@ -12,6 +12,8 @@ import { enqueue, flushOutbox, type Pending } from "./outbox.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
 import { prefetchCandidates } from "./prefetch.js";
 import { phoneStore } from "./storage.js";
+import { SafetyPanel } from "./SafetyPanel.js";
+import { subscribeLive } from "../liveShared.js";
 
 type View_ = "loading" | "question" | "review" | "sent" | "queued" | "history";
 
@@ -38,6 +40,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     const [historyVersion, setHistoryVersion] = useState(0);
     /** Crisis wording seen (on the phone, or confirmed by the server): 190 stays on screen. */
     const [crisis, setCrisis] = useState(false);
+    /** Level from the doctor's thresholds (2 or 3) after sending. */
+    const [level, setLevel] = useState<0 | 2 | 3>(0);
     const mounted = useRef(true);
     useEffect(() => () => void (mounted.current = false), []);
 
@@ -108,7 +112,7 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
       void flush();
       // Live: refresh the history when a response lands (also from another device); retry the outbox
       // when the connection comes back (or on each poll tick where streaming is not available).
-      return api.events("/zone-a/events", (e) => {
+      return subscribeLive(api, "/zone-a/events", (e) => {
         if (e.type === "response") setHistoryVersion((v) => v + 1);
         if (e.type === "reconnected" || e.type === "poll") void flush();
       });
@@ -129,7 +133,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
       const response = toResponse(draft, new Date());
       try {
         const sent = await api.post<{ safety?: { level: number } }>(`/zone-a/questionnaires/${templateId}/responses`, response);
-        if ((sent.safety?.level ?? 0) >= 3) setCrisis(true);
+        const got = sent.safety?.level ?? 0;
+        if (got >= 2) setLevel(got >= 3 ? 3 : 2);
         void draftStore.clear(key);
         setView("sent");
       } catch (e) {
@@ -158,15 +163,8 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
           </Pressable>
         </View>
 
-        {crisis && (
-          <View accessibilityRole="alert" style={{ backgroundColor: "#fdecea", borderColor: "#b42318", borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
-            <Text style={[font, { fontWeight: "700", color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.title")}</Text>
-            <Text style={[font, { color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.body")}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: "#b42318", marginTop: 4 }]}>
-              <Text style={[font, styles.primaryText]}>{ta(locale, "a.crisis.call")}</Text>
-            </Pressable>
-          </View>
-        )}
+        {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
+        {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}
 
         {view === "history" && (
           <HistoryView api={api} patientId={patient.id} templateId={templateId} locale={locale} theme={theme} rtl={rtl} refreshKey={historyVersion} />

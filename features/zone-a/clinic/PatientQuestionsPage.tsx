@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import type { PatientQuestion } from "../contracts.js";
+import { subscribeLive } from "../liveShared.js";
 
 const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -17,7 +18,7 @@ export function PatientQuestionsPage({ patient, api }: ClinicPageProps) {
 
   useEffect(() => {
     load();
-    return api.events(`/zone-a/patients/${pid}/events`, (e) => {
+    return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
       if (e.type === "patient-question" || e.type === "reconnected" || e.type === "poll") load();
       setLive(e.type !== "poll");
     });
