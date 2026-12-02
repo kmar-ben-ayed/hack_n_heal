@@ -157,7 +157,7 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     return (
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <View style={[styles.between, rtl && styles.rowReverse]}>
-          <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, `${templateId === "daily-checkin" ? "a.daily-checkin" : "a.symptom-form"}.title`)}</Text>
+          <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, templateId === "daily-checkin" ? "a.daily-checkin.title" : templateId === "ra-weekly" ? "a.ra-weekly.title" : "a.symptom-form.title")}</Text>
           <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}>
             <Text style={[font, { color: "#1f6feb" }]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
           </Pressable>
@@ -229,3 +229,4 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
 
 export const DailyCheckinScreen = makeQuestionnaireScreen("daily-checkin");
 export const SymptomReportScreen = makeQuestionnaireScreen("symptom-report");
+export const RaWeeklyScreen = makeQuestionnaireScreen("ra-weekly");

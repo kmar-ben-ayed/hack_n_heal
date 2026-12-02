@@ -146,7 +146,7 @@ export type Question = z.infer<typeof Question>;
 // Questionnaire templates
 // ---------------------------------------------------------------------------------------------------
 
-export const TemplateId = z.enum(["daily-checkin", "symptom-report"]);
+export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly"]);
 export type TemplateId = z.infer<typeof TemplateId>;
 
 /** Hard cap on AI questions in one session, whatever a template asks for. */
@@ -349,6 +349,26 @@ export const SideEffectSet = ClinicalHeader.extend({
   questions: z.array(z.object({ id: Slug, topic: Topic, text_fr: z.string().trim().min(5).max(300), answer: AnswerSpec })).min(1),
 }).superRefine(requireReviewer);
 export type SideEffectSet = z.infer<typeof SideEffectSet>;
+
+/**
+ * A disease monitoring guide from the med student (data/clinical/references/*.yaml): the situations to
+ * watch, their level, the wording of the hypothesis and the follow-up actions the doctor may consider.
+ * The AI analysis may only propose situations and suggestions from such a guide.
+ */
+export const ReferenceSituation = z.object({
+  id: Slug,
+  level: z.enum(["rouge", "orange", "vert", "facteur"]),
+  hypothesis_fr: z.string().min(3),
+  criteria_fr: z.string().min(3),
+  suggestions: z.array(z.object({ id: Slug, text_fr: z.string().min(3) })).min(1),
+});
+export type ReferenceSituation = z.infer<typeof ReferenceSituation>;
+export const ClinicalReference = ClinicalHeader.extend({
+  profile: DiseaseProfile,
+  note: z.string().optional(),
+  situations: z.array(ReferenceSituation).min(1),
+}).superRefine(requireReviewer);
+export type ClinicalReference = z.infer<typeof ClinicalReference>;
 
 /** The doctor adds catalogue questions by id; their wording always comes from the catalogue. */
 export const FromCatalogInput = z.object({

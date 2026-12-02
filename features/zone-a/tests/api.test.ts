@@ -492,3 +492,38 @@ describe("zone A doctor thresholds", () => {
     expect(rules.map((x: { metric: string }) => x.metric)).toEqual(["a.daily-checkin.fatigue"]);
   });
 });
+
+describe("zone A RA weekly questionnaire and analysis", () => {
+  it("is offered to RA patients only; red flags raise the guide's level; the doctor gets the analysis", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    // Fixture patient 1 has type 2 diabetes: no RA weekly.
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toEqual([{ id: "daily-checkin", version: 1 }]);
+    const refused = await app.inject({ method: "POST", url: "/zone-a/questionnaires/ra-weekly/next", headers: { authorization: patient }, payload: { sessionId: crypto.randomUUID(), items: [] } });
+    expect(refused.statusCode).toBe(403);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json()).toMatchObject({ supported: false });
+
+    const { patients } = await import("@hk/db");
+    const { eq } = await import("drizzle-orm");
+    await t.db.update(patients).set({ profiles: ["rheumatoid-arthritis"] }).where(eq(patients.id, patientId));
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-weekly", version: 1 });
+
+    const r = await fillIn(app, patient, "ra-weekly");
+    const set = (qid: string, v: unknown) => (r.items.find((i) => i.question.id === qid)!.value = v as never);
+    set("ra-derouillage", "plus-60");
+    set("ra-rf-toux", true);
+    set("ra-rf-fievre", true);
+    const sent = await app.inject({ method: "POST", url: "/zone-a/questionnaires/ra-weekly/responses", headers: { authorization: patient }, payload: { ...r, completedAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60_000).toISOString() } });
+    expect(sent.json().safety).toEqual({ level: 3, messageKey: "safety.emergency-call-190" });
+
+    const analysis = (await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json();
+    expect(analysis.supported).toBe(true);
+    expect(analysis.items.map((i: { situationId: string }) => i.situationId)).toEqual(expect.arrayContaining(["ra-pneumopathie-mtx", "ra-infection-severe", "ra-poussee"]));
+    expect(analysis.items[0].level).toBe("rouge");
+  });
+});

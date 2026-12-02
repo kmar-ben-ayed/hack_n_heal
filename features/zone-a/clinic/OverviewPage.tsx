@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import type { Overview } from "../contracts.js";
+import { AnalysisPanel } from "./AnalysisPanel.js";
 import { ProgressPanel } from "./ProgressPanel.js";
 import { SummaryView } from "./SummaryView.js";
 import { subscribeLive } from "../liveShared.js";
@@ -67,6 +68,7 @@ function Overview_({ patient, api }: ClinicPageProps) {
         <button onClick={() => saveVisit(new Date().toISOString())}>Consultation aujourd'hui</button>
       </p>
       {error && <p className="error">{error}</p>}
+      <AnalysisPanel api={api} patientId={pid} />
       <ProgressPanel api={api} patientId={pid} />
       <h3>Résumé des réponses</h3>
       {loading && !data && <p className="muted">Rédaction du résumé…</p>}

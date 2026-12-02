@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import type { DiseaseProfile } from "@hk/contracts";
-import { DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic } from "../contracts.js";
+import { ClinicalReference, DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic } from "../contracts.js";
 
 /** data/clinical at the repository root. */
 export const DEFAULT_CLINICAL_ROOT = fileURLToPath(new URL("../../../data/clinical/", import.meta.url));
@@ -14,6 +14,8 @@ export interface ClinicalContent {
   examples: ExampleQuestion[];
   /** Reviewed side-effect questions per treatment (empty when none are loaded). */
   sideEffects?: SideEffectSet[];
+  /** Monitoring guides per disease (the AI analysis is offered only where one exists). */
+  references?: ClinicalReference[];
 }
 
 export interface LoadOptions {
@@ -59,7 +61,13 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT, reviewedOnly
     if (seen.has(id)) throw new Error(`duplicate clinical id: ${id}`);
     seen.add(id);
   }
-  return { passages, examples, sideEffects };
+  let references: ClinicalReference[] = [];
+  try {
+    references = yamlFiles(join(root, "references")).map((f) => parseFile(f, ClinicalReference)).filter((r) => keep(r.status));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  return { passages, examples, sideEffects, references };
 }
 
 /** Passages for any of the patient's diseases, optionally limited to some topics. */

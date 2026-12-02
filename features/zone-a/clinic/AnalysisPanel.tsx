@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from "react";
+import type { ZoneApi } from "@hk/ui";
+import type { AnalysisReport } from "../analysisTypes.js";
+import { subscribeLive } from "../liveShared.js";
+
+const COLORS = {
+  rouge: { border: "#b42318", bg: "#fdecea", label: "Rouge · urgence immédiate (selon le cahier)" },
+  orange: { border: "#bf5600", bg: "#fff1e5", label: "Orange · consultation sous 48 à 72 h (selon le cahier)" },
+  facteur: { border: "#8250df", bg: "#f5f0ff", label: "Facteur d'aggravation" },
+  vert: { border: "#1a7f37", bg: "#eefbf1", label: "Vert · suivi standard" },
+} as const;
+const STATUS = { detected: "critère du cahier rempli par les réponses", "to-check": "piste à vérifier" } as const;
+const ORIGIN = { rule: "règle du cahier", ai: "proposé par l'IA", "rule+ai": "règle du cahier, expliqué par l'IA" } as const;
+
+/**
+ * Decision support for the doctor, from the med student's monitoring guide. Each lead shows the guide's
+ * hypothesis and criteria, why the data point to it (with the exact facts) and the guide's suggestions.
+ * Never shown to the patient.
+ */
+export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: string }) {
+  const [report, setReport] = useState<AnalysisReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(() => {
+    setLoading(true);
+    api.get<AnalysisReport>(`/zone-a/patients/${patientId}/analysis`).then(
+      (r) => (setReport(r), setLoading(false)),
+      () => setLoading(false),
+    );
+  }, [api, patientId]);
+  useEffect(() => {
+    load();
+    return subscribeLive(api, `/zone-a/patients/${patientId}/events`, (e) => {
+      if (["response", "glucose", "alert", "visit", "reconnected", "poll"].includes(e.type)) load();
+    });
+  }, [api, patientId, load]);
+
+  if (!report) return loading ? <p className="muted">Analyse en cours…</p> : null;
+  if (!report.supported) return null;
+  const r3 = report.scores.rapid3;
+  return (
+    <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
+      <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance PR de l'étudiant en médecine
+        {report.reference?.status === "draft" ? " (brouillon, à valider)" : ""} et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
+        {report.model ? ` Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point.` : " Sans IA : règles du cahier uniquement."}
+        {report.dropped > 0 && ` ${report.dropped} proposition(s) de l'IA écartée(s) par les contrôles.`}
+      </p>
+
+      <p>
+        <strong>Scores :</strong>{" "}
+        {r3 ? (
+          <>
+            RAPID3 simplifié {r3.score}/30 ({r3.band}){r3.previous !== null && `, semaine précédente ${r3.previous}/30`} <span className="muted">· approximation (fonction sur un seul item)</span>
+          </>
+        ) : (
+          <span className="muted">RAPID3 : pas encore de questionnaire hebdomadaire</span>
+        )}
+        {" · "}
+        <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
+      </p>
+
+      {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
+      {report.items.map((it) => {
+        const c = COLORS[it.level];
+        return (
+          <div key={it.situationId} style={{ borderLeft: `4px solid ${c.border}`, background: c.bg, borderRadius: 6, padding: "8px 12px", margin: "8px 0" }}>
+            <p style={{ margin: 0 }} className="muted">{c.label} · {STATUS[it.status]} · {ORIGIN[it.origin]}</p>
+            <p style={{ margin: "4px 0" }}><strong>{it.hypothesis_fr}</strong></p>
+            {it.rationale_fr && <p style={{ margin: "4px 0" }}>{it.rationale_fr}</p>}
+            {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>Critère du cahier non rempli :</strong> {it.missing_fr}</p>}
+            <details>
+              <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
+              <ul className="muted">
+                {it.basis.map((b) => <li key={b}>{report.facts[b] ?? b}</li>)}
+                <li>Critères du cahier : {it.criteria_fr}</li>
+              </ul>
+            </details>
+            {it.suggestions.length > 0 && (
+              <>
+                <p style={{ margin: "6px 0 2px" }} className="muted">Suggestions du cahier :</p>
+                <ul style={{ margin: 0 }}>{it.suggestions.map((s) => <li key={s.id}>{s.text_fr}</li>)}</ul>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -24,7 +24,11 @@ export interface ProgressAlert {
   acknowledgedAt: string | null;
 }
 
-const SCALES: { id: string; template: "daily-checkin" | "symptom-report"; question: string; label: string }[] = [
+const SCALES: { id: string; template: "daily-checkin" | "symptom-report" | "ra-weekly"; question: string; label: string; unit?: string; tolerance?: number }[] = [
+  { id: "a.ra-weekly.ra-douleur", template: "ra-weekly", question: "ra-douleur", label: "Douleur articulaire (hebdo PR)" },
+  { id: "a.ra-weekly.ra-globale", template: "ra-weekly", question: "ra-globale", label: "Évaluation globale de la maladie (hebdo PR)" },
+  { id: "a.ra-weekly.ra-fatigue", template: "ra-weekly", question: "ra-fatigue", label: "Fatigue (hebdo PR)" },
+  { id: "a.ra-weekly.ra-nuits", template: "ra-weekly", question: "ra-nuits", label: "Nuits avec réveil par la douleur (hebdo PR)", unit: "nuits", tolerance: 1 },
   { id: "a.daily-checkin.journee", template: "daily-checkin", question: "journee", label: "Journée dans l'ensemble" },
   { id: "a.daily-checkin.fatigue", template: "daily-checkin", question: "fatigue", label: "Fatigue" },
   { id: "a.daily-checkin.douleur", template: "daily-checkin", question: "douleur", label: "Douleur" },
@@ -73,7 +77,7 @@ export function computeProgress({ since, until, responses, glucose, questions, a
     if (!cur.length && !prev.length) continue;
     const current = stats(cur.map((x) => x.v));
     const previous = stats(prev.map((x) => x.v));
-    rows.push({ id: s.id, kind: "scale", label: s.label, unit: "/10", current, previous, ...compare(current, previous, 0.5), entryIds: [...new Set(cur.map((x) => x.id))] });
+    rows.push({ id: s.id, kind: "scale", label: s.label, unit: s.unit ?? "/10", current, previous, ...compare(current, previous, s.tolerance ?? 0.5), entryIds: [...new Set(cur.map((x) => x.id))] });
   }
 
   for (const c of GLUCOSE_CONTEXTS) {

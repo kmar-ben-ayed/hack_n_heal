@@ -10,6 +10,7 @@ import { subscribeLive } from "../liveShared.js";
 const SCALE_METRICS: Record<TemplateId, ThresholdMetric[]> = {
   "daily-checkin": ["a.daily-checkin.fatigue", "a.daily-checkin.douleur"],
   "symptom-report": ["a.symptom-report.intensite"],
+  "ra-weekly": ["a.ra-weekly.ra-douleur", "a.ra-weekly.ra-globale", "a.ra-weekly.ra-fatigue"],
 };
 
 interface HistoryItem {
@@ -23,6 +24,7 @@ interface HistoryItem {
 const TITLES: Record<TemplateId, string> = {
   "daily-checkin": "Suivi quotidien",
   "symptom-report": "Symptômes signalés",
+  "ra-weekly": "Questionnaire hebdomadaire PR",
 };
 const ORIGIN: Record<string, string> = { static: "Questionnaire", doctor: "Votre question", ai: "Assistant IA" };
 const ANSWER_TYPES = {
@@ -221,3 +223,8 @@ export function makeFollowUpPage(templateId: TemplateId) {
 
 export const DailyCheckinFollowUp = makeFollowUpPage("daily-checkin");
 export const SymptomReportFollowUp = makeFollowUpPage("symptom-report");
+const RaWeeklyPage = makeFollowUpPage("ra-weekly");
+/** The weekly RA questionnaire page, for patients with rheumatoid arthritis only. */
+export function RaWeeklyFollowUp(props: import("@hk/ui").ClinicPageProps) {
+  return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaWeeklyPage {...props} /> : null;
+}
