@@ -58,8 +58,10 @@ export type LabField = keyof typeof LAB_FIELDS;
 export const LabResultInput = z
   .object({
     sampledOn: isoDate,
+    /** "scan": read from a document the patient attached, then checked by the patient. */
+    source: z.enum(["manual", "scan"]).optional(),
     ...Object.fromEntries(Object.entries(LAB_FIELDS).map(([k, f]) => [k, z.number().min(0).max(f.max).optional()])),
-  } as { sampledOn: typeof isoDate } & Record<LabField, z.ZodOptional<z.ZodNumber>>)
+  } as { sampledOn: typeof isoDate; source: z.ZodOptional<z.ZodEnum<["manual", "scan"]>> } & Record<LabField, z.ZodOptional<z.ZodNumber>>)
   .refine((r) => (Object.keys(LAB_FIELDS) as LabField[]).some((k) => r[k] !== undefined), { message: "at least one value" });
 export type LabResultInput = z.infer<typeof LabResultInput>;
 export interface LabResult extends LabResultInput {

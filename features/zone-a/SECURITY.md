@@ -22,6 +22,11 @@ All data in this project is fictitious (`simulated: true`); nothing here has bee
 - the clinical passages and the med student's example questions and guide
 - for the doctor's analysis: figures computed from those answers
 
+**Lab reports attached by the patient** (PDF or photo): read on our server (PDF text or OCR with
+tesseract.js, French data bundled), kept in memory only, never stored and never sent. Only the lines that
+name one of our 8 tests may go to Nemotron, when the code could not read them; its values must appear in
+those lines. The patient checks every value before saving (`server/labScan.ts`, `tests/labScan.test.ts`).
+
 **Never sent:** name, ids that identify a person, email, contact, and **no free text written by the patient**
 (notes, "question pour mon médecin", text answers). The AI only learns that something was written
 (`server/privacy.ts`, tested in `tests/privacy.test.ts`). Free text is added to the doctor's summaries by
