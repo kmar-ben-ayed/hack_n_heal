@@ -29,6 +29,8 @@ export const MODULE_LABELS_FR: Record<ModuleId, string> = {
   "c.alarms": "Alarmes et limites",
   "c.meal-tips": "Conseils alimentaires concrets",
   "c.fatigue-tips": "Conseils fatigue (optionnel)",
+  "c.weather": "Conseils chaleur",
+  "c.hygiene": "Hygiène quotidienne",
 };
 
 export const ZONE_LABELS_FR = {
@@ -70,6 +72,8 @@ const MODULE_LABELS_AR: Record<ModuleId, string> = {
   "c.alarms": "التنبيهات والحدود",
   "c.meal-tips": "نصائح للأكل",
   "c.fatigue-tips": "نصائح للتعب",
+  "c.weather": "نصائح عند الحرارة",
+  "c.hygiene": "العناية اليومية بالجسم",
 };
 
 const MODULE_LABELS_TN: Record<ModuleId, string> = {

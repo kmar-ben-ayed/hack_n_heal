@@ -1,0 +1,35 @@
+id: nutrition-dishes
+source: "EXEMPLE fictif, à valider par l'équipe médicale : grammages par portion non mesurés. Valeurs des ingrédients : Anses, table Ciqual 2020 (voir foods.yaml)"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# Home dishes missing from Ciqual, computed from their ingredients for ONE plate or bowl.
+# uncertainty_pct widens every total into a range. Draft values: the med team sets them.
+uncertainty_pct: { food: 20, dish: 35 }
+dishes:
+  - id: ojja
+    name: { fr: "Ojja aux œufs", ar: "عجة" }
+    measures: { plate: 1 }
+    ingredients: [{ food: egg-boiled, grams: 100 }, { food: tomato, grams: 150 }, { food: pepper-cooked, grams: 60 }, { food: olive-oil, grams: 12 }, { food: harissa, grams: 5 }]
+  - id: lablabi
+    name: { fr: "Lablabi", ar: "لبلابي" }
+    measures: { bowl: 1 }
+    ingredients: [{ food: chickpea, grams: 150 }, { food: bread-baguette, grams: 100 }, { food: olive-oil, grams: 10 }, { food: harissa, grams: 8 }, { food: egg-boiled, grams: 50 }]
+    simple: true
+  - id: mechouia
+    name: { fr: "Salade mechouia", ar: "سلاطة مشوية" }
+    measures: { plate: 1 }
+    ingredients: [{ food: pepper-cooked, grams: 120 }, { food: tomato, grams: 80 }, { food: olive-oil, grams: 10 }, { food: tuna-oil, grams: 25 }, { food: olive-black, grams: 12 }]
+  - id: pasta-chicken
+    name: { fr: "Makrouna au poulet", ar: "مقرونة بالدجاج" }
+    measures: { plate: 1 }
+    ingredients: [{ food: pasta, grams: 250 }, { food: chicken, grams: 100 }, { food: tomato-paste, grams: 25 }, { food: olive-oil, grams: 12 }, { food: harissa, grams: 5 }]
+    simple: true
+  - id: bean-stew
+    name: { fr: "Loubia (ragoût de haricots)", ar: "لوبيا" }
+    measures: { plate: 1 }
+    ingredients: [{ food: white-bean, grams: 220 }, { food: lamb, grams: 60 }, { food: tomato-paste, grams: 20 }, { food: olive-oil, grams: 12 }]
+  - id: lentil-stew
+    name: { fr: "Ragoût de lentilles", ar: "عدس" }
+    measures: { plate: 1 }
+    ingredients: [{ food: lentil, grams: 250 }, { food: carrot-cooked, grams: 50 }, { food: tomato-paste, grams: 15 }, { food: olive-oil, grams: 10 }]
