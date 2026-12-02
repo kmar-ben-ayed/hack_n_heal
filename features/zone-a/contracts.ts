@@ -408,6 +408,24 @@ export type SubmitSafety = z.infer<typeof SubmitSafety>;
 // Journal entry types owned by zone A
 // ---------------------------------------------------------------------------------------------------
 
+/** "Question pour mon médecin": what the patient sends (journal entry a.doctor-question). */
+export const PatientQuestionInput = z.object({ text: z.string().trim().min(1).max(1000) });
+export type PatientQuestionInput = z.infer<typeof PatientQuestionInput>;
+
+/** A patient's question as both sides see it. */
+export const PatientQuestion = z.object({
+  entryId: z.string().uuid(),
+  text: z.string(),
+  askedAt: z.string().datetime(),
+  answeredAt: z.string().datetime().nullable(),
+  /** The doctor's written reply; null with answeredAt set = handled at the consultation. */
+  reply: z.string().nullable(),
+});
+export type PatientQuestion = z.infer<typeof PatientQuestion>;
+
+export const AnswerQuestionInput = z.object({ reply: z.string().trim().max(2000).optional() });
+
 export const EntryTypes = {
   "a.questionnaire-response": QuestionnaireResponse,
+  "a.doctor-question": PatientQuestionInput,
 } satisfies Record<`a.${string}`, z.ZodTypeAny>;

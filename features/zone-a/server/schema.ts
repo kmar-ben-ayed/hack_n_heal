@@ -57,3 +57,13 @@ export const alerts = zoneA.table("alerts", {
   /** True when the patient's app showed 190 at the time (raised on sending); false when found later (back-fill). */
   shownToPatient: boolean("shown_to_patient").notNull().default(false),
 });
+
+/** The doctor's answer to a patient's question (the question itself is a journal entry a.doctor-question). */
+export const questionAnswers = zoneA.table("question_answers", {
+  entryId: uuid("entry_id").primaryKey(),
+  patientId: uuid("patient_id").notNull(),
+  /** Optional written reply; null = handled at the consultation. */
+  reply: text("reply"),
+  answeredAt: timestamp("answered_at", { withTimezone: true, precision: 3 }).notNull(),
+  answeredBy: uuid("answered_by").notNull(),
+});

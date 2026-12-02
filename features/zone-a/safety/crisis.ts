@@ -46,6 +46,14 @@ export function crisisInResponse(response: QuestionnaireResponse, phrases?: read
   });
 }
 
+/** Crisis phrases in any list of texts (e.g. a question for the doctor). */
+export function crisisInTexts(texts: readonly string[], phrases?: readonly string[]): CrisisMatch[] {
+  return texts.flatMap((text) => {
+    const phrase = findCrisisPhrase(text, phrases);
+    return phrase ? [{ questionId: "", text, phrase }] : [];
+  });
+}
+
 /** Reviewed-default rule for core/safety: any crisis wording is level 3 (emergency, 190, caregiver). */
 export const CRISIS_RULE = ThresholdRule.parse({
   id: "a.crisis-wording",
