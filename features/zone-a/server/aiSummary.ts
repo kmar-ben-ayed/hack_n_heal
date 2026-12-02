@@ -32,7 +32,7 @@ export interface Summarizer {
 }
 
 /** Interpretation, judgement or advice: not allowed in a summary that restates answers. */
-const INTERPRETS = [
+export const INTERPRETS = [
   /\bdiagnosti/i,
   /\bpouss[ée]e\b/i,
   /\brassur/i,

@@ -34,6 +34,7 @@ import { nvidiaClientFromEnv } from "./nvidia.js";
 import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js";
 import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseReading } from "../glucose.js";
 import { glucoseFacts } from "./glucoseSummary.js";
+import { computeProgress, progressReport, renderProgress, type ProgressReport } from "./progress.js";
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
@@ -101,6 +102,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   /** Overview summaries by (submissions covered, start date, model): recomputed only when something changes. */
   const overviewCache = new TtlCache<DoctorSummary>(500, 24 * 3_600_000);
   const overviewInflight = new Map<string, Promise<DoctorSummary>>();
+  /** Progress reports by (computed numbers, model): Nemotron reruns only when the numbers change. */
+  const progressCache = new TtlCache<ProgressReport>(500, 24 * 3_600_000);
+  const progressInflight = new Map<string, Promise<ProgressReport>>();
   const live = opts.live ?? new LiveBus();
   /** Each patient's submissions, newest first; dropped when a new one arrives. */
   const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
@@ -551,6 +555,38 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       if (!row) return reply.code(404).send({ error: "not-found" });
       live.publish(p.patient.id, { type: "alert", data: { level: row.level, entryId: row.entryId } });
       return toAlert(row);
+    });
+
+    /** Progress since the last appointment against the previous period of the same length, with checked AI highlights. */
+    app.get("/patients/:patientId/progress", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const pid = p.patient.id;
+      const until = now().toISOString();
+      const since = (await lastVisit(pid)) ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
+      const alertRows = await s.db.select().from(alerts).where(eq(alerts.patientId, pid));
+      const input = {
+        since,
+        until,
+        responses: await history(pid),
+        glucose: await glucoseReadings(pid),
+        questions: await patientQuestions(pid),
+        alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
+      };
+      // Same numbers (to the day) -> same report, without calling the model again.
+      const key = hashKey({ lines: [...renderProgress(computeProgress(input))], since, day: until.slice(0, 10), model: summarizer?.model ?? null });
+      const withLines = (r: ProgressReport) => ({ ...r, lines: Object.fromEntries(renderProgress(r)) });
+      const hit = progressCache.get(key);
+      if (hit) return withLines({ ...hit, until });
+      let running = progressInflight.get(key);
+      if (!running) {
+        running = progressReport({ ...summaryDeps }, forSummary(p), input).finally(() => progressInflight.delete(key));
+        progressInflight.set(key, running);
+      }
+      const report = await running;
+      progressCache.set(key, report);
+      return withLines(report);
     });
 
     /** Summary of everything since the last appointment (AI, checked; factual when AI is off). */
