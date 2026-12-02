@@ -1,7 +1,7 @@
 import type { ZoneManifest } from "@hk/contracts";
 import { baseManifest } from "./base.js";
 import { AlertBanner, AlertBannerIfNoCheckin } from "./clinic/AlertBanner.js";
-import { DailyCheckinFollowUp, RaHaqFollowUp, RaWeeklyFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
+import { DailyCheckinFollowUp, RaFlareFollowUp, RaHaqFollowUp, RaWeeklyFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
 import { DailyHub } from "./patient/DailyHub.js";
 import { OverviewPage, OverviewPageIfNoCheckin } from "./clinic/OverviewPage.js";
 import { DoctorQuestionScreen } from "./patient/DoctorQuestionScreen.js";
@@ -37,6 +37,7 @@ export const manifest: ZoneManifest = {
     { path: "/ra-setup", titleKey: "a.ra-setup.title", moduleId: "a.daily-checkin", component: RaSetupPage },
     { path: "/ra-weekly", titleKey: "a.ra-weekly.title", moduleId: "a.daily-checkin", component: RaWeeklyFollowUp },
     { path: "/ra-haq", titleKey: "a.ra-haq.title", moduleId: "a.daily-checkin", component: RaHaqFollowUp },
+    { path: "/ra-flare", titleKey: "a.ra-flare.title", moduleId: "a.daily-checkin", component: RaFlareFollowUp },
     { path: "/labs", titleKey: "a.labs.title", moduleId: "a.lab-scan", component: LabsPage },
     { path: "/glucose", titleKey: "a.glucose.title", moduleId: "a.glucose-postprandial", component: GlucosePage },
     { path: "/questions", titleKey: "a.doctor-question.title", moduleId: "a.doctor-question", component: PatientQuestionsPage },

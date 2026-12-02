@@ -148,7 +148,7 @@ export type Question = z.infer<typeof Question>;
 // Questionnaire templates
 // ---------------------------------------------------------------------------------------------------
 
-export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq"]);
+export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq", "ra-flare"]);
 export type TemplateId = z.infer<typeof TemplateId>;
 
 /** Hard cap on AI questions in one session, whatever a template asks for. */

@@ -255,9 +255,43 @@ const raHaq = QuestionnaireTemplate.parse({
   closingQuestions: [],
 });
 
+/**
+ * "Mes douleurs ont augmenté": the on-demand flare questionnaire of the med student's DAS28 module
+ * (Sonia scenario, steps 3A and 3B). Four quick questions on the pain (inflammatory timing, morning
+ * stiffness, the infectious and pulmonary red flags), then the joint counts and the global assessment
+ * (EVA 0-100) used by the auto-DAS28. The CRP or VS comes from the lab form shown after sending.
+ * The red-flag questions keep the weekly questionnaire's ids so the same core/safety rule applies; the
+ * guide's combined infectious question is split in three so each sign keeps its own level.
+ * No AI question: the flow stays short and the same for every patient. DRAFT wording, from the PDF.
+ */
+const raFlare = QuestionnaireTemplate.parse({
+  id: "ra-flare",
+  version: 1,
+  includeDoctorQuestions: false,
+  maxAiQuestions: 0,
+  staticQuestions: [
+    yesNo("ra-nuit-2e-partie", "evolution", "Vos douleurs vous réveillent-elles en deuxième partie de nuit ?"),
+    { id: "ra-raideur-minutes", topic: "duree", text: { fr: "Combien de temps vos mains restent-elles raides au réveil ? (en minutes)" }, answer: { type: "number", unit: "minutes", min: 0, max: 1440 } },
+    yesNo("ra-rf-fievre", "signes-associes", "Avez-vous de la fièvre (plus de 38 °C) ?"),
+    yesNo("ra-rf-frissons", "signes-associes", "Avez-vous des frissons ?"),
+    yesNo("ra-rf-monoarthrite", "douleur-siege", "Une seule articulation est-elle devenue brusquement très rouge et brûlante ?"),
+    yesNo("ra-rf-toux", "signes-associes", "Avez-vous une toux sèche récente ou un essoufflement inhabituel ?"),
+    { id: "ra-nad", topic: "douleur-siege", text: { fr: "Aujourd'hui, quelles articulations sont douloureuses quand vous appuyez dessus ou les bougez ?" }, answer: { type: "multi", options: jointOptions } },
+    { id: "ra-nag", topic: "douleur-siege", text: { fr: "Aujourd'hui, quelles articulations sont gonflées ?" }, answer: { type: "multi", options: jointOptions } },
+    {
+      id: "ra-eva",
+      topic: "autres",
+      text: { fr: "Aujourd'hui, de 0 à 100, comment évaluez-vous votre maladie dans l'ensemble ?" },
+      answer: { type: "scale", min: 0, max: 100, minLabel: { fr: "Très bien" }, maxLabel: { fr: "Très mal" } },
+    },
+  ],
+  closingQuestions: [{ id: "ra-note", topic: "autres", text: { fr: "Une remarque pour votre médecin ?" }, answer: { type: "text", maxLength: 500 } }],
+});
+
 export const TEMPLATES: Record<TemplateId, QuestionnaireTemplate> = {
   "ra-weekly": raWeekly,
   "ra-haq": raHaq,
+  "ra-flare": raFlare,
   "symptom-report": symptomReport,
   "daily-checkin": dailyCheckin,
 };

@@ -9,6 +9,12 @@ const COLORS = {
   facteur: { border: "#8250df", bg: "#f5f0ff", label: "Facteur d'aggravation" },
   vert: { border: "#1a7f37", bg: "#eefbf1", label: "Vert · suivi standard" },
 } as const;
+const num = (n: number) => String(n).replace(".", ",");
+/** "↑ +2,66" from the earlier score to the new one. */
+const change = (now: number, before: number) => {
+  const d = Math.round((now - before) * 100) / 100;
+  return d === 0 ? "=" : `${d > 0 ? "↑ +" : "↓ −"}${num(Math.abs(d))}`;
+};
 const STATUS = { detected: "critère du cahier rempli par les réponses", "to-check": "piste à vérifier" } as const;
 const ORIGIN = { rule: "règle du cahier", ai: "proposé par l'IA", "rule+ai": "règle du cahier, expliqué par l'IA" } as const;
 
@@ -61,10 +67,14 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         {" · "}
         {report.scores.das28.computable ? (
           <>
-            DAS28-{report.scores.das28.kind.toUpperCase()} {String(report.scores.das28.value).replace(".", ",")} ({report.scores.das28.band})
-            {report.scores.das28.previous !== null && `, précédent ${String(report.scores.das28.previous).replace(".", ",")}`}
-            {report.scores.das28.reference !== null && `, référence ${String(report.scores.das28.reference).replace(".", ",")}`}{" "}
-            <span className="muted">· approximation (articulations comptées par le patient)</span>
+            <strong>Auto-DAS28-{report.scores.das28.kind.toUpperCase()} {num(report.scores.das28.value)}</strong> ({report.scores.das28.band})
+            {report.scores.das28.previous !== null && `, précédent ${num(report.scores.das28.previous)} (${change(report.scores.das28.value, report.scores.das28.previous)})`}
+            {report.scores.das28.reference !== null && `, référence du médecin ${num(report.scores.das28.reference)} (${change(report.scores.das28.value, report.scores.das28.reference)})`}{" "}
+            <span className="muted">
+              · auto-évalué : articulations comptées par le patient, à confirmer à l'examen ·{" "}
+              {report.scores.das28.source === "ra-flare" ? "« mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du{" "}
+              {new Date(report.scores.das28.date).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })}
+            </span>
           </>
         ) : (
           <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>

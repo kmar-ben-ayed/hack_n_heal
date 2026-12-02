@@ -7,4 +7,5 @@ export const TEMPLATE_VERSIONS: Record<TemplateId, number> = {
   "symptom-report": TEMPLATES["symptom-report"].version,
   "ra-weekly": TEMPLATES["ra-weekly"].version,
   "ra-haq": TEMPLATES["ra-haq"].version,
+  "ra-flare": TEMPLATES["ra-flare"].version,
 };

@@ -12,6 +12,7 @@ const SCALE_METRICS: Record<TemplateId, ThresholdMetric[]> = {
   "symptom-report": ["a.symptom-report.intensite"],
   "ra-weekly": ["a.ra-weekly.ra-douleur", "a.ra-weekly.ra-globale", "a.ra-weekly.ra-fatigue"],
   "ra-haq": [],
+  "ra-flare": [],
 };
 
 interface HistoryItem {
@@ -27,6 +28,7 @@ const TITLES: Record<TemplateId, string> = {
   "symptom-report": "Symptômes signalés",
   "ra-weekly": "Questionnaire hebdomadaire PR",
   "ra-haq": "Questionnaire trimestriel de fonction (HAQ simplifié)",
+  "ra-flare": "Douleurs augmentées (signalements PR)",
 };
 const ORIGIN: Record<string, string> = { static: "Questionnaire", doctor: "Votre question", ai: "Assistant IA" };
 const ANSWER_TYPES = {
@@ -234,4 +236,9 @@ const RaHaqPage = makeFollowUpPage("ra-haq");
 /** The quarterly function questionnaire (simplified HAQ), RA patients only. */
 export function RaHaqFollowUp(props: import("@hk/ui").ClinicPageProps) {
   return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaHaqPage {...props} /> : null;
+}
+const RaFlarePage = makeFollowUpPage("ra-flare");
+/** "Mes douleurs ont augmenté" reports (on-demand flare questionnaire), RA patients only. */
+export function RaFlareFollowUp(props: import("@hk/ui").ClinicPageProps) {
+  return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaFlarePage {...props} /> : null;
 }

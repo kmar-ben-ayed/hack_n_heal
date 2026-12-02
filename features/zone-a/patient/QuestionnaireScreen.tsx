@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import type { AnswerValue, NextQuestionResponse, Question, QuestionnaireDraft, TemplateId } from "../contracts.js";
@@ -13,6 +13,8 @@ import { findCrisisPhrase } from "../safety/crisis.js";
 import { prefetchCandidates } from "./prefetch.js";
 import { phoneStore } from "./storage.js";
 import { SafetyPanel } from "./SafetyPanel.js";
+import { LabForm } from "./LabScreen.js";
+import { LAB_MODULE } from "../ra.js";
 import { subscribeLive } from "../liveShared.js";
 
 type View_ = "loading" | "question" | "review" | "sent" | "queued" | "history";
@@ -22,9 +24,11 @@ type View_ = "loading" | "question" | "review" | "sent" | "queued" | "history";
  * unfinished session on the phone (resumed for 24 h, even after closing the app), sends the completed
  * answers, and queues them on the phone when there is no network. Updates live from the server.
  */
-export function makeQuestionnaireScreen(templateId: TemplateId) {
-  return function QuestionnaireScreen({ ctx, api }: PatientScreenProps) {
+export function makeQuestionnaireScreen(templateId: TemplateId, opts: { afterSent?: ComponentType<PatientScreenProps> } = {}) {
+  return function QuestionnaireScreen(props: PatientScreenProps) {
+    const { ctx, api } = props;
     const { patient } = ctx;
+    const After = opts.afterSent;
     const locale = patient.locale;
     const theme = AGE_THEMES[patient.ageBand];
     const rtl = isRtl(locale);
@@ -157,7 +161,7 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
     return (
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <View style={[styles.between, rtl && styles.rowReverse]}>
-          <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, templateId === "daily-checkin" ? "a.daily-checkin.title" : templateId === "ra-weekly" ? "a.ra-weekly.title" : templateId === "ra-haq" ? "a.ra-haq.title" : "a.symptom-form.title")}</Text>
+          <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, templateId === "daily-checkin" ? "a.daily-checkin.title" : templateId === "ra-weekly" ? "a.ra-weekly.title" : templateId === "ra-haq" ? "a.ra-haq.title" : templateId === "ra-flare" ? "a.ra-flare.title" : "a.symptom-form.title")}</Text>
           <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}>
             <Text style={[font, { color: "#1f6feb" }]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
           </Pressable>
@@ -215,6 +219,12 @@ export function makeQuestionnaireScreen(templateId: TemplateId) {
 
         {view === "sent" && <Text style={[font, dir]}>{ta(locale, "a.sent")}</Text>}
         {view === "queued" && <Text style={[font, dir]}>{ta(locale, "a.queued")}</Text>}
+        {/* A next step after sending (the flare flow: the lab form for the CRP or VS). The safety panel above stays. */}
+        {(view === "sent" || view === "queued") && After && (
+          <View style={{ marginTop: 8 }}>
+            <After {...props} />
+          </View>
+        )}
 
         {error && (
           <Pressable onPress={() => (view === "review" ? send() : draft && fetchNext(draft))}>
@@ -231,3 +241,17 @@ export const DailyCheckinScreen = makeQuestionnaireScreen("daily-checkin");
 export const SymptomReportScreen = makeQuestionnaireScreen("symptom-report");
 export const RaWeeklyScreen = makeQuestionnaireScreen("ra-weekly");
 export const RaHaqScreen = makeQuestionnaireScreen("ra-haq");
+/** "Mes douleurs ont augmenté": the flare questions, then the lab form so the DAS28 gets a recent CRP or VS. */
+export const RaFlareScreen = makeQuestionnaireScreen("ra-flare", { afterSent: FlareLabStep });
+
+/** After a flare report: the lab form, when the doctor switched lab entry on for this patient. */
+function FlareLabStep(props: PatientScreenProps) {
+  if (!props.ctx.enabledModules.includes(LAB_MODULE as never)) return null;
+  const rtl = isRtl(props.ctx.patient.locale);
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={[styles.muted, rtl && styles.rtl]}>{ta(props.ctx.patient.locale, "a.ra-flare.labs")}</Text>
+      <LabForm {...props} />
+    </View>
+  );
+}

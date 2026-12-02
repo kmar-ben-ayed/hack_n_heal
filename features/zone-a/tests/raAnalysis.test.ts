@@ -3,7 +3,7 @@ import type { AnswerValue, Question } from "../contracts.js";
 import type { SummaryEntry, Summarizer } from "../server/aiSummary.js";
 import { analyze, buildFacts, checkAnalysis } from "../server/analysis.js";
 import { loadClinicalContent } from "../server/content.js";
-import { das28, detectRa, haqSimplified, labAnomalies, rapid3Simplified, redFlagLevel, type RaContext } from "../server/raRules.js";
+import { das28, detectRa, haqSimplified, labAnomalies, mergeFindings, rapid3Simplified, redFlagLevel, type RaContext } from "../server/raRules.js";
 import type { LabResult } from "../ra.js";
 import { JOINTS_28 } from "../ra.js";
 import { TEMPLATES } from "../server/templates.js";
@@ -179,5 +179,83 @@ describe("AI analysis checks", () => {
   it("is not offered for a disease without a guide", async () => {
     const report = await analyze({ banned }, { profiles: ["lupus"], ageBand: "adult" }, [ref], input);
     expect(report).toMatchObject({ supported: false, items: [] });
+  });
+});
+
+describe("DAS28 module PDF: Sonia's flare (« mes douleurs ont augmenté »)", () => {
+  const sit = (found: { situationId: string; status: string }[], s: string) => found.find((f) => f.situationId === s)?.status;
+  const flareTpl = TEMPLATES["ra-flare"];
+  /** A flare report with the given answers (others skipped). */
+  function flare(at: string, answers: Record<string, AnswerValue>): SummaryEntry {
+    const items = [...flareTpl.staticQuestions, ...flareTpl.closingQuestions].map((q) => ({ question: { ...q, origin: "static" } as Question, value: answers[q.id] ?? null, answeredAt: at }));
+    return { entryId: id(), submittedAt: at, response: { templateId: "ra-flare", templateVersion: 1, sessionId: id(), startedAt: at, completedAt: at, items } };
+  }
+  const noFlags = { "ra-rf-fievre": false, "ra-rf-frissons": false, "ra-rf-monoarthrite": false, "ra-rf-toux": false };
+  const sonia = {
+    ...noFlags,
+    "ra-nuit-2e-partie": true,
+    "ra-raideur-minutes": 75,
+    "ra-nad": ["poignet-d", "poignet-g", "mcp1-d", "mcp2-d", "mcp1-g", "mcp2-g"],
+    "ra-nag": ["poignet-d", "poignet-g", "mcp2-d", "mcp2-g"],
+    "ra-eva": 65,
+  };
+  const at = "2026-11-20T08:00:00.000Z";
+  const crp = { sampledOn: "2026-11-20", entryId: id(), submittedAt: "2026-11-20T08:10:00.000Z", crp: 24 } as LabResult;
+  const setup = { serology: "seropositive", rf: true, antiCcp: true, erosive: false, das28Reference: 2.3, treatments: [{ id: "methotrexate", dose: "15 mg", route: "orale", day: "dimanche" }], symptomaticAllowed: [], comorbidities: [], smoker: "unknown", pregnancy: "none", labEveryWeeks: 8 } as unknown as RaContext["setup"];
+
+  it("asks the four questions, then the joints and the EVA on 0-100, with no AI question", () => {
+    expect(flareTpl.maxAiQuestions).toBe(0);
+    expect(flareTpl.staticQuestions.map((q) => q.id)).toEqual(["ra-nuit-2e-partie", "ra-raideur-minutes", "ra-rf-fievre", "ra-rf-frissons", "ra-rf-monoarthrite", "ra-rf-toux", "ra-nad", "ra-nag", "ra-eva"]);
+    expect(flareTpl.staticQuestions.find((q) => q.id === "ra-eva")!.answer).toMatchObject({ type: "scale", min: 0, max: 100 });
+  });
+
+  it("computes the auto-DAS28-CRP of the PDF: 4.96, +2.66 from the doctor's reference, and a detected flare", () => {
+    const e = flare(at, sonia);
+    expect(das28(e, [crp])).toMatchObject({ value: 4.96, kind: "crp", nad: 6, nag: 4, eva: 65, marker: 24 });
+    expect(redFlagLevel(e)).toBe(0);
+    const { facts, findings, das28: d } = buildFacts({ since: "2026-11-16T00:00:00.000Z", until: "2026-11-21T00:00:00.000Z", responses: [e], glucose: [], questions: [], alerts: [], ra: { setup, labs: [crp], reference: ref } });
+    expect(d).toMatchObject({ computable: true, value: 4.96, reference: 2.3, previous: null, source: "ra-flare" });
+    expect(facts.get("score.das28")).toContain("Auto-DAS28-CRP (auto-évalué");
+    expect(facts.get("score.das28")).toContain("référence du médecin : 2,3 (+2,66)");
+    expect(facts.get("flare.ra-raideur-minutes")).toContain("75");
+    const poussee = findings.find((f) => f.situationId === "ra-poussee")!;
+    expect(poussee.status).toBe("detected");
+    expect(poussee.basis).toEqual(expect.arrayContaining(["flare.ra-raideur-minutes", "flare.ra-nuit-2e-partie", "score.das28"]));
+    // No fever, no hot joint, no cough: no infection or lung situation.
+    expect(findings.map((f) => f.situationId)).not.toEqual(expect.arrayContaining(["ra-arthrite-septique"]));
+    expect(findings.some((f) => ["ra-infection-severe", "ra-pneumopathie-mtx", "ra-arthrite-septique"].includes(f.situationId))).toBe(false);
+  });
+
+  it("the DAS28 alone is enough: above 3.2 when the reference was under it, even with short stiffness", () => {
+    const e = flare(at, { ...sonia, "ra-nuit-2e-partie": false, "ra-raideur-minutes": 20 });
+    expect(sit(detectRa(e, undefined, { setup, labs: [crp], limits: ref.lab_limits, now: at }), "ra-poussee")).toBe("detected");
+    // Without a reference or a previous score, and no other criterion: swollen joints only to check.
+    expect(sit(detectRa(e, undefined, { setup: null, labs: [crp], limits: ref.lab_limits, now: at }), "ra-poussee")).toBe("to-check");
+  });
+
+  it("the red flags of the flare report use the same levels as the weekly ones", () => {
+    expect(redFlagLevel(flare(at, { ...sonia, "ra-rf-monoarthrite": true }))).toBe(3);
+    expect(redFlagLevel(flare(at, { ...sonia, "ra-rf-fievre": true, "ra-rf-frissons": true }))).toBe(3);
+    expect(redFlagLevel(flare(at, { ...sonia, "ra-rf-toux": true }))).toBe(2);
+    expect(sit(detectRa(flare(at, { ...sonia, "ra-rf-toux": true }), undefined), "ra-pneumopathie-mtx")).toBe("to-check");
+  });
+
+  it("night waking reappearing counts across weekly and flare reports", () => {
+    const before = weekly("2026-11-13", calm);
+    const e = flare(at, { ...noFlags, "ra-nuit-2e-partie": true, "ra-raideur-minutes": 10 });
+    expect(sit(detectRa(e, before), "ra-poussee")).toBe("detected");
+  });
+
+  it("weekly and flare findings merge: detected wins and facts are joined", () => {
+    const merged = mergeFindings(
+      [{ situationId: "ra-poussee", status: "to-check", basis: ["ra.ra-nag"], entryIds: ["a"], missing_fr: "x" }],
+      [{ situationId: "ra-poussee", status: "detected", basis: ["flare.ra-raideur-minutes"], entryIds: ["b"] }],
+    );
+    expect(merged).toEqual([{ situationId: "ra-poussee", status: "detected", basis: ["ra.ra-nag", "flare.ra-raideur-minutes"], entryIds: ["a", "b"] }]);
+  });
+
+  it("the weekly EVA stays on 10 and counts by steps of 10", () => {
+    const w = weekly("2026-11-20", { ...calm, "ra-globale": 6, "ra-nad": ["aucune"], "ra-nag": ["aucune"] });
+    expect(das28(w, [crp])).toMatchObject({ eva: 60 });
   });
 });

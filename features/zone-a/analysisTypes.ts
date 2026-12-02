@@ -29,7 +29,18 @@ export interface AnalysisReport {
     /** DAS28 from the weekly joint counts and a CRP (or VS) of the 30 days before; approximation. */
     das28:
       | { computable: false; reason: string }
-      | { computable: true; reason: ""; value: number; kind: "crp" | "vs"; band: string; previous: number | null; reference: number | null };
+      | {
+          computable: true;
+          reason: "";
+          value: number;
+          kind: "crp" | "vs";
+          band: string;
+          previous: number | null;
+          reference: number | null;
+          /** Questionnaire the joint counts come from: weekly, or "mes douleurs ont augmenté". */
+          source: "ra-weekly" | "ra-flare";
+          date: string;
+        };
     /** Simplified HAQ (quarterly); due = more than 3 months old. */
     haq: { score: number; date: string; previous: number | null; due: boolean } | null;
   };

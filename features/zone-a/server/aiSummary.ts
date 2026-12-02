@@ -82,7 +82,7 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"points": [{"text_f
 JSON strictement valide : pas de guillemets doubles dans les textes (utilise « »).`;
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Africa/Tunis" });
-const TEMPLATE_FR = { "daily-checkin": "point du jour", "symptom-report": "signalement de symptômes", "ra-weekly": "questionnaire hebdomadaire PR", "ra-haq": "questionnaire trimestriel de fonction (HAQ simplifié)" } as const;
+const TEMPLATE_FR = { "daily-checkin": "point du jour", "symptom-report": "signalement de symptômes", "ra-weekly": "questionnaire hebdomadaire PR", "ra-haq": "questionnaire trimestriel de fonction (HAQ simplifié)", "ra-flare": "signalement « mes douleurs ont augmenté » (PR)" } as const;
 const ORIGIN_FR = { static: "questionnaire", doctor: "question du médecin", ai: "question de l'assistant" } as const;
 const AGE_FR = { child: "enfant", teen: "adolescent", adult: "adulte", senior: "personne âgée" } as const;
 

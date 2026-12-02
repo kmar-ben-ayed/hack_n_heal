@@ -66,10 +66,11 @@ export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
   // From the med student's RA guide; offered with the daily check-in, to RA patients only.
   "ra-weekly": "a.daily-checkin",
   "ra-haq": "a.daily-checkin",
+  "ra-flare": "a.daily-checkin",
 };
 
 /** Questionnaires reserved to some diseases (declared by the doctor). */
-export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis", "ra-haq": "rheumatoid-arthritis" };
+export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis", "ra-haq": "rheumatoid-arthritis", "ra-flare": "rheumatoid-arthritis" };
 const offered = (ctx: PatientWithModules, id: TemplateId) =>
   ctx.enabledModules.includes(TEMPLATE_MODULE[id]) && (!TEMPLATE_PROFILE[id] || ctx.patient.profiles.includes(TEMPLATE_PROFILE[id]!));
 
@@ -503,13 +504,13 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         return { candidate, rule, excerpt: `${label} : ${value} (seuil fixé : ${describeRuleFr(metric, rule.bands)})` };
       });
       // RA weekly: the red-flag checklist of the med student's guide, levelled by core/safety.
-      if (templateId === "ra-weekly") {
+      if (templateId === "ra-weekly" || templateId === "ra-flare") {
         const level = redFlagLevel(stored);
         if (level > 0)
           found.push({
             rule: RA_RED_FLAG_RULE,
             candidate: { zone: "zone-a", patientId: ctx.patient.id, ruleId: RA_RED_FLAG_RULE.id, observation: { metric: RA_RED_FLAG_RULE.metric, value: level }, sourceEntryIds: [entry.id] } as AlertCandidate,
-            excerpt: `Questionnaire PR, signaux d'alerte : ${redFlagsYes(stored).map((id) => RED_FLAG_LABELS[id]).join(" ; ")}`,
+            excerpt: `${templateId === "ra-flare" ? "Douleurs augmentées (PR)" : "Questionnaire PR"}, signaux d'alerte : ${redFlagsYes(stored).map((id) => RED_FLAG_LABELS[id]).join(" ; ")}`,
           });
       }
       const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
