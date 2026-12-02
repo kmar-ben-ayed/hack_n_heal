@@ -14,6 +14,9 @@ export const THRESHOLD_METRICS = {
   "a.daily-checkin.fatigue": { label: "Fatigue (point du jour)", unit: "/10", min: 0, max: 10 },
   "a.daily-checkin.douleur": { label: "Douleur (point du jour)", unit: "/10", min: 0, max: 10 },
   "a.symptom-report.intensite": { label: "Intensité d'un symptôme signalé", unit: "/10", min: 0, max: 10 },
+  "a.ra-weekly.ra-douleur": { label: "Douleur articulaire (hebdo PR)", unit: "/10", min: 0, max: 10 },
+  "a.ra-weekly.ra-globale": { label: "Évaluation globale (hebdo PR)", unit: "/10", min: 0, max: 10 },
+  "a.ra-weekly.ra-fatigue": { label: "Fatigue (hebdo PR)", unit: "/10", min: 0, max: 10 },
 } as const;
 export type ThresholdMetric = keyof typeof THRESHOLD_METRICS;
 export const ThresholdMetric = z.enum(Object.keys(THRESHOLD_METRICS) as [ThresholdMetric, ...ThresholdMetric[]]);

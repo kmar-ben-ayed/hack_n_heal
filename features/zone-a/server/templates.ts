@@ -143,7 +143,77 @@ const dailyCheckin = QuestionnaireTemplate.parse({
   ],
 });
 
+/** Weekly RA questionnaire, from the med student's monitoring guide (section 6). Patients with the RA profile only. */
+const yesNo = (id: string, topic: string, fr: string) => ({ id, topic, text: { fr }, answer: { type: "yes-no" } });
+const raWeekly = QuestionnaireTemplate.parse({
+  id: "ra-weekly",
+  version: 1,
+  includeDoctorQuestions: true,
+  maxAiQuestions: 2,
+  staticQuestions: [
+    { id: "ra-douleur", topic: "intensite", text: { fr: "Cette semaine, sur 10, quelle a été votre douleur articulaire ?" }, answer: { type: "scale", min: 0, max: 10, minLabel: { fr: "Aucune" }, maxLabel: { fr: "La pire imaginable" } } },
+    { id: "ra-globale", topic: "autres", text: { fr: "Cette semaine, sur 10, comment évaluez-vous votre maladie dans l'ensemble ?" }, answer: { type: "scale", min: 0, max: 10, minLabel: { fr: "Très bien" }, maxLabel: { fr: "Très mal" } } },
+    {
+      id: "ra-derouillage",
+      topic: "duree",
+      text: { fr: "Le matin, combien de temps vous faut-il pour vous dérouiller ?" },
+      answer: { type: "single", options: [
+        { id: "aucun", label: { fr: "Aucun" } },
+        { id: "moins-30", label: { fr: "Moins de 30 minutes" } },
+        { id: "30-60", label: { fr: "30 à 60 minutes" } },
+        { id: "plus-60", label: { fr: "Plus de 60 minutes" } },
+      ] },
+    },
+    { id: "ra-nuits", topic: "evolution", text: { fr: "Combien de nuits la douleur vous a-t-elle réveillé cette semaine ?" }, answer: { type: "number", unit: "nuits", min: 0, max: 7 } },
+    yesNo("ra-gonflement", "douleur-siege", "Avez-vous remarqué une ou plusieurs articulations gonflées cette semaine ?"),
+    { id: "ra-articulations", topic: "douleur-siege", text: { fr: "Si oui, lesquelles ? (sinon, passez)" }, answer: { type: "body-area" } },
+    { id: "ra-fatigue", topic: "intensite", text: { fr: "Cette semaine, sur 10, quelle a été votre fatigue ?" }, answer: { type: "scale", min: 0, max: 10, minLabel: { fr: "Aucune" }, maxLabel: { fr: "Épuisé" } } },
+    {
+      id: "ra-fonction",
+      topic: "autres",
+      text: { fr: "Pour vous habiller, ouvrir un bocal ou marcher, comment cela s'est-il passé ?" },
+      answer: { type: "single", options: [
+        { id: "sans", label: { fr: "Sans difficulté" } },
+        { id: "quelque", label: { fr: "Avec quelque difficulté" } },
+        { id: "tres", label: { fr: "Très difficile ou impossible" } },
+      ] },
+    },
+    yesNo("ra-observance", "facteurs-declenchants", "Avez-vous pris toutes vos doses de traitement de fond cette semaine ?"),
+    {
+      id: "ra-motif",
+      topic: "facteurs-declenchants",
+      text: { fr: "Si une dose a manqué, pourquoi ? (sinon, passez)" },
+      answer: { type: "single", options: [
+        { id: "oubli", label: { fr: "Oubli" } },
+        { id: "rupture", label: { fr: "Médicament manquant" } },
+        { id: "effet-secondaire", label: { fr: "Effet secondaire" } },
+        { id: "infection", label: { fr: "Infection" } },
+      ] },
+    },
+    yesNo("ra-conso", "facteurs-declenchants", "Avez-vous eu besoin de prendre davantage d'antalgiques, d'anti-inflammatoires ou de corticoïdes cette semaine ?"),
+    {
+      id: "ra-effets",
+      topic: "signes-associes",
+      text: { fr: "Avez-vous ressenti l'un de ces effets ?" },
+      answer: { type: "multi", options: [
+        { id: "nausees", label: { fr: "Nausées" } },
+        { id: "aphtes", label: { fr: "Aphtes" } },
+        { id: "rougeur-injection", label: { fr: "Rougeur au point d'injection" } },
+        { id: "eruption", label: { fr: "Éruption sur la peau" } },
+        { id: "aucun", label: { fr: "Aucun" } },
+      ] },
+    },
+    yesNo("ra-rf-fievre", "signes-associes", "Avez-vous de la fièvre (plus de 38 °C) ou une infection en cours (dentaire, urinaire, cutanée, pulmonaire) ?"),
+    yesNo("ra-rf-toux", "signes-associes", "Avez-vous une toux sèche nouvelle ou un essoufflement inhabituel ?"),
+    yesNo("ra-rf-monoarthrite", "douleur-siege", "Une seule articulation est-elle brusquement devenue très rouge, chaude et bloquée ?"),
+    yesNo("ra-rf-oeil", "signes-associes", "Avez-vous un œil rouge et douloureux ?"),
+    yesNo("ra-rf-nuque", "signes-associes", "Avez-vous des fourmillements ou une faiblesse apparus avec une douleur de la nuque ?"),
+  ],
+  closingQuestions: [{ id: "ra-note", topic: "autres", text: { fr: "Une remarque pour votre médecin ?" }, answer: { type: "text", maxLength: 500 } }],
+});
+
 export const TEMPLATES: Record<TemplateId, QuestionnaireTemplate> = {
+  "ra-weekly": raWeekly,
   "symptom-report": symptomReport,
   "daily-checkin": dailyCheckin,
 };

@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import { ZodError, z } from "zod";
-import type { ModuleId, PatientWithModules } from "@hk/contracts";
+import type { DiseaseProfile, ModuleId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
 import { evaluate } from "@hk/safety";
@@ -35,6 +35,8 @@ import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js
 import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseReading } from "../glucose.js";
 import { glucoseFacts } from "./glucoseSummary.js";
 import { computeProgress, progressReport, renderProgress, type ProgressReport } from "./progress.js";
+import { analyze, buildFacts, type AnalysisReport } from "./analysis.js";
+import { RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./raRules.js";
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
@@ -55,7 +57,14 @@ export const SIDE_EFFECTS_MODULE: ModuleId = "a.side-effect-questions";
 export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
   "daily-checkin": "a.daily-checkin",
   "symptom-report": "a.symptom-form",
+  // From the med student's RA guide; offered with the daily check-in, to RA patients only.
+  "ra-weekly": "a.daily-checkin",
 };
+
+/** Questionnaires reserved to some diseases (declared by the doctor). */
+export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis" };
+const offered = (ctx: PatientWithModules, id: TemplateId) =>
+  ctx.enabledModules.includes(TEMPLATE_MODULE[id]) && (!TEMPLATE_PROFILE[id] || ctx.patient.profiles.includes(TEMPLATE_PROFILE[id]!));
 
 export interface ZoneARouterOptions {
   content?: ClinicalContent;
@@ -105,6 +114,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   /** Progress reports by (computed numbers, model): Nemotron reruns only when the numbers change. */
   const progressCache = new TtlCache<ProgressReport>(500, 24 * 3_600_000);
   const progressInflight = new Map<string, Promise<ProgressReport>>();
+  /** Analysis reports by (facts, model). */
+  const analysisCache = new TtlCache<AnalysisReport>(500, 24 * 3_600_000);
+  const analysisInflight = new Map<string, Promise<AnalysisReport>>();
   const live = opts.live ?? new LiveBus();
   /** Each patient's submissions, newest first; dropped when a new one arrives. */
   const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
@@ -323,7 +335,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     async function patientFor(req: FastifyRequest, reply: FastifyReply, templateId: TemplateId): Promise<PatientWithModules | null> {
       const ctx = await s.currentPatient(req);
       if (!ctx) return (reply.code(404).send({ error: "not-found" }), null);
-      if (!ctx.enabledModules.includes(TEMPLATE_MODULE[templateId])) return (reply.code(403).send({ error: "module-disabled" }), null);
+      if (!offered(ctx, templateId)) return (reply.code(403).send({ error: "module-disabled" }), null);
       return ctx;
     }
 
@@ -351,7 +363,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/questionnaires", patientOnly, async (req) => {
       const ctx = (await s.currentPatient(req))!;
       return TemplateId.options
-        .filter((id) => ctx.enabledModules.includes(TEMPLATE_MODULE[id]))
+        .filter((id) => offered(ctx, id))
         .map((id) => ({ id, version: TEMPLATES[id].version }));
     });
 
@@ -411,6 +423,16 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         const value = candidate.observation.value === null ? "sans réponse" : `${candidate.observation.value}${THRESHOLD_METRICS[metric]?.unit ?? ""}`;
         return { candidate, rule, excerpt: `${label} : ${value} (seuil fixé : ${describeRuleFr(metric, rule.bands)})` };
       });
+      // RA weekly: the red-flag checklist of the med student's guide, levelled by core/safety.
+      if (templateId === "ra-weekly") {
+        const level = redFlagLevel(stored);
+        if (level > 0)
+          found.push({
+            rule: RA_RED_FLAG_RULE,
+            candidate: { zone: "zone-a", patientId: ctx.patient.id, ruleId: RA_RED_FLAG_RULE.id, observation: { metric: RA_RED_FLAG_RULE.metric, value: level }, sourceEntryIds: [entry.id] } as AlertCandidate,
+            excerpt: `Questionnaire PR, signaux d'alerte : ${redFlagsYes(stored).map((id) => RED_FLAG_LABELS[id]).join(" ; ")}`,
+          });
+      }
       const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
@@ -587,6 +609,41 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const report = await running;
       progressCache.set(key, report);
       return withLines(report);
+    });
+
+    /**
+     * Decision support for the doctor (never shown to the patient): situations of the med student's
+     * monitoring guide that the data point to, hypotheses to check and the guide's suggestions.
+     */
+    app.get("/patients/:patientId/analysis", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const pid = p.patient.id;
+      const until = now().toISOString();
+      const since = (await lastVisit(pid)) ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
+      const alertRows = await s.db.select().from(alerts).where(eq(alerts.patientId, pid));
+      const input = {
+        since,
+        until,
+        responses: await history(pid),
+        glucose: await glucoseReadings(pid),
+        questions: await patientQuestions(pid),
+        alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
+      };
+      const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, model: summarizer?.model ?? null });
+      const hit = analysisCache.get(key);
+      if (hit) return hit;
+      let running = analysisInflight.get(key);
+      if (!running) {
+        running = analyze({ summarizer, banned, onRefused: (r) => app.log.warn({ zone: "zone-a", reason: r }, "AI analysis item refused") }, forSummary(p), content.references ?? [], input).finally(() =>
+          analysisInflight.delete(key),
+        );
+        analysisInflight.set(key, running);
+      }
+      const report = await running;
+      analysisCache.set(key, report);
+      return report;
     });
 
     /** Summary of everything since the last appointment (AI, checked; factual when AI is off). */

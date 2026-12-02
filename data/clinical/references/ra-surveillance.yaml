@@ -1,0 +1,87 @@
+id: ref-ra-surveillance
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 4 à 6)."
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: rheumatoid-arthritis
+note: >-
+  Contenu fourni par l'étudiant en médecine. Le passer en status reviewed (avec son identifiant GitHub
+  dans reviewed_by) après relecture de ce fichier. Les situations ci-dessous sont des pistes pour le
+  médecin, jamais un diagnostic : l'application ne les montre pas au patient.
+situations:
+  - id: ra-arthrite-septique
+    level: rouge
+    hypothesis_fr: "Suspicion d'arthrite septique"
+    criteria_fr: "Monoarthrite brutale (une seule articulation très gonflée, rouge, chaude, hyperalgique), avec ou sans fièvre, en particulier dans les jours suivant une infiltration."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-infiltration-recente, text_fr: "Vérifier si une infiltration a été réalisée dans les 14 derniers jours." }
+  - id: ra-compression-cervicale
+    level: rouge
+    hypothesis_fr: "Suspicion de compression médullaire cervicale (luxation C1-C2)"
+    criteria_fr: "Douleur cervicale haute associée à des fourmillements des membres, une faiblesse musculaire ou des troubles de la marche."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: ra-pneumopathie-mtx
+    level: rouge
+    hypothesis_fr: "Suspicion de pneumopathie aiguë / toxicité au méthotrexate"
+    criteria_fr: "Apparition rapide d'une toux sèche, d'un essoufflement inhabituel et de fièvre."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-traitement-fond, text_fr: "Vérifier le traitement de fond en cours (méthotrexate) et la date de la dernière prise." }
+  - id: ra-infection-severe
+    level: rouge
+    hypothesis_fr: "Infection sévère ou suspicion de tuberculose (sous biothérapie / immunosuppresseur)"
+    criteria_fr: "Fièvre supérieure à 38,5 °C, frissons, altération rapide de l'état général, ou toux persistante avec sueurs nocturnes et amaigrissement."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous biothérapie ou immunosuppresseur." }
+  - id: ra-poussee
+    level: orange
+    hypothesis_fr: "Poussée polyarticulaire franche sans fièvre"
+    criteria_fr: "Hausse du DAS28 de plus de 1,2 point ou passage au-dessus de 3,2 ; réapparition des réveils nocturnes ; dérouillage matinal de plus de 60 minutes."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-das28, text_fr: "Calculer le DAS28 en consultation (NAD, NAG, CRP)." }
+      - { id: s-observance, text_fr: "Vérifier l'observance du traitement de fond." }
+  - id: ra-oeil
+    level: orange
+    hypothesis_fr: "Atteinte oculaire inflammatoire (sclérite ou épisclérite)"
+    criteria_fr: "Œil rouge, douloureux et larmoyant."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-avis-ophtalmo, text_fr: "Envisager un avis ophtalmologique." }
+  - id: ra-rupture-tendineuse
+    level: orange
+    hypothesis_fr: "Suspicion de rupture tendineuse"
+    criteria_fr: "Perte soudaine de la capacité à étendre activement un doigt (surtout 4e ou 5e doigt)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+  - id: ra-toxicite
+    level: orange
+    hypothesis_fr: "Toxicité médicamenteuse possible"
+    criteria_fr: "Aphtose buccale sévère sous méthotrexate, éruption cutanée étendue, ou anomalie biologique saisie (baisse des globules blancs ou des plaquettes, élévation des transaminases ou de la créatinine)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan (NFS, transaminases, créatinine)." }
+      - { id: s-acide-folique, text_fr: "Vérifier la prise d'acide folique (sous méthotrexate)." }
+  - id: ra-inobservance
+    level: facteur
+    hypothesis_fr: "Facteur d'aggravation : inobservance du traitement de fond"
+    criteria_fr: "Oublis répétés ou arrêt du traitement de fond (rechute fréquente 2 à 3 semaines après l'arrêt du méthotrexate)."
+    suggestions:
+      - { id: s-observance, text_fr: "Vérifier l'observance du traitement de fond." }
+      - { id: s-motif-arret, text_fr: "Discuter du motif des doses manquées (oubli, rupture, effet secondaire, infection)." }
+  - id: ra-consommation
+    level: facteur
+    hypothesis_fr: "Consommation symptomatique accrue (indicateur indirect d'activité)"
+    criteria_fr: "Prise plus fréquente d'antalgiques, d'AINS ou de corticoïdes ; alerte si corticothérapie prolongée au-delà de 6 mois."
+    suggestions:
+      - { id: s-consommation, text_fr: "Préciser la fréquence de prise d'antalgiques, d'AINS et de corticoïdes." }
+      - { id: s-tolerance-gastrique, text_fr: "Vérifier la tolérance gastrique (AINS)." }
+  - id: ra-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Douleurs mécaniques isolées en fin de journée sans gonflement, fatigue modérée isolée, ou nausées légères transitoires le lendemain de la prise de méthotrexate."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
