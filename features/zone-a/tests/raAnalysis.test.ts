@@ -3,7 +3,9 @@ import type { AnswerValue, Question } from "../contracts.js";
 import type { SummaryEntry, Summarizer } from "../server/aiSummary.js";
 import { analyze, buildFacts, checkAnalysis } from "../server/analysis.js";
 import { loadClinicalContent } from "../server/content.js";
-import { detectRa, rapid3Simplified, redFlagLevel } from "../server/raRules.js";
+import { das28, detectRa, haqSimplified, labAnomalies, rapid3Simplified, redFlagLevel, type RaContext } from "../server/raRules.js";
+import type { LabResult } from "../ra.js";
+import { JOINTS_28 } from "../ra.js";
 import { TEMPLATES } from "../server/templates.js";
 import { loadBannedPhrases } from "../server/wording.js";
 
@@ -50,6 +52,91 @@ describe("rules from the guide", () => {
   it("simplified RAPID3 = pain + global + function (0/5/10)", () => {
     expect(rapid3Simplified(weekly("2026-11-20", { ...calm, "ra-douleur": 6, "ra-globale": 5, "ra-fonction": "quelque" }))).toMatchObject({ score: 16 });
     expect(rapid3Simplified(weekly("2026-11-20", { "ra-douleur": 6 }))).toBeNull();
+  });
+});
+
+describe("the whole guide", () => {
+  const lab = (sampledOn: string, v: Partial<LabResult>): LabResult => ({ sampledOn, entryId: id(), submittedAt: `${sampledOn}T10:00:00.000Z`, ...v });
+  const ctx = (o: Partial<RaContext> = {}): RaContext => ({ setup: null, labs: [], limits: ref.lab_limits, now: "2026-11-21T00:00:00.000Z", ...o });
+  const setup = (o: object) => ({ serology: "unknown", treatments: [], symptomaticAllowed: [], comorbidities: [], smoker: "unknown", pregnancy: "none", ...o }) as RaContext["setup"];
+  const sit = (found: { situationId: string; status: string }[], s: string) => found.find((f) => f.situationId === s)?.status;
+
+  it("encodes the 28 joints, every treatment of section 2 and the lab limits", () => {
+    expect(JOINTS_28).toHaveLength(28);
+    expect(new Set(JOINTS_28.map((j) => j.id)).size).toBe(28);
+    expect(ref.treatments.map((t) => t.id)).toEqual(expect.arrayContaining(["methotrexate", "leflunomide", "sulfasalazine", "hydroxychloroquine", "anti-tnf-sc", "anti-tnf-iv-rituximab", "tocilizumab", "jak", "infiltration", "corticoides", "ains", "antalgiques"]));
+    for (const s of ["ra-vascularite", "ra-post-infiltration", "ra-sjogren", "ra-cutane", "ra-cortico-6-mois", "ra-tabac", "ra-post-partum", "ra-mauvais-pronostic", "ra-bilan-retard", "ra-rupture-tendineuse"])
+      expect(ref.situations.map((x) => x.id)).toContain(s);
+  });
+
+  it("DAS28-CRP with the guide's formula, DAS28-VS otherwise; needs a marker of the 30 days before", () => {
+    const w = weekly("2026-11-20", { ...calm, "ra-globale": 5, "ra-nad": ["poignet-d", "poignet-g", "genou-d", "mcp2-d"], "ra-nag": ["poignet-d"] });
+    // 0.56*2 + 0.28*1 + 0.36*ln(11) + 0.014*50 + 0.96 = 3.92
+    expect(das28(w, [lab("2026-11-18", { crp: 10 })])).toMatchObject({ value: 3.92, kind: "crp", nad: 4, nag: 1, eva: 50 });
+    // 0.56*2 + 0.28*1 + 0.70*ln(30) + 0.014*50 = 4.48
+    expect(das28(w, [lab("2026-11-18", { vs: 30 })])).toMatchObject({ value: 4.48, kind: "vs" });
+    expect(das28(w, [lab("2026-09-01", { crp: 10 })])).toBeNull();
+    expect(das28(weekly("2026-11-20", calm), [lab("2026-11-18", { crp: 10 })])).toBeNull();
+  });
+
+  it("a DAS28 rise of more than 1.2 is a flare", () => {
+    const before = weekly("2026-11-13", { ...calm, "ra-globale": 2, "ra-nad": ["aucune"], "ra-nag": ["aucune"] });
+    const now = weekly("2026-11-20", { ...calm, "ra-globale": 7, "ra-nad": JOINTS_28.slice(0, 8).map((j) => j.id), "ra-nag": JOINTS_28.slice(0, 4).map((j) => j.id) });
+    expect(sit(detectRa(now, before, ctx({ labs: [lab("2026-11-12", { crp: 3 }), lab("2026-11-19", { crp: 25 })] })), "ra-poussee")).toBe("detected");
+  });
+
+  it("simplified HAQ is the mean of the domains (6 of 8 at least)", () => {
+    const tplH = TEMPLATES["ra-haq"];
+    const at = "2026-11-20T18:00:00.000Z";
+    const answers = ["1", "2", "0", "1", "1", "3", "2", "2"];
+    const items = tplH.staticQuestions.map((q, i) => ({ question: { ...q, origin: "static" } as Question, value: answers[i]!, answeredAt: at }));
+    const e: SummaryEntry = { entryId: id(), submittedAt: at, response: { templateId: "ra-haq", templateVersion: 1, sessionId: id(), startedAt: at, completedAt: at, items } };
+    expect(haqSimplified(e)).toEqual({ score: 1.5, answered: 8 });
+    expect(haqSimplified({ ...e, response: { ...e.response, items: items.slice(0, 5) } })).toBeNull();
+  });
+
+  it("new red flags: chills with fever, temperature over 38.5 or infiltration with fever call 190; finger, ulcers, tingling: doctor today", () => {
+    expect(redFlagLevel(weekly("2026-11-20", { ...calm, "ra-rf-fievre": true, "ra-rf-frissons": true }))).toBe(3);
+    expect(redFlagLevel(weekly("2026-11-20", { ...calm, "ra-temperature": 39.2 }))).toBe(3);
+    expect(redFlagLevel(weekly("2026-11-20", { ...calm, "ra-infiltration": true, "ra-rf-fievre": true }))).toBe(3);
+    for (const q of ["ra-rf-doigt", "ra-rf-ulcere", "ra-rf-fourmillements", "ra-rf-toux-longue"]) expect(redFlagLevel(weekly("2026-11-20", { ...calm, [q]: true }))).toBe(2);
+    expect(redFlagLevel(weekly("2026-11-20", { ...calm, "ra-secheresse": true, "ra-peau": true }))).toBe(0);
+  });
+
+  it("detects every sign of the guide from the weekly answers", () => {
+    const found = detectRa(weekly("2026-11-20", { ...calm, "ra-rf-doigt": true, "ra-rf-ulcere": true, "ra-secheresse": true, "ra-peau": true, "ra-infiltration": true, "ra-temperature": 38.9 }), undefined, ctx());
+    expect(sit(found, "ra-rupture-tendineuse")).toBe("detected");
+    expect(sit(found, "ra-vascularite")).toBe("detected");
+    expect(sit(found, "ra-sjogren")).toBe("detected");
+    expect(sit(found, "ra-cutane")).toBe("detected");
+    expect(sit(found, "ra-post-infiltration")).toBe("detected");
+    expect(sit(found, "ra-infection-severe")).toBe("detected");
+    const mild = detectRa(weekly("2026-11-20", { ...calm, "ra-rf-fievre": true, "ra-temperature": 38.2 }), undefined, ctx());
+    expect(mild.find((f) => f.situationId === "ra-infection-severe")).toMatchObject({ status: "to-check", missing_fr: expect.stringMatching(/38,2/) });
+  });
+
+  it("lab anomalies, overdue labs and the doctor's setup", () => {
+    expect(labAnomalies(lab("2026-11-18", { gb: 3.2, plaquettes: 200, alat: 80 }), ref.lab_limits).map((a) => a.field)).toEqual(["gb", "alat"]);
+    const s = setup({ treatments: [{ id: "methotrexate" }], corticoidsSince: "2026-03-01", labEveryWeeks: 4, smoker: "yes", pregnancy: "postpartum", erosive: true });
+    const found = detectRa(undefined, undefined, ctx({ setup: s, labs: [lab("2026-08-01", { alat: 80 })] }));
+    expect(found.map((f) => f.situationId).sort()).toEqual(["ra-bilan-retard", "ra-cortico-6-mois", "ra-mauvais-pronostic", "ra-post-partum", "ra-tabac"]);
+    const fresh = detectRa(undefined, undefined, ctx({ setup: s, labs: [lab("2026-11-19", { alat: 80 })] }));
+    expect(sit(fresh, "ra-toxicite")).toBe("detected");
+    expect(sit(fresh, "ra-bilan-retard")).toBeUndefined();
+    // Infiltration declared by the doctor 5 days ago: surveillance window, to check.
+    const inf = detectRa(weekly("2026-11-20", calm), undefined, ctx({ setup: setup({ lastInfiltration: { date: "2026-11-15", joint: "genou droit" } }) }));
+    expect(sit(inf, "ra-post-infiltration")).toBe("to-check");
+  });
+
+  it("facts carry the protocol, the drug monitoring points, labs and scores, without free text", async () => {
+    const s = setup({ treatments: [{ id: "jak" }, { id: "tocilizumab" }], labEveryWeeks: 12 });
+    const responses = [weekly("2026-11-20", { ...calm, "ra-nad": ["poignet-d"], "ra-nag": ["aucune"], "ra-note": "Mon voisin Ali" })];
+    const { facts } = buildFacts({ since: "2026-11-16T00:00:00.000Z", until: "2026-11-21T00:00:00.000Z", responses, glucose: [], questions: [], alerts: [], ra: { setup: s, labs: [lab("2026-11-19", { crp: 4 })], reference: ref } });
+    expect(facts.get("surveillance.jak")).toMatch(/zona/);
+    expect(facts.get("setup.crp-tocilizumab")).toBeDefined();
+    expect(facts.get("score.das28")).toMatch(/DAS28-CRP .*tocilizumab/);
+    expect(facts.get("score.haq")).toMatch(/pas encore/);
+    expect(facts.get("lab.dernier")).toMatch(/CRP 4 mg\/L/);
   });
 });
 

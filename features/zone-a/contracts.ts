@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LabResultInput } from "./ra.js";
 import { AgeBand, DiseaseProfile, DoctorId, Locale, PatientId, Sex } from "@hk/contracts";
 
 /**
@@ -57,8 +58,8 @@ export const AnswerSpec = z
       minLabel: LocalizedText.optional(),
       maxLabel: LocalizedText.optional(),
     }),
-    z.object({ type: z.literal("single"), options: z.array(Option).min(2).max(12) }),
-    z.object({ type: z.literal("multi"), options: z.array(Option).min(2).max(12) }),
+    z.object({ type: z.literal("single"), options: z.array(Option).min(2).max(30) }),
+    z.object({ type: z.literal("multi"), options: z.array(Option).min(2).max(30) }),
     z.object({ type: z.literal("yes-no") }),
     /** Answer stored in minutes. */
     z.object({ type: z.literal("duration") }),
@@ -147,7 +148,7 @@ export type Question = z.infer<typeof Question>;
 // Questionnaire templates
 // ---------------------------------------------------------------------------------------------------
 
-export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly"]);
+export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq"]);
 export type TemplateId = z.infer<typeof TemplateId>;
 
 /** Hard cap on AI questions in one session, whatever a template asks for. */
@@ -367,10 +368,19 @@ export const ReferenceSituation = z.object({
   suggestions: z.array(z.object({ id: Slug, text_fr: z.string().min(3) })).min(1),
 });
 export type ReferenceSituation = z.infer<typeof ReferenceSituation>;
+/** A drug of the guide and what to monitor with it (guide section 2). */
+export const ReferenceTreatment = z.object({ id: Slug, class_fr: z.string(), name_fr: z.string(), route_fr: z.string(), monitoring_fr: z.string() });
+export type ReferenceTreatment = z.infer<typeof ReferenceTreatment>;
+/** A lab value outside these limits is an "anomalie biologique saisie" (guide section 5). */
+export const LabLimit = z.object({ id: Slug, label_fr: z.string(), unit: z.string(), low: z.number().optional(), high: z.number().optional() });
+export type LabLimit = z.infer<typeof LabLimit>;
+
 export const ClinicalReference = ClinicalHeader.extend({
   profile: DiseaseProfile,
   note: z.string().optional(),
   situations: z.array(ReferenceSituation).min(1),
+  treatments: z.array(ReferenceTreatment).default([]),
+  lab_limits: z.array(LabLimit).default([]),
 }).superRefine(requireReviewer);
 export type ClinicalReference = z.infer<typeof ClinicalReference>;
 
@@ -477,4 +487,5 @@ export const EntryTypes = {
   "a.questionnaire-response": QuestionnaireResponse,
   "a.doctor-question": PatientQuestionInput,
   "a.glucose-reading": GlucoseEntry,
+  "a.lab-result": LabResultInput,
 } satisfies Record<`a.${string}`, z.ZodTypeAny>;

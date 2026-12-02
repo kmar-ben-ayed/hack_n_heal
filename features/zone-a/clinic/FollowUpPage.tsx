@@ -11,6 +11,7 @@ const SCALE_METRICS: Record<TemplateId, ThresholdMetric[]> = {
   "daily-checkin": ["a.daily-checkin.fatigue", "a.daily-checkin.douleur"],
   "symptom-report": ["a.symptom-report.intensite"],
   "ra-weekly": ["a.ra-weekly.ra-douleur", "a.ra-weekly.ra-globale", "a.ra-weekly.ra-fatigue"],
+  "ra-haq": [],
 };
 
 interface HistoryItem {
@@ -25,6 +26,7 @@ const TITLES: Record<TemplateId, string> = {
   "daily-checkin": "Suivi quotidien",
   "symptom-report": "Symptômes signalés",
   "ra-weekly": "Questionnaire hebdomadaire PR",
+  "ra-haq": "Questionnaire trimestriel de fonction (HAQ simplifié)",
 };
 const ORIGIN: Record<string, string> = { static: "Questionnaire", doctor: "Votre question", ai: "Assistant IA" };
 const ANSWER_TYPES = {
@@ -227,4 +229,9 @@ const RaWeeklyPage = makeFollowUpPage("ra-weekly");
 /** The weekly RA questionnaire page, for patients with rheumatoid arthritis only. */
 export function RaWeeklyFollowUp(props: import("@hk/ui").ClinicPageProps) {
   return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaWeeklyPage {...props} /> : null;
+}
+const RaHaqPage = makeFollowUpPage("ra-haq");
+/** The quarterly function questionnaire (simplified HAQ), RA patients only. */
+export function RaHaqFollowUp(props: import("@hk/ui").ClinicPageProps) {
+  return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaHaqPage {...props} /> : null;
 }

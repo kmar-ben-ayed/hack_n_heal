@@ -1,5 +1,5 @@
 id: ref-ra-surveillance
-source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 4 à 6)."
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7)."
 status: draft
 reviewed_by: null
 languages: [fr]
@@ -7,7 +7,10 @@ profile: rheumatoid-arthritis
 note: >-
   Contenu fourni par l'étudiant en médecine. Le passer en status reviewed (avec son identifiant GitHub
   dans reviewed_by) après relecture de ce fichier. Les situations ci-dessous sont des pistes pour le
-  médecin, jamais un diagnostic : l'application ne les montre pas au patient.
+  médecin, jamais un diagnostic : l'application ne les montre pas au patient. Les seuils biologiques
+  (lab_limits) sont des valeurs de référence adulte usuelles ajoutées par l'équipe : à confirmer.
+
+# Section 5 (urgences) et section 4 (facteurs) du cahier.
 situations:
   - id: ra-arthrite-septique
     level: rouge
@@ -36,6 +39,7 @@ situations:
     suggestions:
       - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
       - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous biothérapie ou immunosuppresseur." }
+      - { id: s-crp-tocilizumab, text_fr: "Sous tocilizumab, une CRP normale n'élimine pas une infection." }
   - id: ra-poussee
     level: orange
     hypothesis_fr: "Poussée polyarticulaire franche sans fièvre"
@@ -65,6 +69,31 @@ situations:
       - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
       - { id: s-bilan, text_fr: "Contrôler le dernier bilan (NFS, transaminases, créatinine)." }
       - { id: s-acide-folique, text_fr: "Vérifier la prise d'acide folique (sous méthotrexate)." }
+  - id: ra-vascularite
+    level: orange
+    hypothesis_fr: "Signes de vascularite (formes sévères)"
+    criteria_fr: "Ulcères de jambe, purpura, fourmillements ou perte de force distale d'apparition récente."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+  - id: ra-post-infiltration
+    level: orange
+    hypothesis_fr: "Surveillance post-infiltration (fenêtre de 7 à 14 jours)"
+    criteria_fr: "Après une infiltration intra-articulaire récente : douleur aiguë, rougeur, chaleur locale ou fièvre, à la recherche d'une infection articulaire iatrogène."
+    suggestions:
+      - { id: s-infiltration-recente, text_fr: "Vérifier si une infiltration a été réalisée dans les 14 derniers jours." }
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: ra-sjogren
+    level: facteur
+    hypothesis_fr: "Sécheresse oculo-buccale (syndrome de Sjögren associé possible)"
+    criteria_fr: "Sécheresse des yeux et / ou de la bouche signalée par le patient."
+    suggestions:
+      - { id: s-avis-ophtalmo, text_fr: "Envisager un avis ophtalmologique." }
+  - id: ra-cutane
+    level: orange
+    hypothesis_fr: "Lésion cutanée suspecte"
+    criteria_fr: "Lésions cutanées suspectes signalées ; sous inhibiteur de JAK, éruption douloureuse évoquant un zona."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
   - id: ra-inobservance
     level: facteur
     hypothesis_fr: "Facteur d'aggravation : inobservance du traitement de fond"
@@ -79,9 +108,63 @@ situations:
     suggestions:
       - { id: s-consommation, text_fr: "Préciser la fréquence de prise d'antalgiques, d'AINS et de corticoïdes." }
       - { id: s-tolerance-gastrique, text_fr: "Vérifier la tolérance gastrique (AINS)." }
+  - id: ra-cortico-6-mois
+    level: facteur
+    hypothesis_fr: "Corticothérapie prolongée au-delà de 6 mois"
+    criteria_fr: "Corticoïdes pris depuis plus de 6 mois : risque d'HTA, de diabète et d'ostéoporose."
+    suggestions:
+      - { id: s-risques-cortico, text_fr: "Surveiller tension artérielle, glycémie et risque d'ostéoporose." }
+  - id: ra-tabac
+    level: facteur
+    hypothesis_fr: "Facteur d'aggravation : tabagisme actif"
+    criteria_fr: "Aggrave l'activité, accélère la destruction articulaire et réduit l'efficacité du méthotrexate et des anti-TNFα."
+    suggestions:
+      - { id: s-tabac, text_fr: "Aborder le sevrage tabagique." }
+  - id: ra-post-partum
+    level: facteur
+    hypothesis_fr: "Facteur d'aggravation : période post-partum"
+    criteria_fr: "Après une rémission fréquente pendant la grossesse (environ 50 % des cas), risque élevé de poussée brutale après l'accouchement."
+    suggestions:
+      - { id: s-suivi-rapproche, text_fr: "Prévoir un suivi rapproché après l'accouchement." }
+  - id: ra-mauvais-pronostic
+    level: facteur
+    hypothesis_fr: "Facteurs de mauvais pronostic"
+    criteria_fr: "Taux élevés de FR et / ou d'anti-CCP, érosions précoces, activité élevée et persistante ou échec des traitements de fond conventionnels, comorbidités majeures (risque cardiovasculaire, ostéoporose, diabète, HTA, dépression)."
+    suggestions:
+      - { id: s-suivi-rapproche, text_fr: "Prévoir un suivi rapproché." }
+  - id: ra-bilan-retard
+    level: facteur
+    hypothesis_fr: "Bilan biologique de surveillance en retard"
+    criteria_fr: "Dernier bilan saisi plus ancien que la fréquence fixée par le médecin."
+    suggestions:
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan (NFS, transaminases, créatinine)." }
   - id: ra-suivi-standard
     level: vert
     hypothesis_fr: "Suivi standard"
     criteria_fr: "Douleurs mécaniques isolées en fin de journée sans gonflement, fatigue modérée isolée, ou nausées légères transitoires le lendemain de la prise de méthotrexate."
     suggestions:
       - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+
+# Section 2 du cahier : médicaments surveillés (l'abatacept, non commercialisé en Tunisie, est exclu).
+treatments:
+  - { id: ains, class_fr: "Symptomatique", name_fr: "AINS", route_fr: "Orale", monitoring_fr: "Fréquence de prise (reflet des poussées) ; tolérance gastrique." }
+  - { id: antalgiques, class_fr: "Symptomatique", name_fr: "Antalgiques", route_fr: "Orale", monitoring_fr: "Fréquence de prise (reflet des poussées)." }
+  - { id: corticoides, class_fr: "Symptomatique", name_fr: "Corticoïdes (prednisone / prednisolone)", route_fr: "Orale", monitoring_fr: "Fréquence de prise ; alerte si plus de 6 mois (risque d'HTA, de diabète, d'ostéoporose)." }
+  - { id: infiltration, class_fr: "Geste local", name_fr: "Infiltration intra-articulaire de corticoïdes", route_fr: "Locale (acte médical)", monitoring_fr: "Pas de rappel. Surveillance de 7 à 14 jours : douleur aiguë, rougeur, chaleur locale, fièvre." }
+  - { id: methotrexate, class_fr: "csDMARD", name_fr: "Méthotrexate (Ebetrexat®)", route_fr: "Orale ou injectable (SC / IM), 1 fois par semaine", monitoring_fr: "Jour fixe, loin des repas (30 min avant ou 2 h après), acide folique systématique ; bilan NFS, transaminases, créatinine ; contraception obligatoire (femme et conjoint) ; vigilance toux / dyspnée." }
+  - { id: leflunomide, class_fr: "csDMARD", name_fr: "Léflunomide (Arava®)", route_fr: "Orale, 20 mg par jour", monitoring_fr: "Tension artérielle, perte de poids ; NFS et transaminases ; contraception obligatoire." }
+  - { id: sulfasalazine, class_fr: "csDMARD", name_fr: "Sulfasalazine (Salazopyrine®)", route_fr: "Orale, 2 à 3 g par jour", monitoring_fr: "Tolérance digestive (nausées) ; NFS et transaminases ; contre-indiquée en cas de déficit en G6PD." }
+  - { id: hydroxychloroquine, class_fr: "csDMARD", name_fr: "Hydroxychloroquine (Plaquenil®)", route_fr: "Orale, 400 mg par jour (en association au méthotrexate)", monitoring_fr: "Observance quotidienne ; suivi ophtalmologique périodique." }
+  - { id: anti-tnf-sc, class_fr: "bDMARD", name_fr: "Anti-TNFα SC : étanercept, adalimumab, certolizumab, golimumab", route_fr: "Sous-cutanée (auto-injection)", monitoring_fr: "Rappels espacés (hebdo, bimensuel ou mensuel), rotation des sites d'injection, réaction locale ; drapeau rouge infectieux et tuberculose ; vaccins vivants contre-indiqués." }
+  - { id: anti-tnf-iv-rituximab, class_fr: "bDMARD", name_fr: "Infliximab (anti-TNFα) / rituximab (anti-CD20)", route_fr: "Intraveineuse (hôpital de jour)", monitoring_fr: "Rendez-vous de perfusion ; même vigilance infectieuse et tuberculose." }
+  - { id: tocilizumab, class_fr: "bDMARD", name_fr: "Tocilizumab (Actemra®, anti-IL-6)", route_fr: "SC ou IV", monitoring_fr: "Même vigilance infectieuse. Bloque la synthèse de la CRP : une CRP normale n'élimine pas une infection." }
+  - { id: jak, class_fr: "tsDMARD", name_fr: "Inhibiteurs de JAK : tofacitinib (Xeljanz®), baricitinib", route_fr: "Orale, quotidienne", monitoring_fr: "Risque de zona (éruption douloureuse) ; risque thromboembolique." }
+
+# Section 1B : anomalies biologiques saisies (valeurs de référence adulte, à confirmer).
+lab_limits:
+  - { id: gb, label_fr: "Globules blancs", unit: "G/L", low: 4 }
+  - { id: plaquettes, label_fr: "Plaquettes", unit: "G/L", low: 150 }
+  - { id: hb, label_fr: "Hémoglobine", unit: "g/dL", low: 11 }
+  - { id: asat, label_fr: "ASAT", unit: "UI/L", high: 40 }
+  - { id: alat, label_fr: "ALAT", unit: "UI/L", high: 40 }
+  - { id: creatinine, label_fr: "Créatininémie", unit: "µmol/L", high: 110 }

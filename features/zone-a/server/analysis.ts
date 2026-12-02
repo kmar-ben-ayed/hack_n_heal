@@ -5,7 +5,22 @@ import type { SummaryEntry, Summarizer, SummaryPatient } from "./aiSummary.js";
 import { notePoints } from "./aiSummary.js";
 import { InvalidJson, withTimeout } from "./engine.js";
 import { computeProgress, renderProgress, type ProgressInput } from "./progress.js";
-import { detectRa, latestWeekly, rapid3Band, rapid3Simplified, type RaFinding } from "./raRules.js";
+import { COMORBIDITY_FR, LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
+import {
+  das28,
+  das28Band,
+  detectRa,
+  HAQ_EVERY_DAYS,
+  haqSimplified,
+  labAnomalies,
+  latestHaq,
+  latestLab,
+  latestWeekly,
+  onTreatment,
+  rapid3Band,
+  rapid3Simplified,
+  type RaFinding,
+} from "./raRules.js";
 import { findBannedPhrases } from "./wording.js";
 import type { AnalysisItem, AnalysisReport } from "../analysisTypes.js";
 
@@ -26,9 +41,72 @@ export type { AnalysisItem, AnalysisReport } from "../analysisTypes.js";
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Africa/Tunis" });
 
 const LEVEL_ORDER = { rouge: 0, orange: 1, facteur: 2, vert: 3 } as const;
+const fr = (n: number) => String(n).replace(".", ",");
+const isoDay = (d: string) => day(`${d}T12:00:00.000Z`);
+
+/** RA data besides the questionnaires: the doctor's setup, the lab results and the guide's tables. */
+export interface RaInput {
+  setup: RaSetup | null;
+  labs: readonly LabResult[];
+  reference: ClinicalReference | null;
+}
+export type AnalysisInput = ProgressInput & { questions: readonly PatientQuestion[]; ra?: RaInput };
+
+const SEROLOGY = { seropositive: "séropositive", seronegative: "séronégative", unknown: "sérologie non renseignée" } as const;
+const SMOKER = { yes: "fumeur actif", no: "non-fumeur", former: "ancien fumeur", unknown: "tabac non renseigné" } as const;
+const PREGNANCY = { none: "pas de grossesse en cours ni prévue", project: "projet de grossesse", pregnant: "grossesse en cours", postpartum: "période post-partum" } as const;
+
+/** Facts from the doctor's setup and the lab results (no free text from the patient). */
+function raFacts(facts: Map<string, string>, ra: RaInput, until: string) {
+  const { setup, labs, reference } = ra;
+  const monthsSince = (d: string) => Math.floor((new Date(until).getTime() - new Date(d).getTime()) / (30.44 * 86_400_000));
+  if (setup) {
+    const names = new Map((reference?.treatments ?? []).map((t) => [t.id, t]));
+    const protocol = setup.treatments.map((t) => [names.get(t.id)?.name_fr ?? t.id, t.dose, t.route, t.day && `le ${t.day}`, t.since && `depuis le ${isoDay(t.since)}`].filter(Boolean).join(", "));
+    facts.set(
+      "setup.traitements",
+      `Protocole saisi par le médecin : ${protocol.length ? protocol.join(" ; ") : "aucun traitement de fond renseigné"}${setup.symptomaticAllowed.length ? ` ; traitements symptomatiques autorisés : ${setup.symptomaticAllowed.map((id) => names.get(id)?.name_fr ?? id).join(", ")}` : ""}`,
+    );
+    for (const t of setup.treatments) {
+      const ref = names.get(t.id);
+      if (ref) facts.set(`surveillance.${t.id}`, `Surveillance du cahier pour ${ref.name_fr} (${ref.class_fr}, ${ref.route_fr}) : ${ref.monitoring_fr}`);
+    }
+    facts.set(
+      "setup.profil",
+      `Profil PR saisi par le médecin : ${SEROLOGY[setup.serology]}${setup.rf !== undefined ? `, FR ${setup.rf ? "positif" : "négatif"}` : ""}${setup.antiCcp !== undefined ? `, anti-CCP ${setup.antiCcp ? "positifs" : "négatifs"}` : ""}${setup.erosive !== undefined ? `, ${setup.erosive ? "érosive" : "non érosive"}` : ""}${setup.das28Reference !== undefined ? `, DAS28 de référence ${fr(setup.das28Reference)}` : ""}`,
+    );
+    if (setup.corticoidsSince) facts.set("setup.cortico", `Corticoïdes depuis le ${isoDay(setup.corticoidsSince)} (${monthsSince(setup.corticoidsSince)} mois)`);
+    facts.set("setup.tabac", `Tabac : ${SMOKER[setup.smoker]}`);
+    facts.set("setup.grossesse", `Grossesse : ${PREGNANCY[setup.pregnancy]}${setup.deliveryDate ? `, accouchement le ${isoDay(setup.deliveryDate)}` : ""}`);
+    const prognosis = [
+      setup.highTitres && "taux élevés de FR ou d'anti-CCP",
+      setup.erosive && "érosions",
+      setup.dmardFailure && "activité élevée persistante ou échec des traitements de fond conventionnels",
+      setup.comorbidities.length && `comorbidités : ${setup.comorbidities.map((c) => COMORBIDITY_FR[c]).join(", ")}`,
+    ].filter(Boolean);
+    if (prognosis.length) facts.set("setup.pronostic", `Facteurs de mauvais pronostic saisis par le médecin : ${prognosis.join(" ; ")}`);
+    if (setup.lastInfiltration) facts.set("setup.infiltration", `Dernière infiltration saisie par le médecin : le ${isoDay(setup.lastInfiltration.date)}${setup.lastInfiltration.joint ? ` (${setup.lastInfiltration.joint})` : ""}`);
+    if (setup.labEveryWeeks) {
+      const last = latestLab(labs);
+      facts.set("setup.bilan", `Bilan biologique prévu toutes les ${setup.labEveryWeeks} semaines ; dernier bilan saisi : ${last ? `le ${isoDay(last.sampledOn)}` : "aucun"}`);
+    }
+    if (onTreatment(setup, "tocilizumab")) facts.set("setup.crp-tocilizumab", "Sous tocilizumab : la CRP est abaissée par le traitement ; une CRP normale n'élimine pas une infection (cahier)");
+  }
+  const lab = latestLab(labs);
+  if (lab) {
+    const values = (Object.keys(LAB_FIELDS) as LabField[]).filter((k) => lab[k] !== undefined).map((k) => `${LAB_FIELDS[k].label} ${fr(lab[k]!)} ${LAB_FIELDS[k].unit}`);
+    facts.set("lab.dernier", `Dernier bilan saisi par le patient (prélevé le ${isoDay(lab.sampledOn)}) : ${values.join(", ")}`);
+    const out = labAnomalies(lab, reference?.lab_limits ?? []);
+    if (out.length)
+      facts.set(
+        "lab.anomalies",
+        `Hors des limites du référentiel (valeurs adulte, à confirmer) : ${out.map((a) => `${LAB_FIELDS[a.field].label} ${fr(a.value)} ${a.unit} (${a.direction === "low" ? "<" : ">"} ${fr(a.limit)})`).join(", ")}`,
+      );
+  }
+}
 
 /** Every fact the analysis may cite, by id: the latest weekly answers, scores, evolution, alerts, notes. */
-export function buildFacts(input: ProgressInput & { questions: readonly PatientQuestion[] }): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"] } {
+export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"] } {
   const facts = new Map<string, string>();
   const { latest, previous } = latestWeekly(input.responses, input.since);
   if (latest) {
@@ -47,11 +125,42 @@ export function buildFacts(input: ProgressInput & { questions: readonly PatientQ
       "score.rapid3",
       `RAPID3 simplifié (approximation) : ${rapid3.score} sur 30 (douleur ${r3!.pain} + globale ${r3!.global} + fonction ${r3!.fn}), ${rapid3.band}${rapid3.previous !== null ? ` ; semaine précédente : ${rapid3.previous} sur 30` : ""}`,
     );
-  facts.set("score.das28", "DAS28 : non calculable (nombre d'articulations douloureuses et gonflées sur 28 et CRP non saisis)");
+  const labs = input.ra?.labs ?? [];
+  const setup = input.ra?.setup ?? null;
+  const d = das28(latest, labs);
+  const dPrev = das28(previous, labs);
+  let das: AnalysisReport["scores"]["das28"];
+  if (d) {
+    das = { computable: true, reason: "", value: d.value, kind: d.kind, band: das28Band(d.value), previous: dPrev?.value ?? null, reference: setup?.das28Reference ?? null };
+    facts.set(
+      "score.das28",
+      `DAS28-${d.kind.toUpperCase()} (approximation, articulations comptées par le patient) : ${fr(d.value)}, ${das28Band(d.value)} ; NAD ${d.nad} sur 28, NAG ${d.nag} sur 28, EVA ${d.eva}, ${d.kind === "crp" ? "CRP" : "VS"} ${fr(d.marker)} (prélevée le ${isoDay(d.sampledOn)})${dPrev ? ` ; questionnaire précédent : ${fr(dPrev.value)}` : ""}${setup?.das28Reference !== undefined ? ` ; référence du médecin : ${fr(setup.das28Reference)}` : ""}${d.kind === "crp" && onTreatment(setup, "tocilizumab") ? " ; sous tocilizumab, la CRP est abaissée par le traitement" : ""}`,
+    );
+  } else {
+    const reason =
+      latest && answerOfIds(latest).has("ra-nad")
+        ? "pas de CRP ni de VS saisie dans les 30 jours précédant le questionnaire"
+        : "nombre d'articulations douloureuses et gonflées sur 28 non saisi (questionnaire hebdomadaire version 2)";
+    das = { computable: false, reason };
+    facts.set("score.das28", `DAS28 : non calculable (${reason})`);
+  }
+  const haqs = latestHaq(input.responses);
+  const h = haqSimplified(haqs[0]);
+  const haq = h ? { score: h.score, date: haqs[0]!.submittedAt, previous: haqSimplified(haqs[1])?.score ?? null, due: (new Date(input.until).getTime() - new Date(haqs[0]!.submittedAt).getTime()) / 86_400_000 > HAQ_EVERY_DAYS } : null;
+  if (haq)
+    facts.set(
+      "score.haq",
+      `HAQ simplifié (approximation, un item par domaine) : ${fr(haq.score)} sur 3 le ${day(haq.date)}${haq.previous !== null ? ` (précédent : ${fr(haq.previous)})` : ""}${haq.due ? " ; plus de 3 mois : à refaire selon le cahier" : ""}`,
+    );
+  else if (input.ra?.reference) facts.set("score.haq", "HAQ : pas encore de questionnaire trimestriel de fonction rempli");
+  if (input.ra) raFacts(facts, input.ra, input.until);
   for (const [id, line] of renderProgress(computeProgress(input))) facts.set(`evo.${id}`, line);
   notePoints(input.responses.filter((r) => r.submittedAt >= input.since)).forEach((n, i) => facts.set(`note.${i + 1}`, n.text_fr));
-  return { facts, findings: detectRa(latest, previous), rapid3 };
+  const findings = detectRa(latest, previous, { setup, labs, limits: input.ra?.reference?.lab_limits ?? [], now: input.until });
+  return { facts, findings, rapid3, das28: das, haq };
 }
+
+const answerOfIds = (e: SummaryEntry) => new Set(e.response.items.filter((i) => i.value !== null).map((i) => i.question.id));
 
 const Output = z.object({
   items: z
@@ -102,7 +211,7 @@ export function checkAnalysis(raw: unknown, ref: ClinicalReference, facts: Map<s
     // Fact ids pasted in the text ("(ra.ra-rf-toux)", "[evo...]") are dropped: the basis carries them.
     const text = it.rationale_fr
       .replace(/\s*\[[^\]]*\]/g, "")
-      .replace(/\s*\((?:ra|evo|score|note)\.[^)]*\)/g, "")
+      .replace(/\s*\((?:ra|evo|score|note|setup|lab|surveillance)\.[^)]*\)/g, "")
       .replace(/\s+/g, " ")
       .replace(/\s+([.,;:])/g, "$1")
       .trim()
@@ -144,15 +253,15 @@ export async function analyze(
   deps: AnalysisDeps,
   patient: SummaryPatient,
   references: readonly ClinicalReference[],
-  input: ProgressInput & { questions: readonly PatientQuestion[] },
+  input: AnalysisInput,
 ): Promise<AnalysisReport> {
   const ref = references.find((r) => patient.profiles.includes(r.profile));
-  const { facts, findings, rapid3 } = buildFacts(input);
+  const { facts, findings, rapid3, das28: das, haq } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
   const base = {
     supported: !!ref,
     reference: ref ? { id: ref.id, source: ref.source, status: ref.status } : null,
     since: input.since,
-    scores: { rapid3, das28: { computable: false, reason: "NAD et NAG (28 articulations) et CRP non saisis" } },
+    scores: { rapid3, das28: das, haq },
     facts: Object.fromEntries(facts),
   };
   if (!ref) return { ...base, items: [], model: null, dropped: 0 };

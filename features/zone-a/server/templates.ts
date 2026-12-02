@@ -1,4 +1,5 @@
 import { QuestionnaireTemplate, type TemplateId } from "../contracts.js";
+import { JOINTS_28 } from "../ra.js";
 
 /**
  * The fixed backbone of each questionnaire, in French. DRAFT: wording to be validated by the
@@ -145,9 +146,11 @@ const dailyCheckin = QuestionnaireTemplate.parse({
 
 /** Weekly RA questionnaire, from the med student's monitoring guide (section 6). Patients with the RA profile only. */
 const yesNo = (id: string, topic: string, fr: string) => ({ id, topic, text: { fr }, answer: { type: "yes-no" } });
+const jointOptions = [...JOINTS_28.map((j) => ({ id: j.id, label: { fr: j.label } })), { id: "aucune", label: { fr: "Aucune" } }];
 const raWeekly = QuestionnaireTemplate.parse({
   id: "ra-weekly",
-  version: 1,
+  // v2: the 28 joints of the DAS28, symptomatic drugs, every sign of the guide's sections 4 and 5.
+  version: 2,
   includeDoctorQuestions: true,
   maxAiQuestions: 2,
   staticQuestions: [
@@ -165,8 +168,8 @@ const raWeekly = QuestionnaireTemplate.parse({
       ] },
     },
     { id: "ra-nuits", topic: "evolution", text: { fr: "Combien de nuits la douleur vous a-t-elle réveillé cette semaine ?" }, answer: { type: "number", unit: "nuits", min: 0, max: 7 } },
-    yesNo("ra-gonflement", "douleur-siege", "Avez-vous remarqué une ou plusieurs articulations gonflées cette semaine ?"),
-    { id: "ra-articulations", topic: "douleur-siege", text: { fr: "Si oui, lesquelles ? (sinon, passez)" }, answer: { type: "body-area" } },
+    { id: "ra-nad", topic: "douleur-siege", text: { fr: "Quelles articulations sont douloureuses quand vous appuyez dessus ou les bougez ?" }, answer: { type: "multi", options: jointOptions } },
+    { id: "ra-nag", topic: "douleur-siege", text: { fr: "Quelles articulations sont gonflées ?" }, answer: { type: "multi", options: jointOptions } },
     { id: "ra-fatigue", topic: "intensite", text: { fr: "Cette semaine, sur 10, quelle a été votre fatigue ?" }, answer: { type: "scale", min: 0, max: 10, minLabel: { fr: "Aucune" }, maxLabel: { fr: "Épuisé" } } },
     {
       id: "ra-fonction",
@@ -190,6 +193,7 @@ const raWeekly = QuestionnaireTemplate.parse({
         { id: "infection", label: { fr: "Infection" } },
       ] },
     },
+    { id: "ra-antalgiques-jours", topic: "facteurs-declenchants", text: { fr: "Combien de jours avez-vous pris des antalgiques ou des anti-inflammatoires cette semaine ?" }, answer: { type: "number", unit: "jours", min: 0, max: 7 } },
     yesNo("ra-conso", "facteurs-declenchants", "Avez-vous eu besoin de prendre davantage d'antalgiques, d'anti-inflammatoires ou de corticoïdes cette semaine ?"),
     {
       id: "ra-effets",
@@ -203,17 +207,57 @@ const raWeekly = QuestionnaireTemplate.parse({
         { id: "aucun", label: { fr: "Aucun" } },
       ] },
     },
+    yesNo("ra-secheresse", "signes-associes", "Avez-vous les yeux ou la bouche secs ?"),
+    yesNo("ra-peau", "signes-associes", "Avez-vous une lésion sur la peau, ou une éruption douloureuse ?"),
+    yesNo("ra-infiltration", "facteurs-declenchants", "Avez-vous eu une infiltration dans une articulation ces 14 derniers jours ?"),
     yesNo("ra-rf-fievre", "signes-associes", "Avez-vous de la fièvre (plus de 38 °C) ou une infection en cours (dentaire, urinaire, cutanée, pulmonaire) ?"),
+    { id: "ra-temperature", topic: "signes-associes", text: { fr: "Quelle température avez-vous mesurée ? (sinon, passez)" }, answer: { type: "number", unit: "°C", min: 34, max: 43 } },
+    yesNo("ra-rf-frissons", "signes-associes", "Avez-vous des frissons, des sueurs la nuit ou une perte de poids sans le vouloir ?"),
     yesNo("ra-rf-toux", "signes-associes", "Avez-vous une toux sèche nouvelle ou un essoufflement inhabituel ?"),
+    yesNo("ra-rf-toux-longue", "signes-associes", "Toussez-vous depuis plusieurs semaines ?"),
     yesNo("ra-rf-monoarthrite", "douleur-siege", "Une seule articulation est-elle brusquement devenue très rouge, chaude et bloquée ?"),
     yesNo("ra-rf-oeil", "signes-associes", "Avez-vous un œil rouge et douloureux ?"),
     yesNo("ra-rf-nuque", "signes-associes", "Avez-vous des fourmillements ou une faiblesse apparus avec une douleur de la nuque ?"),
+    yesNo("ra-rf-doigt", "douleur-siege", "Avez-vous perdu d'un coup la capacité de tendre un doigt ?"),
+    yesNo("ra-rf-ulcere", "signes-associes", "Avez-vous une plaie à la jambe qui ne guérit pas, ou des petites taches violacées sur la peau ?"),
+    yesNo("ra-rf-fourmillements", "signes-associes", "Avez-vous des fourmillements ou une perte de force dans les mains ou les pieds, apparus récemment ?"),
   ],
   closingQuestions: [{ id: "ra-note", topic: "autres", text: { fr: "Une remarque pour votre médecin ?" }, answer: { type: "text", maxLength: 500 } }],
 });
 
+/**
+ * Quarterly function questionnaire (guide section 3, HAQ). SIMPLIFIED: one question per HAQ domain
+ * (8 domains, scored 0 to 3), without the aids and devices of the full HAQ-DI. To be validated by the
+ * med student; the score is labelled as an approximation everywhere.
+ */
+const HAQ_OPTIONS = [
+  { id: "0", label: { fr: "Sans aucune difficulté" } },
+  { id: "1", label: { fr: "Avec quelque difficulté" } },
+  { id: "2", label: { fr: "Avec beaucoup de difficulté" } },
+  { id: "3", label: { fr: "Incapable de le faire" } },
+];
+const haq = (id: string, fr: string) => ({ id, topic: "autres", text: { fr }, answer: { type: "single", options: HAQ_OPTIONS } });
+const raHaq = QuestionnaireTemplate.parse({
+  id: "ra-haq",
+  version: 1,
+  includeDoctorQuestions: false,
+  maxAiQuestions: 0,
+  staticQuestions: [
+    haq("haq-habillage", "Ces derniers jours, pouviez-vous vous habiller seul, y compris lacer vos chaussures et boutonner vos vêtements ?"),
+    haq("haq-lever", "Pouviez-vous vous lever d'une chaise sans accoudoirs ?"),
+    haq("haq-manger", "Pouviez-vous couper votre viande ?"),
+    haq("haq-marcher", "Pouviez-vous marcher dehors sur un terrain plat ?"),
+    haq("haq-hygiene", "Pouviez-vous vous laver et vous sécher entièrement ?"),
+    haq("haq-atteindre", "Pouviez-vous prendre un objet d'environ 2 kg posé au-dessus de votre tête ?"),
+    haq("haq-prehension", "Pouviez-vous ouvrir un bocal déjà entamé ?"),
+    haq("haq-activites", "Pouviez-vous faire vos courses ou des tâches ménagères ?"),
+  ],
+  closingQuestions: [],
+});
+
 export const TEMPLATES: Record<TemplateId, QuestionnaireTemplate> = {
   "ra-weekly": raWeekly,
+  "ra-haq": raHaq,
   "symptom-report": symptomReport,
   "daily-checkin": dailyCheckin,
 };

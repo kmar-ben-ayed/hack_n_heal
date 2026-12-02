@@ -17,7 +17,9 @@ export type LiveEvent =
   /** A question for the doctor was asked or answered. */
   | { type: "patient-question"; data: { entryId: string } }
   /** The doctor changed the last appointment date. */
-  | { type: "visit"; data: Record<string, never> };
+  | { type: "visit"; data: Record<string, never> }
+  | { type: "labs"; data: { entryId: string } }
+  | { type: "ra-setup"; data: Record<string, never> };
 
 export class LiveBus {
   private readonly emitter = new EventEmitter();
