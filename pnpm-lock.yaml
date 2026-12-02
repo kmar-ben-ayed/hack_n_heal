@@ -85,6 +85,9 @@ importers:
       '@hk/i18n':
         specifier: workspace:*
         version: link:../../core/i18n
+      '@hk/ui':
+        specifier: workspace:*
+        version: link:../../core/ui
       '@hk/zone-a':
         specifier: workspace:*
         version: link:../../features/zone-a
@@ -103,6 +106,9 @@ importers:
       react-dom:
         specifier: 19.0.0
         version: 19.0.0(react@19.0.0)
+      react-native-web:
+        specifier: ~0.20.0
+        version: 0.20.0(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
     devDependencies:
       '@types/react':
         specifier: ~19.0.10
@@ -171,6 +177,9 @@ importers:
       '@hk/db':
         specifier: workspace:*
         version: link:../db
+      '@hk/journal':
+        specifier: workspace:*
+        version: link:../journal
       drizzle-orm:
         specifier: ^0.38.3
         version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)

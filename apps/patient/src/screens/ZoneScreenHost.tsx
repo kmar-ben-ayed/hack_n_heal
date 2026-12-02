@@ -1,8 +1,10 @@
-import { useEffect, type ComponentType } from "react";
+import { useEffect, useMemo, type ComponentType } from "react";
 import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { t } from "@hk/i18n";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { AGE_THEMES, createZoneApi, isRtl, type PatientScreenProps } from "@hk/ui";
+import { API_URL } from "../lib/config";
+import { tokenStore } from "../lib/storage";
 import { findPatientRoute } from "../lib/home";
 import { zones } from "../zones";
 
@@ -11,6 +13,7 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
   const route = findPatientRoute(zones, ctx.enabledModules, path);
   const { locale, ageBand } = ctx.patient;
   const theme = AGE_THEMES[ageBand];
+  const api = useMemo(() => createZoneApi(API_URL, () => tokenStore.get()), []);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => (onBack(), true));
@@ -31,7 +34,7 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
         </Text>
       </Pressable>
       <View style={styles.root}>
-        <Screen ctx={ctx} onBack={onBack} />
+        <Screen ctx={ctx} onBack={onBack} api={api} />
       </View>
     </View>
   );
