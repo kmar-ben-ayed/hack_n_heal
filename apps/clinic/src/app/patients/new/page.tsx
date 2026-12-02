@@ -1,10 +1,16 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AgeBand, DiseaseProfile, Locale, Sex } from "@hk/contracts";
 import { api } from "@/lib/api";
 import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
+import { Icon } from "@/components/Icon";
+import { FieldError } from "@/components/States";
+
+const AGE_HINTS: Record<AgeBand, string> = { child: "moins de 13 ans", teen: "13 à 17 ans", adult: "18 à 64 ans", senior: "65 ans et plus" };
+const LOCALE_HINTS: Record<Locale, string> = { fr: "Français", ar: "Arabe", "ar-TN": "Tounsi (darija)" };
 
 /** PDF part 0, step 1: the doctor creates the patient and declares the disease profile and age band. */
 export default function NewPatient() {
@@ -15,15 +21,22 @@ export default function NewPatient() {
   const [sex, setSex] = useState<Sex | "">("");
   const [locale, setLocale] = useState<Locale>("ar-TN");
   const [profiles, setProfiles] = useState<DiseaseProfile[]>([]);
+  const [profileError, setProfileError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const toggle = (p: DiseaseProfile) =>
+  const toggle = (p: DiseaseProfile) => {
+    setProfileError(false);
     setProfiles((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!profiles.length) return setError("Choisissez au moins un profil de maladie.");
+    if (!profiles.length) {
+      setProfileError(true);
+      document.getElementById("profiles")?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -31,51 +44,106 @@ export default function NewPatient() {
       sessionStorage.setItem(`hk.code.${res.patient.id}`, JSON.stringify(res.activation));
       router.push(`/patients/${res.patient.id}`);
     } catch {
-      setError("La création a échoué. Réessayez.");
+      setError("La création a échoué. Vérifiez la connexion et réessayez : rien n'a été enregistré.");
       setBusy(false);
     }
   }
 
   if (!ready) return null;
   return (
-    <form className="card" onSubmit={submit}>
-      <h1>Nouveau patient</h1>
-      <p className="muted">
-        Vous déclarez le profil de maladie et la tranche d'âge. L'application ne déduit jamais la maladie.
-        Utilisez des patients fictifs pour la démo.
-      </p>
-      <label htmlFor="name">Nom affiché</label>
-      <input id="name" value={displayName} onChange={(e) => setName(e.target.value)} required maxLength={80} />
-
-      <label>Profil(s) de maladie</label>
-      <div className="checks">
-        {DiseaseProfile.options.map((p) => (
-          <label key={p}>
-            <input type="checkbox" checked={profiles.includes(p)} onChange={() => toggle(p)} /> {PROFILE_LABELS[p]}
-          </label>
-        ))}
+    <div style={{ maxWidth: 760 }}>
+      <Link href="/patients" className="back"><Icon name="arrowLeft" size={16} /> Mes patients</Link>
+      <div className="page-head">
+        <div>
+          <h1>Nouveau patient</h1>
+          <p>Après l'enregistrement, vous obtenez un code d'activation à remettre au patient.</p>
+        </div>
       </div>
 
-      <label htmlFor="age">Tranche d'âge</label>
-      <select id="age" value={ageBand} onChange={(e) => setAge(e.target.value as AgeBand)}>
-        {AgeBand.options.map((a) => <option key={a} value={a}>{AGE_LABELS[a]}</option>)}
-      </select>
+      <form className="card" onSubmit={submit}>
+        <p className="note" style={{ marginBottom: "var(--s-lg)" }}>
+          <Icon name="shield" />
+          <span>
+            Vous déclarez le profil de maladie et la tranche d'âge. L'application ne déduit jamais la maladie.
+            Utilisez uniquement des patients fictifs pour la démo.
+          </span>
+        </p>
 
-      <label htmlFor="sex">Sexe</label>
-      <select id="sex" value={sex} onChange={(e) => setSex(e.target.value as Sex | "")}>
-        <option value="">Non renseigné</option>
-        {Sex.options.map((s) => <option key={s} value={s}>{SEX_LABELS[s]}</option>)}
-      </select>
+        <div className="field">
+          <label className="label" htmlFor="name">Nom affiché</label>
+          <input className="input" id="name" value={displayName} onChange={(e) => setName(e.target.value)} required maxLength={80}
+            autoComplete="off" aria-describedby="name-hint" />
+          <span className="hint" id="name-hint">Tel qu'il apparaîtra dans votre liste, par exemple « Mounir Ben Salah ».</span>
+        </div>
 
-      <label htmlFor="locale">Langue du patient</label>
-      <select id="locale" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
-        {Locale.options.map((l) => <option key={l} value={l}>{LOCALE_LABELS[l]}</option>)}
-      </select>
+        <fieldset aria-describedby={profileError ? "profiles-error" : "profiles-hint"}>
+          <legend>Profil(s) de maladie</legend>
+          <span className="hint" id="profiles-hint">Plusieurs choix possibles, par exemple lupus et corticothérapie.</span>
+          <div className="choices" id="profiles" tabIndex={-1} style={{ marginTop: "var(--s-xs)" }}>
+            {DiseaseProfile.options.map((p) => (
+              <label key={p} className="choice">
+                <input type="checkbox" checked={profiles.includes(p)} onChange={() => toggle(p)} />
+                <span className="mark"><Icon name="check" size={14} strokeWidth={3} /></span>
+                {PROFILE_LABELS[p]}
+              </label>
+            ))}
+          </div>
+          {profileError && <div style={{ marginTop: "var(--s-xs)" }}><FieldError id="profiles-error">Choisissez au moins un profil de maladie.</FieldError></div>}
+        </fieldset>
 
-      {error && <p className="error">{error}</p>}
-      <p>
-        <button type="submit" disabled={busy}>Créer et obtenir le code</button>
-      </p>
-    </form>
+        <fieldset>
+          <legend>Tranche d'âge</legend>
+          <span className="hint">Elle adapte la taille du texte, les pictogrammes et la lecture à voix haute. Jamais une règle médicale.</span>
+          <div className="choices cols-4" role="radiogroup" style={{ marginTop: "var(--s-xs)" }}>
+            {AgeBand.options.map((a) => (
+              <label key={a} className="choice">
+                <input type="radio" name="age" value={a} checked={ageBand === a} onChange={() => setAge(a)} />
+                <span className="mark" />
+                <span>{AGE_LABELS[a]}<span className="sub">{AGE_HINTS[a]}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sexe</legend>
+          <span className="hint">Facultatif. Sert seulement à formuler les questions.</span>
+          <div className="choices cols-3" role="radiogroup" style={{ marginTop: "var(--s-xs)" }}>
+            {(["", ...Sex.options] as const).map((x) => (
+              <label key={x || "none"} className="choice">
+                <input type="radio" name="sex" value={x} checked={sex === x} onChange={() => setSex(x)} />
+                <span className="mark" />
+                {x ? SEX_LABELS[x] : "Non renseigné"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Langue du patient</legend>
+          <div className="choices cols-3" role="radiogroup" style={{ marginTop: "var(--s-xs)" }}>
+            {Locale.options.map((l) => (
+              <label key={l} className="choice">
+                <input type="radio" name="locale" value={l} checked={locale === l} onChange={() => setLocale(l)} />
+                <span className="mark" />
+                <span>
+                  <span lang={l === "fr" ? "fr" : "ar"}>{LOCALE_LABELS[l]}</span>
+                  {l !== "fr" && <span className="sub">{LOCALE_HINTS[l]}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {error && <div style={{ marginTop: "var(--s-lg)" }}><FieldError>{error}</FieldError></div>}
+
+        <div className="form-foot">
+          <Link href="/patients" className="btn btn-ghost">Annuler</Link>
+          <button type="submit" className="btn" disabled={busy}>
+            {busy ? <><span className="spinner" aria-hidden="true" /> Création…</> : <><Icon name="key" size={16} /> Créer et obtenir le code</>}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

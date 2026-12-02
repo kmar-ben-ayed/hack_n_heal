@@ -6,7 +6,7 @@ import type { AgeBand, Locale } from "@hk/contracts";
  */
 export interface AgeTheme {
   fontScale: number;
-  minTouch: number; // px, minimum button height
+  minTouch: number; // px, minimum button height. Never under 48 (PRODUCT.md accessibility floor).
   showPictograms: boolean;
   readAloudByDefault: boolean;
   caregiverByDefault: boolean;
@@ -15,8 +15,8 @@ export interface AgeTheme {
 
 export const AGE_THEMES: Record<AgeBand, AgeTheme> = {
   child: { fontScale: 1.15, minTouch: 56, showPictograms: true, readAloudByDefault: true, caregiverByDefault: true, shortQuestions: true },
-  teen: { fontScale: 1, minTouch: 44, showPictograms: false, readAloudByDefault: false, caregiverByDefault: false, shortQuestions: true },
-  adult: { fontScale: 1, minTouch: 44, showPictograms: false, readAloudByDefault: false, caregiverByDefault: false, shortQuestions: false },
+  teen: { fontScale: 1, minTouch: 48, showPictograms: false, readAloudByDefault: false, caregiverByDefault: false, shortQuestions: true },
+  adult: { fontScale: 1, minTouch: 48, showPictograms: false, readAloudByDefault: false, caregiverByDefault: false, shortQuestions: false },
   senior: { fontScale: 1.35, minTouch: 64, showPictograms: true, readAloudByDefault: true, caregiverByDefault: false, shortQuestions: true },
 };
 

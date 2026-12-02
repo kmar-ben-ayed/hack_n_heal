@@ -10,3 +10,15 @@ describe("patient strings", () => {
     }
   });
 });
+
+import { MODULE_LABELS, t } from "../src/index.js";
+
+describe("module names for patients", () => {
+  it("exist in every language and drop the doctor's notes", () => {
+    for (const loc of ["fr", "ar", "ar-TN"] as const) for (const v of Object.values(MODULE_LABELS[loc])) expect(v).not.toBe("");
+    expect(MODULE_LABELS.fr["a.nocturnal-hypo"]).toBe("Hypoglycémies nocturnes");
+  });
+  it("fill in numbers", () => {
+    expect(t("fr", "home.today-count", { n: 5 })).toContain("5 rubriques");
+  });
+});

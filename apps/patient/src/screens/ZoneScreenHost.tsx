@@ -1,18 +1,18 @@
 import { useEffect, useMemo, type ComponentType } from "react";
-import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { t } from "@hk/i18n";
-import { AGE_THEMES, createZoneApi, isRtl, type PatientScreenProps } from "@hk/ui";
+import { color, createZoneApi, space, type PatientScreenProps } from "@hk/ui";
+import { Txt, patientUi } from "@hk/ui/native";
 import { API_URL } from "../lib/config";
 import { tokenStore } from "../lib/storage";
 import { findPatientRoute } from "../lib/home";
 import { zones } from "../zones";
 
-/** Shows one zone screen under a back bar. The zone component gets the patient context (PatientScreenProps). */
+/** Shows one zone screen under a back bar. The zone component gets the patient context and the zone API (PatientScreenProps). */
 export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules; path: string; onBack: () => void }) {
   const route = findPatientRoute(zones, ctx.enabledModules, path);
-  const { locale, ageBand } = ctx.patient;
-  const theme = AGE_THEMES[ageBand];
+  const ui = patientUi(ctx.patient.locale, ctx.patient.ageBand);
   const api = useMemo(() => createZoneApi(API_URL, () => tokenStore.get()), []);
 
   useEffect(() => {
@@ -28,10 +28,12 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
   const Screen = route.component as ComponentType<PatientScreenProps>;
   return (
     <View style={styles.root}>
-      <Pressable accessibilityRole="button" onPress={onBack} style={[styles.back, { minHeight: theme.minTouch }]}>
-        <Text style={[styles.backText, { fontSize: 16 * theme.fontScale }, isRtl(locale) && styles.rtl]}>
-          {isRtl(locale) ? "→" : "←"} {t(locale, "common.back")}
-        </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onBack}
+        style={({ pressed }) => [styles.back, { minHeight: ui.minTouch, flexDirection: ui.rtl ? "row-reverse" : "row" }, pressed && { backgroundColor: color.primarySoft }]}
+      >
+        <Txt ui={ui} variant="label" tone="primary">{`${ui.rtl ? "→" : "←"}  ${t(ui.locale, "common.back")}`}</Txt>
       </Pressable>
       <View style={styles.root}>
         <Screen ctx={ctx} onBack={onBack} api={api} />
@@ -42,7 +44,5 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  back: { justifyContent: "center", paddingHorizontal: 16, borderBottomWidth: 1, borderColor: "#e3e6ec" },
-  backText: { color: "#1f6feb" },
-  rtl: { writingDirection: "rtl", textAlign: "right" },
+  back: { alignItems: "center", paddingHorizontal: space.md, borderBottomWidth: 1, borderColor: color.line, backgroundColor: color.surface },
 });

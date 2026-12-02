@@ -35,9 +35,28 @@ const fr = {
   "common.back": "Retour",
   "home.title": "Mon suivi",
   "home.empty": "Votre médecin n'a pas encore activé de module.",
-  "home.soon": "Bientôt disponible",
+  "home.soon": "Bientôt",
   "common.simulated": "Démo · données simulées",
   "common.logout": "Se déconnecter",
+  "activation.code-label": "Code d'activation",
+  "activation.code-hint": "Exemple : K7Q4-2M9X. Votre médecin vous le donne.",
+  "login.show": "Afficher",
+  "login.hide": "Masquer",
+  "home.greeting": "Bonjour",
+  "home.today": "Aujourd'hui",
+  "home.today-empty": "Rien à faire pour l'instant. Vos rubriques arrivent bientôt dans l'application.",
+  "home.today-count": "Votre médecin a activé {n} rubriques pour vous.",
+  "home.modules": "Mes rubriques",
+  "home.zone.a": "Mon suivi",
+  "home.zone.b": "Mes médicaments",
+  "home.zone.c": "Repas et activité",
+  "emergency.open": "Urgence",
+  "emergency.title": "Besoin d'aide tout de suite ?",
+  "emergency.samu": "Appeler le SAMU · 190",
+  "emergency.doctor": "Mon médecin",
+  "emergency.secretary": "Secrétariat du cabinet",
+  "emergency.soon": "Numéro bientôt disponible",
+  "emergency.close": "Fermer",
 } as const;
 
 export type PatientStringKey = keyof typeof fr;
@@ -76,6 +95,25 @@ const ar: Record<PatientStringKey, string> = {
   "home.soon": "قريبا",
   "common.simulated": "عرض تجريبي · بيانات محاكاة",
   "common.logout": "تسجيل الخروج",
+  "activation.code-label": "رمز التفعيل",
+  "activation.code-hint": "مثال: K7Q4-2M9X. يعطيك إياه طبيبك.",
+  "login.show": "إظهار",
+  "login.hide": "إخفاء",
+  "home.greeting": "مرحبا",
+  "home.today": "اليوم",
+  "home.today-empty": "لا شيء لتفعله الآن. ستصل أقسامك إلى التطبيق قريبا.",
+  "home.today-count": "فعّل طبيبك {n} أقسام لك.",
+  "home.modules": "أقسامي",
+  "home.zone.a": "متابعتي",
+  "home.zone.b": "أدويتي",
+  "home.zone.c": "الأكل والنشاط",
+  "emergency.open": "طوارئ",
+  "emergency.title": "تحتاج مساعدة الآن؟",
+  "emergency.samu": "اتصل بالإسعاف · 190",
+  "emergency.doctor": "طبيبي",
+  "emergency.secretary": "كتابة العيادة",
+  "emergency.soon": "الرقم سيتوفر قريبا",
+  "emergency.close": "إغلاق",
 };
 
 const arTN: Record<PatientStringKey, string> = {
@@ -93,8 +131,21 @@ const arTN: Record<PatientStringKey, string> = {
   "login.forgot": "نسيت كلمة السر؟ أطلب كود جديد من الطبيب متاعك.",
   "account.title": "اعمل الدخول متاعك",
   "account.body": "اختار الإيميل وكلمة السر باش تدخل بيهم بعد.",
+  "home.greeting": "عسلامة",
+  "home.today-empty": "ما ثمّة شي تعملو توّا. الأقسام متاعك باش يوصلو للتطبيق قريب.",
+  "home.today-count": "الطبيب متاعك فعّلك {n} أقسام.",
+  "home.modules": "الأقسام متاعي",
+  "home.zone.a": "المتابعة متاعي",
+  "home.zone.b": "الدوا متاعي",
+  "home.zone.c": "الماكلة والحركة",
+  "emergency.title": "تحب معاونة توّا؟",
+  "emergency.doctor": "الطبيب متاعي",
+  "activation.code-hint": "مثال: K7Q4-2M9X. يعطيهولك الطبيب متاعك.",
 };
 
 export const PATIENT_STRINGS: Record<Locale, Record<PatientStringKey, string>> = { fr, ar, "ar-TN": arTN };
 
-export const t = (locale: Locale, key: PatientStringKey) => PATIENT_STRINGS[locale][key];
+export const t = (locale: Locale, key: PatientStringKey, vars?: Record<string, string | number>) => {
+  const s = PATIENT_STRINGS[locale][key];
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? "")) : s;
+};
