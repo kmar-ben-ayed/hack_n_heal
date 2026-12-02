@@ -40,6 +40,8 @@ export const ModuleId = z.enum([
   "c.alarms",
   "c.meal-tips",
   "c.fatigue-tips", // optional
+  "c.weather", // heat advice, switched on by the doctor
+  "c.hygiene",
 ]);
 export type ModuleId = z.infer<typeof ModuleId>;
 
