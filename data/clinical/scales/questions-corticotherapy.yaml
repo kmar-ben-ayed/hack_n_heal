@@ -1,0 +1,32 @@
+id: questions-corticotherapy
+source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: corticotherapy
+questions:
+  - id: cortico-sommeil
+    topic: signes-associes
+    text_fr: "Avez-vous eu du mal à dormir ces dernières nuits ?"
+    answer: { type: yes-no }
+  - id: cortico-humeur
+    topic: signes-associes
+    text_fr: "Avez-vous remarqué des changements d'humeur (nervosité, tristesse) ?"
+    answer:
+      type: single
+      options:
+        - { id: non, label: { fr: "Non" } }
+        - { id: un-peu, label: { fr: "Un peu" } }
+        - { id: beaucoup, label: { fr: "Beaucoup" } }
+  - id: cortico-heure-prise
+    topic: facteurs-declenchants
+    text_fr: "À quelle heure avez-vous pris votre comprimé aujourd'hui ?"
+    answer: { type: text, maxLength: 50 }
+  - id: cortico-diminution
+    topic: evolution
+    text_fr: "La gêne a-t-elle commencé depuis la dernière diminution de dose prescrite ?"
+    answer: { type: yes-no }
+  - id: cortico-fievre
+    topic: signes-associes
+    text_fr: "Avez-vous eu de la fièvre ou des signes d'infection ?"
+    answer: { type: yes-no }

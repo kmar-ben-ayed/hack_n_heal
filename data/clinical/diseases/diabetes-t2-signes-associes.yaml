@@ -1,0 +1,11 @@
+id: diabetes-t2-signes-associes
+source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : ADA, Standards of Care in Diabetes 2026"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t2
+topic: signes-associes
+text_fr: >-
+  Il est utile de surveiller les pieds : fourmillements, brûlures, perte de sensibilité, plaies qui
+  cicatrisent mal. Une vision qui baisse, des infections répétées ou des difficultés à cicatriser sont
+  aussi à rapporter au médecin.

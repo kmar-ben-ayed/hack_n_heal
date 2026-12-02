@@ -1,9 +1,413 @@
 import { z } from "zod";
+import { AgeBand, DiseaseProfile, DoctorId, Locale, PatientId, Sex } from "@hk/contracts";
 
 /**
- * Zone A payload schemas for its journal entry types ("a.*").
- * Add one schema per entry type; other zones may read these entries through core/journal.
+ * Zone A: questionnaire engine.
+ * Every questionnaire (daily check-in, "I feel something", doctor's own questions) runs on these
+ * shapes. Content is French first; ar and ar-TN are translations. Questions come from three sources:
+ * static backbone, doctor-written (per patient), or AI-written (Nemotron, grounded on disease passages
+ * and on the med student's example questions). The app never asks the patient their disease: it comes
+ * from the profiles the doctor declared.
  */
+
+// ---------------------------------------------------------------------------------------------------
+// Shared building blocks
+// ---------------------------------------------------------------------------------------------------
+
+const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "lowercase-kebab-case");
+
+/** French is the reference text. ar / ar-TN are translations, possibly machine-made. */
+export const LocalizedText = z.object({
+  fr: z.string().trim().min(1).max(300),
+  ar: z.string().trim().min(1).max(300).optional(),
+  "ar-TN": z.string().trim().min(1).max(300).optional(),
+});
+export type LocalizedText = z.infer<typeof LocalizedText>;
+
+/** The backbone of a symptom interview (anamnèse). Every question belongs to one. */
+export const Topic = z.enum([
+  "antecedents", // has this happened before?
+  "douleur-siege", // pain and where
+  "irradiations",
+  "evolution",
+  "duree",
+  "facteurs-declenchants",
+  "intensite",
+  "signes-associes",
+  "autres",
+]);
+export type Topic = z.infer<typeof Topic>;
+
+/** Body areas offered by a "body-area" answer. List to be validated by the med student. */
+export const BodyArea = z.enum([
+  "tete", "cou", "epaules", "bras", "coudes", "poignets", "mains-doigts", "thorax",
+  "dos", "abdomen", "hanches", "genoux", "chevilles", "pieds", "peau", "autre",
+]);
+export type BodyArea = z.infer<typeof BodyArea>;
+
+const Option = z.object({ id: Slug, label: LocalizedText });
+
+/** What kind of answer a question expects. */
+export const AnswerSpec = z
+  .discriminatedUnion("type", [
+    z.object({
+      type: z.literal("scale"),
+      min: z.number().int(),
+      max: z.number().int(),
+      minLabel: LocalizedText.optional(),
+      maxLabel: LocalizedText.optional(),
+    }),
+    z.object({ type: z.literal("single"), options: z.array(Option).min(2).max(12) }),
+    z.object({ type: z.literal("multi"), options: z.array(Option).min(2).max(12) }),
+    z.object({ type: z.literal("yes-no") }),
+    /** Answer stored in minutes. */
+    z.object({ type: z.literal("duration") }),
+    z.object({ type: z.literal("number"), unit: z.string().min(1).max(20), min: z.number().optional(), max: z.number().optional() }),
+    z.object({ type: z.literal("body-area") }),
+    /** Free text, typed or dictated. */
+    z.object({ type: z.literal("text"), maxLength: z.number().int().positive().max(2000).default(500) }),
+  ])
+  .superRefine((s, ctx) => {
+    if (s.type === "scale" && s.min >= s.max) ctx.addIssue({ code: "custom", message: "scale needs min < max" });
+    if (s.type === "number" && s.min !== undefined && s.max !== undefined && s.min >= s.max)
+      ctx.addIssue({ code: "custom", message: "number needs min < max" });
+    if ((s.type === "single" || s.type === "multi") && new Set(s.options.map((o) => o.id)).size !== s.options.length)
+      ctx.addIssue({ code: "custom", message: "option ids must be unique" });
+  });
+export type AnswerSpec = z.infer<typeof AnswerSpec>;
+
+/** What the patient answered. null = skipped. */
+export const AnswerValue = z.union([z.number(), z.string(), z.array(z.string()), z.boolean()]).nullable();
+export type AnswerValue = z.infer<typeof AnswerValue>;
+
+/** True when `value` is a valid answer to `spec` (null, i.e. skipped, is always valid). */
+export function isValidAnswer(spec: AnswerSpec, value: AnswerValue): boolean {
+  if (value === null) return true;
+  switch (spec.type) {
+    case "scale":
+      return Number.isInteger(value) && (value as number) >= spec.min && (value as number) <= spec.max;
+    case "number":
+      return (
+        typeof value === "number" && Number.isFinite(value) &&
+        (spec.min === undefined || value >= spec.min) && (spec.max === undefined || value <= spec.max)
+      );
+    case "duration":
+      return typeof value === "number" && Number.isFinite(value) && value >= 0;
+    case "yes-no":
+      return typeof value === "boolean";
+    case "single":
+      return typeof value === "string" && spec.options.some((o) => o.id === value);
+    case "multi":
+      return (
+        Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+        value.every((v) => spec.options.some((o) => o.id === v))
+      );
+    case "body-area":
+      return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every((v) => BodyArea.safeParse(v).success);
+    case "text":
+      return typeof value === "string" && value.trim().length > 0 && value.length <= spec.maxLength;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Questions
+// ---------------------------------------------------------------------------------------------------
+
+/** What a question says and expects, without where it came from. */
+export const QuestionContent = z.object({
+  topic: Topic,
+  text: LocalizedText,
+  /** True when ar / ar-TN were produced by machine translation; shown as such. */
+  machineTranslated: z.boolean().default(false),
+  answer: AnswerSpec,
+});
+export type QuestionContent = z.infer<typeof QuestionContent>;
+
+/** Why the AI asked this question: shown to the doctor next to the answer. */
+export const AiProvenance = z.object({
+  model: z.string().min(1),
+  /** Med student's example questions the model was shown and relied on. */
+  exampleIds: z.array(Slug),
+  /** Disease passages the question is grounded on. At least one. */
+  passageIds: z.array(Slug).min(1),
+  reason: z.string().trim().min(1).max(300),
+});
+export type AiProvenance = z.infer<typeof AiProvenance>;
+
+/** A question as it was shown to the patient, with its origin. */
+export const Question = z.discriminatedUnion("origin", [
+  QuestionContent.extend({ id: Slug, origin: z.literal("static") }),
+  QuestionContent.extend({ id: z.string().uuid(), origin: z.literal("doctor"), doctorQuestionId: z.string().uuid() }),
+  QuestionContent.extend({ id: z.string().uuid(), origin: z.literal("ai"), ai: AiProvenance }),
+]);
+export type Question = z.infer<typeof Question>;
+
+// ---------------------------------------------------------------------------------------------------
+// Questionnaire templates
+// ---------------------------------------------------------------------------------------------------
+
+export const TemplateId = z.enum(["daily-checkin", "symptom-report"]);
+export type TemplateId = z.infer<typeof TemplateId>;
+
+/** Hard cap on AI questions in one session, whatever a template asks for. */
+export const MAX_AI_QUESTIONS = 8;
+
+export const QuestionnaireTemplate = z.object({
+  id: TemplateId,
+  version: z.number().int().positive(),
+  /** The fixed backbone, asked to everyone, in this order. */
+  staticQuestions: z.array(QuestionContent.extend({ id: Slug })).min(1),
+  /** Append this patient's active doctor questions targeting this template. */
+  includeDoctorQuestions: z.boolean(),
+  maxAiQuestions: z.number().int().min(0).max(MAX_AI_QUESTIONS),
+  /** Asked last, after doctor and AI questions (e.g. "anything to add for your doctor?"). */
+  closingQuestions: z.array(QuestionContent.extend({ id: Slug })).default([]),
+}).superRefine((t, ctx) => {
+  const ids = [...t.staticQuestions, ...t.closingQuestions].map((q) => q.id);
+  if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "question ids must be unique in a template" });
+});
+export type QuestionnaireTemplate = z.infer<typeof QuestionnaireTemplate>;
+
+// ---------------------------------------------------------------------------------------------------
+// Doctor's own questions (table zone_a.doctor_questions)
+// ---------------------------------------------------------------------------------------------------
+
+export const DoctorQuestion = z.object({
+  id: z.string().uuid(),
+  patientId: PatientId,
+  doctorId: DoctorId,
+  target: TemplateId,
+  /** One-off question: asked once, then deactivated. */
+  once: z.boolean(),
+  question: QuestionContent,
+  active: z.boolean(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type DoctorQuestion = z.infer<typeof DoctorQuestion>;
+
+/** Body the clinic sends to create or edit a doctor question. */
+export const DoctorQuestionInput = DoctorQuestion.pick({ target: true, once: true, question: true }).extend({
+  active: z.boolean().default(true),
+});
+export type DoctorQuestionInput = z.infer<typeof DoctorQuestionInput>;
+
+// ---------------------------------------------------------------------------------------------------
+// Answers: one completed questionnaire = one journal entry "a.questionnaire-response"
+// ---------------------------------------------------------------------------------------------------
+
+export const ResponseItem = z
+  .object({
+    /** Full copy of the question as shown, so history stays exact even if a question changes later. */
+    question: Question,
+    value: AnswerValue,
+    answeredAt: z.string().datetime(),
+  })
+  .refine((i) => isValidAnswer(i.question.answer, i.value), { message: "answer does not match the question", path: ["value"] });
+export type ResponseItem = z.infer<typeof ResponseItem>;
+
+export const QuestionnaireResponse = z
+  .object({
+    templateId: TemplateId,
+    templateVersion: z.number().int().positive(),
+    sessionId: z.string().uuid(),
+    startedAt: z.string().datetime(),
+    completedAt: z.string().datetime(),
+    items: z.array(ResponseItem).min(1),
+  })
+  .superRefine((r, ctx) => {
+    if (r.completedAt < r.startedAt) ctx.addIssue({ code: "custom", message: "completedAt before startedAt", path: ["completedAt"] });
+    const ids = r.items.map((i) => i.question.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "a question appears twice", path: ["items"] });
+    const ai = r.items.filter((i) => i.question.origin === "ai").length;
+    if (ai > MAX_AI_QUESTIONS) ctx.addIssue({ code: "custom", message: `more than ${MAX_AI_QUESTIONS} AI questions`, path: ["items"] });
+  });
+export type QuestionnaireResponse = z.infer<typeof QuestionnaireResponse>;
+
+/**
+ * Unfinished session cached on the patient's phone so they can resume. Never sent to the doctor:
+ * only a completed QuestionnaireResponse becomes a journal entry. Dropped after DRAFT_TTL_HOURS.
+ */
+export const DRAFT_TTL_HOURS = 24;
+export const QuestionnaireDraft = z.object({
+  patientId: PatientId,
+  templateId: TemplateId,
+  templateVersion: z.number().int().positive(),
+  sessionId: z.string().uuid(),
+  startedAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  items: z.array(ResponseItem),
+  /** The question on screen when the patient left, if any. */
+  pending: Question.optional(),
+});
+export type QuestionnaireDraft = z.infer<typeof QuestionnaireDraft>;
+
+// ---------------------------------------------------------------------------------------------------
+// Next-question API and the Nemotron call (zone A server only)
+// ---------------------------------------------------------------------------------------------------
+
+/** Patient app -> zone A API: "what's next?". The session lives on the phone; the server is stateless. */
+export const NextQuestionRequest = z.object({
+  templateId: TemplateId,
+  sessionId: z.string().uuid(),
+  items: z.array(ResponseItem),
+});
+export type NextQuestionRequest = z.infer<typeof NextQuestionRequest>;
+
+export const NextQuestionResponse = z.discriminatedUnion("done", [
+  z.object({ done: z.literal(true) }),
+  z.object({ done: z.literal(false), question: Question }),
+]);
+export type NextQuestionResponse = z.infer<typeof NextQuestionResponse>;
+
+/**
+ * What Nemotron receives. Built on the server from the patient's profile: never the name, id,
+ * contact details or anything identifying.
+ */
+export const NemotronInput = z.object({
+  profiles: z.array(DiseaseProfile).min(1),
+  ageBand: AgeBand,
+  sex: Sex.optional(),
+  locale: Locale,
+  templateId: TemplateId,
+  history: z.array(z.object({ topic: Topic, text_fr: z.string(), value: AnswerValue })),
+  examples: z.array(z.lazy(() => ExampleQuestion)),
+  /** Earlier proposals in this step that the engine refused, and why, so the model can correct itself. */
+  refused: z.array(z.object({ text_fr: z.string().optional(), reason: z.string() })).default([]),
+  passages: z.array(z.lazy(() => DiseasePassage)),
+});
+export type NemotronInput = z.infer<typeof NemotronInput>;
+
+/** What Nemotron must return (JSON). Anything else is rejected and the static fallback is used. */
+export const NemotronOutput = z.discriminatedUnion("done", [
+  z.object({ done: z.literal(true) }),
+  z.object({
+    done: z.literal(false),
+    question: z.object({
+      text_fr: z.string().trim().min(5).max(300),
+      topic: Topic,
+      answer: AnswerSpec,
+      // Optional provenance: models sometimes send null or a malformed id; the engine keeps it only if it exists.
+      exampleId: z.string().nullish().transform((v) => v ?? undefined),
+      passageId: Slug,
+      // Shown to the doctor; a long explanation is shortened rather than refused.
+      reason: z.string().trim().min(1).transform((r) => (r.length > 300 ? `${r.slice(0, 297)}…` : r)),
+    }),
+  }),
+]);
+export type NemotronOutput = z.infer<typeof NemotronOutput>;
+
+// ---------------------------------------------------------------------------------------------------
+// Clinical content files (data/clinical, French, reviewed by the med student)
+// ---------------------------------------------------------------------------------------------------
+
+/** Header required on every file in data/clinical (same as data/schemas/clinical-item.schema.json). */
+const ClinicalHeader = z.object({
+  id: Slug,
+  source: z.string().min(5),
+  status: z.enum(["draft", "reviewed"]),
+  reviewed_by: z.string().min(1).nullable(),
+  languages: z.array(Locale).optional(),
+});
+const requireReviewer = (d: { status: string; reviewed_by: string | null }, ctx: z.RefinementCtx) => {
+  if (d.status === "reviewed" && !d.reviewed_by) ctx.addIssue({ code: "custom", message: "reviewed content needs reviewed_by", path: ["reviewed_by"] });
+};
+
+export const PassageTopic = z.enum(["symptomes", "signes-associes", "facteurs", "evolution", "signes-alerte"]);
+export type PassageTopic = z.infer<typeof PassageTopic>;
+
+/** One passage of disease documentation: data/clinical/diseases/<profile>-<topic>.yaml */
+export const DiseasePassage = ClinicalHeader.extend({
+  profile: DiseaseProfile,
+  topic: PassageTopic,
+  text_fr: z.string().trim().min(20).max(3000),
+}).superRefine(requireReviewer);
+export type DiseasePassage = z.infer<typeof DiseasePassage>;
+
+/** One example question written by the med student. */
+export const ExampleQuestion = z.object({
+  id: Slug,
+  profile: DiseaseProfile,
+  topic: Topic,
+  text_fr: z.string().trim().min(5).max(300),
+  answer: AnswerSpec,
+});
+export type ExampleQuestion = z.infer<typeof ExampleQuestion>;
+
+/** The med student's example questions for one disease: data/clinical/scales/questions-<profile>.yaml */
+export const ExampleQuestionSet = ClinicalHeader.extend({
+  profile: DiseaseProfile,
+  questions: z.array(ExampleQuestion.omit({ profile: true })).min(1),
+}).superRefine(requireReviewer);
+export type ExampleQuestionSet = z.infer<typeof ExampleQuestionSet>;
+
+// ---------------------------------------------------------------------------------------------------
+// Summaries for the doctor
+// ---------------------------------------------------------------------------------------------------
+
+/** One point of a summary. Always cites the submissions (journal entry ids) it comes from. */
+export const SummaryPoint = z.object({
+  text_fr: z.string().trim().min(3).max(400),
+  entryIds: z.array(z.string().uuid()).min(1),
+});
+export type SummaryPoint = z.infer<typeof SummaryPoint>;
+
+/**
+ * A summary of one submission, or of every submission since the last appointment.
+ * `ai`: written by Nemotron and checked point by point. `facts`: the factual fallback (no AI).
+ */
+export const DoctorSummary = z.object({
+  kind: z.enum(["ai", "facts"]),
+  model: z.string().optional(),
+  points: z.array(SummaryPoint),
+  /** Every submission the summary covers. */
+  entryIds: z.array(z.string().uuid()),
+  generatedAt: z.string().datetime(),
+  /** Points the checks removed (count only), so the doctor knows the summary was filtered. */
+  dropped: z.number().int().min(0).default(0),
+});
+export type DoctorSummary = z.infer<typeof DoctorSummary>;
+
+/** What Nemotron must return when summarizing. */
+export const SummaryOutput = z.object({
+  points: z.array(z.object({ text_fr: z.string(), entryIds: z.array(z.string()) })).max(12),
+});
+
+/** The overview the doctor sees: everything since the last appointment. */
+export const Overview = z.object({
+  lastVisitAt: z.string().datetime().nullable(),
+  /** Start of the period covered: the last appointment, or 30 days back when none is set. */
+  since: z.string().datetime(),
+  count: z.number().int(),
+  summary: DoctorSummary.nullable(),
+});
+export type Overview = z.infer<typeof Overview>;
+
+export const LastVisitInput = z.object({ at: z.string().datetime() });
+
+/** An alert shown to the doctor (level from core/safety). */
+export const ZoneAlert = z.object({
+  id: z.string().uuid(),
+  entryId: z.string().uuid(),
+  ruleId: z.string(),
+  level: z.number().int().min(0).max(3),
+  messageKey: z.string(),
+  excerpt: z.string(),
+  createdAt: z.string().datetime(),
+  acknowledgedAt: z.string().datetime().nullable(),
+  /** The patient's app showed 190 when this was sent (false: found later in an older submission). */
+  shownToPatient: z.boolean(),
+});
+export type ZoneAlert = z.infer<typeof ZoneAlert>;
+
+/** What the patient's app is told after sending: the safety level to show right away. */
+export const SubmitSafety = z.object({ level: z.number().int().min(0).max(3), messageKey: z.string() });
+export type SubmitSafety = z.infer<typeof SubmitSafety>;
+
+// ---------------------------------------------------------------------------------------------------
+// Journal entry types owned by zone A
+// ---------------------------------------------------------------------------------------------------
+
 export const EntryTypes = {
-  // "a.example": z.object({ ... }),
+  "a.questionnaire-response": QuestionnaireResponse,
 } satisfies Record<`a.${string}`, z.ZodTypeAny>;

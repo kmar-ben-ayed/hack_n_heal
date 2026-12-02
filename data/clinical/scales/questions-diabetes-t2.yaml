@@ -1,0 +1,38 @@
+id: questions-diabetes-t2
+source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t2
+questions:
+  - id: dt2-pieds
+    topic: signes-associes
+    text_fr: "Avez-vous remarqué l'un de ces signes aux pieds ?"
+    answer:
+      type: multi
+      options:
+        - { id: fourmillements, label: { fr: "Fourmillements" } }
+        - { id: brulures, label: { fr: "Brûlures" } }
+        - { id: plaie, label: { fr: "Une plaie" } }
+        - { id: rien, label: { fr: "Rien de cela" } }
+  - id: dt2-soif
+    topic: signes-associes
+    text_fr: "Avez-vous eu plus soif que d'habitude ces derniers jours ?"
+    answer: { type: yes-no }
+  - id: dt2-fatigue
+    topic: intensite
+    text_fr: "Sur 10, quel est votre niveau de fatigue aujourd'hui ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: dt2-repas-contexte
+    topic: facteurs-declenchants
+    text_fr: "Ce malaise est-il arrivé avant ou après un repas ?"
+    answer:
+      type: single
+      options:
+        - { id: avant, label: { fr: "Avant un repas" } }
+        - { id: apres, label: { fr: "Après un repas" } }
+        - { id: sans-lien, label: { fr: "Sans lien avec un repas" } }
+  - id: dt2-traitement-decale
+    topic: facteurs-declenchants
+    text_fr: "Le traitement a-t-il été pris à un horaire différent aujourd'hui ?"
+    answer: { type: yes-no }

@@ -1,0 +1,11 @@
+id: diabetes-t2-symptomes
+source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : ADA, Standards of Care in Diabetes 2026 ; IDF Diabetes Atlas 2025"
+status: draft
+reviewed_by: null
+languages: [fr]
+profile: diabetes-t2
+topic: symptomes
+text_fr: >-
+  Le diabète de type 2 donne souvent peu de symptômes. Peuvent apparaître une fatigue, une soif et des
+  urines plus fréquentes quand la glycémie est élevée. Sous insuline ou sulfamides, des hypoglycémies
+  sont possibles : tremblements, sueurs, faim, palpitations, confusion.

@@ -1,12 +1,28 @@
 import type { ZoneManifest } from "@hk/contracts";
+import { baseManifest } from "./base.js";
+import { AlertBanner, AlertBannerIfNoCheckin } from "./clinic/AlertBanner.js";
+import { DailyCheckinFollowUp, SymptomReportFollowUp } from "./clinic/FollowUpPage.js";
+import { OverviewPage, OverviewPageIfNoCheckin } from "./clinic/OverviewPage.js";
+import { DailyCheckinScreen, SymptomReportScreen } from "./patient/QuestionnaireScreen.js";
 
-/** Zone A: Clinical follow-up and symptom load. Set enabled: true once the first screen works end to end. */
+/**
+ * Zone A for the patient and clinic apps: the base manifest plus the screens and pages.
+ * Server code is NOT imported here (see server/index.ts).
+ */
 export const manifest: ZoneManifest = {
-  id: "zone-a",
-  enabled: false,
-  profiles: ["lupus", "rheumatoid-arthritis", "diabetes-t1", "diabetes-t2", "corticotherapy"],
-  ageBands: ["child", "teen", "adult", "senior"],
-  patientRoutes: [],
-  clinicRoutes: [],
-  getSummaryItems: async () => [],
+  ...baseManifest,
+  patientRoutes: [
+    { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinScreen },
+    { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportScreen },
+  ],
+  clinicRoutes: [
+    // Urgent alerts first, shown once (see AlertBannerIfNoCheckin).
+    { path: "/alerts", titleKey: "a.alerts.title", moduleId: "a.daily-checkin", component: AlertBanner },
+    { path: "/alerts-symptoms", titleKey: "a.alerts.title", moduleId: "a.symptom-form", component: AlertBannerIfNoCheckin },
+    // Summary since the last appointment, all questionnaires: shown once (see OverviewPageIfNoCheckin).
+    { path: "/overview", titleKey: "a.overview.title", moduleId: "a.daily-checkin", component: OverviewPage },
+    { path: "/overview-symptoms", titleKey: "a.overview.title", moduleId: "a.symptom-form", component: OverviewPageIfNoCheckin },
+    { path: "/checkin", titleKey: "a.daily-checkin.title", moduleId: "a.daily-checkin", component: DailyCheckinFollowUp },
+    { path: "/symptoms", titleKey: "a.symptom-form.title", moduleId: "a.symptom-form", component: SymptomReportFollowUp },
+  ],
 };

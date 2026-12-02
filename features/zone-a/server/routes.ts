@@ -1,0 +1,442 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { and, asc, eq } from "drizzle-orm";
+import { ZodError, z } from "zod";
+import type { ModuleId, PatientWithModules } from "@hk/contracts";
+import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
+import { makeEntry } from "@hk/journal";
+import { evaluate } from "@hk/safety";
+import {
+  DoctorQuestion,
+  DoctorQuestionInput,
+  LastVisitInput,
+  NextQuestionRequest,
+  type DoctorSummary,
+  type Overview,
+  type SubmitSafety,
+  type ZoneAlert,
+  QuestionnaireResponse,
+  TemplateId,
+  type ResponseItem,
+} from "../contracts.js";
+import { createNemotronSummarizer, summarizeEntries, type Summarizer, type SummaryPatient } from "./aiSummary.js";
+import { cachedGenerator, cachedTranslator, hashKey, TtlCache } from "./cache.js";
+import { loadClinicalContent, type ClinicalContent } from "./content.js";
+import { nextQuestion, type QuestionGenerator } from "./engine.js";
+import { LiveBus, streamEvents } from "./live.js";
+import { migrateZoneA } from "./migrate.js";
+import { createNemotronGenerator } from "./nemotron.js";
+import { nvidiaClientFromEnv } from "./nvidia.js";
+import { CRISIS_RULE, crisisCandidate, crisisInResponse } from "../safety/crisis.js";
+import { alerts, doctorQuestions, patientVisits, responseSummaries } from "./schema.js";
+import { summarize, summaryTextFr } from "./summary.js";
+import { TEMPLATES } from "./templates.js";
+import { createNemotronTranslator, type Translator } from "./translate.js";
+import { loadBannedPhrases } from "./wording.js";
+
+export const RESPONSE_ENTRY_TYPE = "a.questionnaire-response";
+
+/** Which module the doctor must switch on for each questionnaire. */
+export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
+  "daily-checkin": "a.daily-checkin",
+  "symptom-report": "a.symptom-form",
+};
+
+export interface ZoneARouterOptions {
+  content?: ClinicalContent;
+  banned?: string[];
+  /** Defaults to Nemotron when NVIDIA_API_KEY is set; pass `null` to run without AI. */
+  generator?: QuestionGenerator | null;
+  translator?: Translator | null;
+  /** Writes the doctor's summaries. Defaults to Nemotron when NVIDIA_API_KEY is set; `null` = factual only. */
+  summarizer?: Summarizer | null;
+  now?: () => Date;
+  /** Live updates bus; tests pass their own to watch events. */
+  live?: LiveBus;
+}
+
+/** History line shown to the patient and the doctor. */
+export interface HistoryItem {
+  entryId: string;
+  submittedAt: string;
+  response: QuestionnaireResponse;
+  /** Doctor side only: the summary of this submission, or null while it is being written. */
+  summary?: DoctorSummary | null;
+}
+
+/** Without a last appointment date, the overview covers this many days. */
+export const DEFAULT_OVERVIEW_DAYS = 30;
+
+const toDoctorQuestion = (r: typeof doctorQuestions.$inferSelect): DoctorQuestion =>
+  DoctorQuestion.parse({ ...r, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() });
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter {
+  const content = opts.content ?? loadClinicalContent({ reviewedOnly: process.env.ZONE_A_REVIEWED_ONLY === "1" });
+  const banned = opts.banned ?? loadBannedPhrases();
+  const client = opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined ? nvidiaClientFromEnv() : undefined;
+  const rawGenerator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
+  const rawTranslator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
+  // Caches: same situation -> same AI question instantly; each string translated once.
+  const ai = rawGenerator && cachedGenerator(rawGenerator);
+  const tr = rawTranslator && cachedTranslator(rawTranslator);
+  const generator = ai?.generator;
+  const translator = tr?.translator;
+  const summarizer = opts.summarizer === undefined ? (client ? createNemotronSummarizer(client) : undefined) : (opts.summarizer ?? undefined);
+  /** Overview summaries by (submissions covered, start date, model): recomputed only when something changes. */
+  const overviewCache = new TtlCache<DoctorSummary>(500, 24 * 3_600_000);
+  const overviewInflight = new Map<string, Promise<DoctorSummary>>();
+  const live = opts.live ?? new LiveBus();
+  /** Each patient's submissions, newest first; dropped when a new one arrives. */
+  const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
+  const now = opts.now ?? (() => new Date());
+  const passageIds = new Set(content.passages.map((p) => p.id));
+  const exampleIds = new Set(content.examples.map((e) => e.id));
+
+  return (s: ZoneServices) => async (app) => {
+    await migrateZoneA(s.db);
+
+    app.setErrorHandler((err, _req, reply) => {
+      if (err instanceof ZodError) return reply.code(400).send({ error: "invalid-request", detail: err.issues });
+      app.log.error(err);
+      return reply.code(500).send({ error: "internal" });
+    });
+
+    const patientOnly = { preHandler: s.requirePatient };
+    const doctorOnly = { preHandler: s.requireDoctor };
+
+    const questionsOf = async (patientId: string) =>
+      (await s.db.select().from(doctorQuestions).where(eq(doctorQuestions.patientId, patientId)).orderBy(asc(doctorQuestions.createdAt))).map(toDoctorQuestion);
+
+    async function history(patientId: string): Promise<HistoryItem[]> {
+      const hit = historyCache.get(patientId);
+      if (hit) return hit;
+      const items = (await s.journal.list({ patientId: patientId as never, types: [RESPONSE_ENTRY_TYPE] }))
+        .map((e) => ({ entryId: e.id, submittedAt: e.submittedAt, response: QuestionnaireResponse.parse(e.payload) }))
+        .reverse();
+      historyCache.set(patientId, items);
+      return items;
+    }
+
+    const forSummary = (p: PatientWithModules): SummaryPatient => ({ profiles: p.patient.profiles, ageBand: p.patient.ageBand, sex: p.patient.sex });
+    const summaryDeps = { summarizer, banned, now, onRefused: (reason: string) => app.log.warn({ zone: "zone-a", reason }, "AI summary point refused") };
+
+    async function storedSummaries(patientId: string): Promise<Map<string, DoctorSummary>> {
+      const rows = await s.db.select().from(responseSummaries).where(eq(responseSummaries.patientId, patientId));
+      return new Map(rows.map((r) => [r.entryId, r.summary]));
+    }
+
+    /** Writes a submission's summary in the background (once), then tells the doctor's screens. */
+    const writing = new Set<string>();
+    function writeSummary(p: PatientWithModules, item: HistoryItem) {
+      if (writing.has(item.entryId)) return;
+      writing.add(item.entryId);
+      void (async () => {
+        try {
+          const summary = await summarizeEntries(summaryDeps, forSummary(p), [item]);
+          await s.db.insert(responseSummaries).values({ entryId: item.entryId, patientId: p.patient.id, summary, createdAt: now() }).onConflictDoNothing();
+          live.publish(p.patient.id, { type: "summary", data: { templateId: item.response.templateId, entryId: item.entryId } });
+        } catch (e) {
+          app.log.error(e);
+        } finally {
+          writing.delete(item.entryId);
+        }
+      })();
+    }
+
+    /** History with each submission's summary; missing ones are written in the background. */
+    async function historyForDoctor(p: PatientWithModules): Promise<HistoryItem[]> {
+      const [items, summaries] = await Promise.all([history(p.patient.id), storedSummaries(p.patient.id)]);
+      return items.map((h) => {
+        const summary = summaries.get(h.entryId) ?? null;
+        if (!summary) writeSummary(p, h);
+        return { ...h, summary };
+      });
+    }
+
+    const toAlert = (r: typeof alerts.$inferSelect): ZoneAlert => ({
+      id: r.id,
+      entryId: r.entryId,
+      ruleId: r.ruleId,
+      level: r.level,
+      messageKey: r.messageKey,
+      excerpt: r.excerpt,
+      createdAt: r.createdAt.toISOString(),
+      acknowledgedAt: r.acknowledgedAt?.toISOString() ?? null,
+      shownToPatient: r.shownToPatient,
+    });
+
+    /**
+     * Crisis wording in a submission: core/safety decides the level (3), the alert is stored once per
+     * submission and the doctor's screens are told at once. Returns what the patient must see.
+     */
+    async function raiseCrisisAlerts(patientId: string, item: HistoryItem, shownToPatient = false): Promise<SubmitSafety | null> {
+      const matches = crisisInResponse(item.response);
+      if (!matches.length) return null;
+      const decision = evaluate(crisisCandidate(patientId as never, item.entryId), CRISIS_RULE);
+      const inserted = await s.db
+        .insert(alerts)
+        .values({
+          id: globalThis.crypto.randomUUID(),
+          entryId: item.entryId,
+          patientId,
+          ruleId: CRISIS_RULE.id,
+          level: decision.level,
+          messageKey: decision.messageKey,
+          excerpt: matches.map((m) => m.text).join(" | ").slice(0, 500),
+          createdAt: new Date(item.submittedAt),
+          shownToPatient,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (inserted.length) {
+        app.log.warn({ zone: "zone-a", patientId, entryId: item.entryId, level: decision.level }, "crisis wording: alert raised");
+        live.publish(patientId, { type: "alert", data: { level: decision.level, entryId: item.entryId } });
+      }
+      return { level: decision.level, messageKey: decision.messageKey };
+    }
+
+    /** The patient's alerts, newest first. Older submissions are checked too (back-fill). */
+    async function alertsFor(patientId: string): Promise<ZoneAlert[]> {
+      for (const h of await history(patientId)) if (crisisInResponse(h.response).length) await raiseCrisisAlerts(patientId, h);
+      const rows = await s.db.select().from(alerts).where(eq(alerts.patientId, patientId));
+      return rows.map(toAlert).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    async function lastVisit(patientId: string): Promise<string | null> {
+      const [row] = await s.db.select().from(patientVisits).where(eq(patientVisits.patientId, patientId));
+      return row ? row.lastVisitAt.toISOString() : null;
+    }
+
+    /** Everything since the last appointment (or the last 30 days), summarized once per set of submissions. */
+    async function overview(p: PatientWithModules): Promise<Overview> {
+      const lastVisitAt = await lastVisit(p.patient.id);
+      const since = lastVisitAt ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
+      const entries = (await history(p.patient.id)).filter((h) => h.submittedAt >= since);
+      if (!entries.length) return { lastVisitAt, since, count: 0, summary: null };
+      const key = hashKey({ ids: entries.map((e) => e.entryId), since, model: summarizer?.model ?? null });
+      let summary = overviewCache.get(key);
+      if (!summary) {
+        let running = overviewInflight.get(key);
+        if (!running) {
+          running = summarizeEntries(summaryDeps, forSummary(p), entries).finally(() => overviewInflight.delete(key));
+          overviewInflight.set(key, running);
+        }
+        summary = await running;
+        overviewCache.set(key, summary);
+      }
+      return { lastVisitAt, since, count: entries.length, summary };
+    }
+
+    /** The calling patient, if this questionnaire is switched on for them. */
+    async function patientFor(req: FastifyRequest, reply: FastifyReply, templateId: TemplateId): Promise<PatientWithModules | null> {
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return (reply.code(404).send({ error: "not-found" }), null);
+      if (!ctx.enabledModules.includes(TEMPLATE_MODULE[templateId])) return (reply.code(403).send({ error: "module-disabled" }), null);
+      return ctx;
+    }
+
+    /** Checks that what the phone sends matches what the server would have shown. */
+    function verify(items: readonly ResponseItem[], templateId: TemplateId, dqs: readonly DoctorQuestion[]): string | null {
+      const t = TEMPLATES[templateId];
+      const fixed = new Map([...t.staticQuestions, ...t.closingQuestions].map((q) => [q.id, q]));
+      for (const { question: q } of items) {
+        if (q.origin === "static") {
+          const ref = fixed.get(q.id);
+          if (!ref || !same(ref.text.fr, q.text.fr) || !same(ref.answer, q.answer)) return `unknown static question ${q.id}`;
+        } else if (q.origin === "doctor") {
+          const ref = dqs.find((d) => d.id === q.doctorQuestionId);
+          if (!ref || !same(ref.question.text.fr, q.text.fr) || !same(ref.question.answer, q.answer)) return `unknown doctor question ${q.doctorQuestionId}`;
+        } else if (!q.ai.passageIds.every((id) => passageIds.has(id)) || !q.ai.exampleIds.every((id) => exampleIds.has(id))) {
+          return `AI question ${q.id} cites unknown content`;
+        }
+      }
+      return null;
+    }
+
+    // ---------------------------------------------------------------- patient
+
+    /** Questionnaires this patient can fill in. */
+    app.get("/questionnaires", patientOnly, async (req) => {
+      const ctx = (await s.currentPatient(req))!;
+      return TemplateId.options
+        .filter((id) => ctx.enabledModules.includes(TEMPLATE_MODULE[id]))
+        .map((id) => ({ id, version: TEMPLATES[id].version }));
+    });
+
+    app.post("/questionnaires/:templateId/next", patientOnly, async (req, reply) => {
+      const templateId = TemplateId.parse((req.params as { templateId: string }).templateId);
+      const body = NextQuestionRequest.parse({ ...(req.body as object), templateId });
+      const ctx = await patientFor(req, reply, templateId);
+      if (!ctx) return;
+      const { patient } = ctx;
+      const result = await nextQuestion(
+        { content, banned, generator, translator },
+        {
+          patient: { profiles: patient.profiles, ageBand: patient.ageBand, sex: patient.sex, locale: patient.locale },
+          template: TEMPLATES[templateId],
+          doctorQuestions: await questionsOf(patient.id),
+          items: body.items,
+        },
+      );
+      if (result.aiRejected) req.log.warn({ zone: "zone-a", aiRejected: result.aiRejected }, "AI question refused");
+      return result.response;
+    });
+
+    app.post("/questionnaires/:templateId/responses", patientOnly, async (req, reply) => {
+      const templateId = TemplateId.parse((req.params as { templateId: string }).templateId);
+      const response = QuestionnaireResponse.parse({ ...(req.body as object), templateId });
+      const ctx = await patientFor(req, reply, templateId);
+      if (!ctx) return;
+      if (response.templateVersion !== TEMPLATES[templateId].version) return reply.code(409).send({ error: "template-changed" });
+      // Idempotent: a phone resending after a lost connection gets the stored entry back.
+      const already = (await history(ctx.patient.id)).find((h) => h.response.sessionId === response.sessionId);
+      if (already) return reply.code(200).send({ entryId: already.entryId, submittedAt: already.submittedAt, duplicate: true });
+      const dqs = await questionsOf(ctx.patient.id);
+      const problem = verify(response.items, templateId, dqs);
+      if (problem) return reply.code(400).send({ error: "invalid-response", detail: problem });
+
+      const entry = await s.journal.append(
+        makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: RESPONSE_ENTRY_TYPE, payload: response, submittedAt: response.completedAt }, now),
+      );
+      // One-off doctor questions are done once answered.
+      const askedOnce = response.items.flatMap((i) => (i.question.origin === "doctor" ? [i.question.doctorQuestionId] : []));
+      for (const id of askedOnce) {
+        if (dqs.find((d) => d.id === id)?.once)
+          await s.db.update(doctorQuestions).set({ active: false, updatedAt: now() }).where(eq(doctorQuestions.id, id));
+      }
+      historyCache.delete(ctx.patient.id);
+      live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
+      writeSummary(ctx, { entryId: entry.id, submittedAt: entry.submittedAt, response });
+      // The app shows 190 as soon as the patient types the words, and again with this answer.
+      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, response }, true);
+      if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
+      return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
+    });
+
+    /** Live updates for the calling patient (server-sent events). */
+    app.get("/events", patientOnly, async (req, reply) => {
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      streamEvents(req, reply, live, ctx.patient.id);
+    });
+
+    app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
+
+    // ---------------------------------------------------------------- doctor
+
+    const PatientParams = z.object({ patientId: z.string() });
+
+    app.get("/patients/:patientId/responses", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? historyForDoctor(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The patient's alerts (crisis wording...), newest first. */
+    app.get("/patients/:patientId/alerts", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? alertsFor(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor confirms they have taken charge of an alert. */
+    app.put("/patients/:patientId/alerts/:alertId/ack", doctorOnly, async (req, reply) => {
+      const { patientId, alertId } = PatientParams.extend({ alertId: z.string().uuid() }).parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const [row] = await s.db
+        .update(alerts)
+        .set({ acknowledgedAt: now(), acknowledgedBy: req.session!.subjectId })
+        .where(and(eq(alerts.id, alertId), eq(alerts.patientId, p.patient.id)))
+        .returning();
+      if (!row) return reply.code(404).send({ error: "not-found" });
+      live.publish(p.patient.id, { type: "alert", data: { level: row.level, entryId: row.entryId } });
+      return toAlert(row);
+    });
+
+    /** Summary of everything since the last appointment (AI, checked; factual when AI is off). */
+    app.get("/patients/:patientId/overview", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? overview(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor records the last appointment; the overview then starts from it. */
+    app.put("/patients/:patientId/last-visit", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const { at } = LastVisitInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      if (new Date(at) > now()) return reply.code(400).send({ error: "invalid-request", detail: "the last appointment cannot be in the future" });
+      const values = { patientId: p.patient.id, lastVisitAt: new Date(at), updatedAt: now() };
+      await s.db.insert(patientVisits).values(values).onConflictDoUpdate({ target: patientVisits.patientId, set: { lastVisitAt: values.lastVisitAt, updatedAt: values.updatedAt } });
+      live.publish(p.patient.id, { type: "visit", data: {} });
+      return { lastVisitAt: values.lastVisitAt.toISOString() };
+    });
+
+    /** Live updates for one of the doctor's patients (server-sent events). */
+    app.get("/patients/:patientId/events", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      streamEvents(req, reply, live, p.patient.id);
+    });
+
+    /** Cache counters, for the doctor dashboard or a demo. */
+    app.get("/cache-stats", doctorOnly, async () => ({
+      ai: ai?.cache.stats() ?? null,
+      translations: tr?.cache.stats() ?? null,
+      overviews: overviewCache.stats(),
+      history: historyCache.stats(),
+    }));
+
+    /** The doctor's one-page summary lines from zone A, last 30 days by default. */
+    app.get("/patients/:patientId/summary", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const q = z.object({ template: TemplateId.optional(), days: z.coerce.number().int().min(1).max(365).default(30) }).parse(req.query);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const to = now();
+      const period = { from: new Date(to.getTime() - q.days * 86_400_000).toISOString(), to: to.toISOString() };
+      const rs = (await history(p.patient.id)).filter((h) => !q.template || h.response.templateId === q.template);
+      const items = summarize(rs, period);
+      return { period, items, linesFr: items.map(summaryTextFr) };
+    });
+
+    app.get("/patients/:patientId/questions", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? questionsOf(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    app.post("/patients/:patientId/questions", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const input = DoctorQuestionInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const t = now();
+      const [row] = await s.db
+        .insert(doctorQuestions)
+        .values({ id: globalThis.crypto.randomUUID(), patientId: p.patient.id, doctorId: req.session!.subjectId, ...input, createdAt: t, updatedAt: t })
+        .returning();
+      live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
+      return reply.code(201).send(toDoctorQuestion(row!));
+    });
+
+    app.put("/patients/:patientId/questions/:questionId", doctorOnly, async (req, reply) => {
+      const { patientId, questionId } = PatientParams.extend({ questionId: z.string().uuid() }).parse(req.params);
+      const input = DoctorQuestionInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const [row] = await s.db
+        .update(doctorQuestions)
+        .set({ ...input, updatedAt: now() })
+        .where(and(eq(doctorQuestions.id, questionId), eq(doctorQuestions.patientId, p.patient.id)))
+        .returning();
+      if (!row) return reply.code(404).send({ error: "not-found" });
+      live.publish(p.patient.id, { type: "questions", data: { templateId: input.target } });
+      return toDoctorQuestion(row);
+    });
+  };
+}
