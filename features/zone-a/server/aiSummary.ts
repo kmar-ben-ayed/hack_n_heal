@@ -1,10 +1,11 @@
 import type { AgeBand, DiseaseProfile, Sex } from "@hk/contracts";
-import { SummaryOutput, type DoctorSummary, type QuestionnaireResponse, type SummaryPoint } from "../contracts.js";
+import { SUMMARY_FORMAT, SummaryOutput, type DoctorSummary, type QuestionnaireResponse, type SummaryPoint } from "../contracts.js";
 import { showAnswer } from "../patient/format.js";
 import { InvalidJson, SUGGESTIVE, withTimeout } from "./engine.js";
 import { extractJson, type ChatClient } from "./nvidia.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { findBannedPhrases } from "./wording.js";
+import { findCrisisPhrase } from "../safety/crisis.js";
 
 /**
  * AI summaries for the doctor: one per submission, and one for everything since the last appointment.
@@ -73,7 +74,9 @@ Règles strictes :
 - Signaler les questions laissées sans réponse seulement si elles portent sur un sujet important pour le médecin.
 - Chaque point cite les identifiants des soumissions dont il vient (entryIds).
 - Aucun chiffre qui ne figure pas dans les réponses ou les dates.
-- Entre 2 et 6 points courts, du plus utile au moins utile pour la consultation.
+- Écris des phrases courtes et lisibles pour un médecin pressé ; regroupe les valeurs liées (ex. « Journée 9/10, fatigue 0/10, douleur 0/10 ») ; ne recopie jamais l'intitulé des questions ni le format « question -> réponse ».
+- Mets d'abord ce qui sort de l'ordinaire dans les réponses (valeurs extrêmes, « oui » à une question du médecin, réponses manquantes importantes).
+- Entre 2 et 5 points, du plus utile au moins utile pour la consultation.
 
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"points": [{"text_fr": "...", "entryIds": ["..."]}]}
 JSON strictement valide : pas de guillemets doubles dans les textes (utilise « »).`;
@@ -91,7 +94,10 @@ export function renderEntries(patient: SummaryPatient, entries: readonly Summary
     "",
     ...sorted.flatMap((e) => [
       `Soumission ${e.entryId} · ${date(e.submittedAt)} · ${TEMPLATE_FR[e.response.templateId]}`,
-      ...e.response.items.map((i) => `- ${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")} (${ORIGIN_FR[i.question.origin]})`),
+      // Free-text answers are not shown to the model: code adds them verbatim (or grouped when very short).
+      ...e.response.items
+        .filter((i) => i.question.answer.type !== "text")
+        .map((i) => `- ${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")} (${ORIGIN_FR[i.question.origin]})`),
       "",
     ]),
   ].join("\n");
@@ -197,29 +203,72 @@ export function checkSummary(raw: unknown, entries: readonly SummaryEntry[], ban
 /** The factual summary (no AI): same lines as the one-page summary. */
 export function factsSummary(entries: readonly SummaryEntry[], now: Date): DoctorSummary {
   const period = { from: "1970-01-01T00:00:00.000Z", to: "9999-12-31T00:00:00.000Z" };
-  const points = summarize(entries, period).map((i) => ({ text_fr: summaryTextFr(i), entryIds: i.sourceEntryIds as string[] }));
-  return { kind: "facts", points, entryIds: entries.map((e) => e.entryId), generatedAt: now.toISOString(), dropped: 0 };
+  const { notes, shortGroup } = noteGroups(entries);
+  const facts = summarize(entries, period)
+    .filter((i) => i.kind !== "patient-question") // notes come from noteGroups
+    .map((i) => ({ text_fr: summaryTextFr(i), entryIds: i.sourceEntryIds as string[] }));
+  const points = [...notes, ...facts, ...(shortGroup ? [shortGroup] : [])];
+  return { kind: "facts", points, entryIds: entries.map((e) => e.entryId), generatedAt: now.toISOString(), dropped: 0, format: SUMMARY_FORMAT };
 }
 
-/** The patient's free-text answers, verbatim, one point each: never left to the AI to restate. */
+/**
+ * A note worth its own line: crisis wording always; otherwise at least 2 words and 8 letters.
+ * Very short notes ("le", "ok") are not dropped (an Arabizi word like "dou5a" can mean dizziness):
+ * they are grouped in one line at the end, for the doctor to read in the answers.
+ */
+export function isShortNote(text: string): boolean {
+  if (findCrisisPhrase(text)) return false;
+  const words = text.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  return words.length < 2 || letters < 8;
+}
+
+/** The patient's free-text answers, verbatim (never left to the AI): full notes, and short ones grouped. */
+export function noteGroups(entries: readonly SummaryEntry[]): { notes: SummaryPoint[]; shortGroup: SummaryPoint | null } {
+  const notes: SummaryPoint[] = [];
+  const short: { text: string; day: string; entryId: string }[] = [];
+  const seen = new Map<string, SummaryPoint>();
+  for (const e of [...entries].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)))
+    for (const i of e.response.items) {
+      if (i.question.answer.type !== "text" || typeof i.value !== "string" || !i.value.trim()) continue;
+      const text = i.value.trim();
+      if (isShortNote(text)) {
+        short.push({ text, day: date(e.submittedAt).slice(0, 5), entryId: e.entryId });
+        continue;
+      }
+      const key = text.toLowerCase();
+      const same = seen.get(key);
+      if (same) {
+        if (!same.entryIds.includes(e.entryId)) same.entryIds.push(e.entryId); // same note again: one line
+        continue;
+      }
+      const point = { text_fr: `Note du patient (${date(e.submittedAt)}) : « ${text} »`, entryIds: [e.entryId] };
+      seen.set(key, point);
+      notes.push(point);
+    }
+  const shortGroup = short.length
+    ? {
+        text_fr: `Notes très courtes, sans phrase (${short.length}) : ${short.map((s) => `« ${s.text} » (${s.day})`).join(", ")} ; à lire dans le détail des réponses.`,
+        entryIds: [...new Set(short.map((s) => s.entryId))],
+      }
+    : null;
+  return { notes, shortGroup };
+}
+
+/** Every note as points: full ones first, the short-notes line last. */
 export function notePoints(entries: readonly SummaryEntry[]): SummaryPoint[] {
-  return [...entries]
-    .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
-    .flatMap((e) =>
-      e.response.items.flatMap((i) =>
-        i.question.answer.type === "text" && typeof i.value === "string" && i.value.trim()
-          ? [{ text_fr: `Note du patient (${date(e.submittedAt)}) : « ${i.value.trim()} »`, entryIds: [e.entryId] }]
-          : [],
-      ),
-    );
+  const { notes, shortGroup } = noteGroups(entries);
+  return shortGroup ? [...notes, shortGroup] : notes;
 }
 
 const plainText = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\ble \d{1,2}\/\d{1,2}(?:\/\d{4})?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Notes first; AI points that only repeat a note or an earlier point are left out. */
-function withoutRepeats(notes: SummaryPoint[], aiPoints: SummaryPoint[]): SummaryPoint[] {
-  const noteTexts = notes.map((n) => plainText(n.text_fr.replace(/^.*?«\s*/, "").replace(/\s*»$/, "")));
+/** Full notes first, then AI points (minus those repeating a note or each other), then the short-notes line. */
+function withoutRepeats(entries: readonly SummaryEntry[], aiPoints: SummaryPoint[]): SummaryPoint[] {
+  const { notes, shortGroup } = noteGroups(entries);
+  const said = entries.flatMap((e) => e.response.items.flatMap((i) => (i.question.answer.type === "text" && typeof i.value === "string" ? [i.value] : [])));
+  const noteTexts = said.map((t) => plainText(t));
   const seen = new Set<string>();
   const kept = aiPoints.filter((p) => {
     const t = plainText(p.text_fr.replace(/^note[^:]*:\s*/i, ""));
@@ -227,7 +276,7 @@ function withoutRepeats(notes: SummaryPoint[], aiPoints: SummaryPoint[]): Summar
     seen.add(t);
     return true;
   });
-  return [...notes, ...kept];
+  return [...notes, ...kept, ...(shortGroup ? [shortGroup] : [])];
 }
 
 export interface SummaryDeps {
@@ -248,7 +297,7 @@ export async function summarizeEntries(deps: SummaryDeps, patient: SummaryPatien
       const raw = await withTimeout(deps.summarizer.summarize(SUMMARY_SYSTEM, renderEntries(patient, entries) + feedback), deps.timeoutMs ?? 20_000);
       const checked = checkSummary(raw, entries, deps.banned);
       if (checked.ok)
-        return { kind: "ai", model: deps.summarizer.model, points: withoutRepeats(notePoints(entries), checked.points), entryIds: entries.map((e) => e.entryId), generatedAt: now().toISOString(), dropped: checked.dropped };
+        return { kind: "ai", model: deps.summarizer.model, points: withoutRepeats(entries, checked.points), format: SUMMARY_FORMAT, entryIds: entries.map((e) => e.entryId), generatedAt: now().toISOString(), dropped: checked.dropped };
       deps.onRefused?.(checked.reason);
       feedback = `\n\nTa réponse précédente a été refusée (${checked.reason}). Respecte strictement les règles et le format JSON.`;
     } catch (e) {

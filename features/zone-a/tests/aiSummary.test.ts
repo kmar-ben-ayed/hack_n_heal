@@ -116,3 +116,27 @@ describe("summarizeEntries", () => {
     expect(s.points.every((p) => p.entryIds.length > 0)).toBe(true);
   });
 });
+
+describe("notes in summaries", () => {
+  const withNotes = (...notes: string[]) => notes.map((t, i) => entry(`00000000-0000-4000-8000-00000000010${i}`, 2 + (i % 5), 5, t));
+
+  it("gives full notes their own line and groups very short ones at the end", async () => {
+    const s = await summarizeEntries({ banned }, patient, withNotes("Je dors mal depuis lundi.", "le", "chay", "dou5a"));
+    const texts = s.points.map((p) => p.text_fr);
+    expect(texts[0]).toBe("Note du patient (02/12/2026) : « Je dors mal depuis lundi. »");
+    expect(texts.at(-1)).toBe("Notes très courtes, sans phrase (3) : « le » (03/12), « chay » (04/12), « dou5a » (05/12) ; à lire dans le détail des réponses.");
+    expect(texts.filter((t) => t.startsWith("Note du patient"))).toHaveLength(1);
+  });
+
+  it("never groups crisis wording, however short", async () => {
+    const s = await summarizeEntries({ banned }, patient, withNotes("nheb nmout"));
+    expect(s.points[0]!.text_fr).toBe("Note du patient (02/12/2026) : « nheb nmout »");
+  });
+
+  it("shows the same note sent twice once, citing both submissions", async () => {
+    const s = await summarizeEntries({ banned }, patient, withNotes("Je dors mal depuis lundi.", "je dors mal depuis lundi."));
+    const notes = s.points.filter((p) => p.text_fr.startsWith("Note du patient"));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.entryIds).toHaveLength(2);
+  });
+});

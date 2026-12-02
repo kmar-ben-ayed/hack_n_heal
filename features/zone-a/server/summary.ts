@@ -1,5 +1,6 @@
 import { EntryId, SummaryItem, type AlertCandidate, type PatientId, type SummaryPeriod, type ThresholdRule } from "@hk/contracts";
 import type { QuestionnaireResponse } from "../contracts.js";
+import { isShortNote } from "./aiSummary.js";
 
 /**
  * Zone A's lines in the one-page pre-consultation summary. Each line states what the patient
@@ -60,10 +61,15 @@ export function summarize(all: readonly StoredResponse[], period: SummaryPeriod)
     );
   }
 
-  // 3. Free-text notes the patient wrote for the doctor, verbatim.
+  // 3. Free-text notes the patient wrote for the doctor, verbatim; very short ones grouped (see isShortNote).
+  const short: { text: string; entryId: string }[] = [];
   for (const r of rs) {
     for (const i of r.response.items) {
       if (i.question.answer.type !== "text" || typeof i.value !== "string" || !i.value.trim()) continue;
+      if (isShortNote(i.value)) {
+        short.push({ text: i.value.trim(), entryId: r.entryId });
+        continue;
+      }
       items.push(
         SummaryItem.parse({
           zone: "zone-a",
@@ -76,6 +82,18 @@ export function summarize(all: readonly StoredResponse[], period: SummaryPeriod)
       );
     }
   }
+
+  if (short.length)
+    items.push(
+      SummaryItem.parse({
+        zone: "zone-a",
+        kind: "patient-question",
+        messageKey: "a.summary.short-notes",
+        params: { count: short.length, texts: short.map((s) => `« ${s.text} »`).join(", ") },
+        sourceEntryIds: [...new Set(short.map((s) => EntryId.parse(s.entryId)))],
+        priority: 0,
+      }),
+    );
 
   // 4. AI questions asked, so the doctor can review them.
   const withAi = rs.filter((r) => r.response.items.some((i) => i.question.origin === "ai"));
@@ -99,6 +117,8 @@ export function summaryTextFr(item: SummaryItem): string {
       return `${p.count} signalement(s) de symptômes envoyé(s) par le patient.`;
     case "a.summary.patient-note":
       return `Note du patient (${new Date(String(p.date)).toLocaleDateString("fr-TN")}) : « ${p.text} »`;
+    case "a.summary.short-notes":
+      return `Notes très courtes, sans phrase (${p.count}) : ${p.texts} ; à lire dans le détail des réponses.`;
     case "a.summary.ai-questions":
       return `${p.count} question(s) posée(s) par l'assistant IA, à relire dans le détail des réponses.`;
     default:
