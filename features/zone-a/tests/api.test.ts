@@ -381,3 +381,37 @@ describe("zone A question for my doctor", () => {
     expect(alertsList).toMatchObject([{ level: 3, excerpt: "je veux en finir", shownToPatient: true }]);
   });
 });
+
+describe("zone A glucose", () => {
+  it("records readings, shows them to both sides, adds them to the overview, needs the module", async () => {
+    const live = new LiveBus();
+    const events: string[] = [];
+    live.subscribe(patientId, (e) => events.push(e.type));
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null, live })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    const reading = (valueMgDl: number, hoursAgo: number) => ({ valueMgDl, measuredAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), context: "after-meal", minutesAfterMeal: 120, meal: "lunch" });
+    const post = (body: Record<string, unknown>) => app.inject({ method: "POST", url: "/zone-a/glucose", headers: { authorization: patient }, payload: body });
+
+    expect((await post(reading(150, 1))).statusCode).toBe(403);
+    await setModules(t.db, patientId, ["a.glucose-postprandial"]);
+    expect((await post(reading(150, 3))).statusCode).toBe(201);
+    expect((await post(reading(210, 1))).statusCode).toBe(201);
+    expect((await post(reading(2000, 1))).statusCode).toBe(400);
+    expect((await post({ ...reading(150, 0), measuredAt: "2099-01-01T00:00:00.000Z" })).statusCode).toBe(400);
+    expect(events.filter((e) => e === "glucose")).toHaveLength(2);
+
+    const mine = (await app.inject({ url: "/zone-a/glucose", headers: { authorization: patient } })).json<{ valueMgDl: number }[]>();
+    expect(mine.map((g) => g.valueMgDl)).toEqual([210, 150]); // newest measurement first
+    const seen = (await app.inject({ url: `/zone-a/patients/${patientId}/glucose`, headers: { authorization: doctor } })).json();
+    expect(seen).toHaveLength(2);
+
+    const overview = (await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: doctor } })).json();
+    expect(overview.count).toBe(2);
+    expect(overview.summary.points.map((p: { text_fr: string }) => p.text_fr)).toContainEqual(expect.stringContaining("Glycémie après repas : 2 mesure(s)"));
+  });
+});

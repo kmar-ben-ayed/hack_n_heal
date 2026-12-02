@@ -30,6 +30,8 @@ import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
 import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js";
+import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseReading } from "../glucose.js";
+import { glucoseFacts } from "./glucoseSummary.js";
 import { alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
@@ -210,10 +212,20 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         const texts = responseTexts(h.response);
         if (crisisInTexts(texts).length) await raiseCrisisAlerts(patientId, { ...h, texts });
       }
+      for (const g of await glucoseReadings(patientId))
+        if (g.note && crisisInTexts([g.note]).length) await raiseCrisisAlerts(patientId, { entryId: g.entryId, submittedAt: g.submittedAt, texts: [g.note] });
       for (const q of await patientQuestions(patientId))
         if (crisisInTexts([q.text]).length) await raiseCrisisAlerts(patientId, { entryId: q.entryId, submittedAt: q.askedAt, texts: [q.text] });
       const rows = await s.db.select().from(alerts).where(eq(alerts.patientId, patientId));
       return rows.map(toAlert).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    /** The patient's glucose readings, newest measurement first. */
+    async function glucoseReadings(patientId: string): Promise<GlucoseReading[]> {
+      const entries = await s.journal.list({ patientId: patientId as never, types: [GLUCOSE_ENTRY_TYPE] });
+      return entries
+        .map((e) => ({ ...GlucoseReadingInput.parse(e.payload), entryId: e.id, submittedAt: e.submittedAt }))
+        .sort((a, b) => b.measuredAt.localeCompare(a.measuredAt));
     }
 
     /** The patient's questions for the doctor with their answers, newest first. */
@@ -241,7 +253,15 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const lastVisitAt = await lastVisit(p.patient.id);
       const since = lastVisitAt ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
       const entries = (await history(p.patient.id)).filter((h) => h.submittedAt >= since);
-      if (!entries.length) return { lastVisitAt, since, count: 0, summary: null };
+      const glucose = (await glucoseReadings(p.patient.id)).filter((g) => g.measuredAt >= since);
+      const withGlucose = (sum: DoctorSummary): DoctorSummary => {
+        const extra = glucoseFacts(glucose);
+        return extra.length ? { ...sum, points: [...sum.points, ...extra], entryIds: [...sum.entryIds, ...glucose.map((g) => g.entryId)] } : sum;
+      };
+      if (!entries.length) {
+        if (!glucose.length) return { lastVisitAt, since, count: 0, summary: null };
+        return { lastVisitAt, since, count: glucose.length, summary: withGlucose({ kind: "facts", points: [], entryIds: [], generatedAt: now().toISOString(), dropped: 0 }) };
+      }
       const key = hashKey({ ids: entries.map((e) => e.entryId), since, model: summarizer?.model ?? null });
       let summary = overviewCache.get(key);
       if (!summary) {
@@ -253,7 +273,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         summary = await running;
         overviewCache.set(key, summary);
       }
-      return { lastVisitAt, since, count: entries.length, summary };
+      return { lastVisitAt, since, count: entries.length + glucose.length, summary: withGlucose(summary) };
     }
 
     /** The calling patient, if this questionnaire is switched on for them. */
@@ -367,6 +387,24 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     app.get("/questions", patientOnly, async (req) => patientQuestions((await s.currentPatient(req))!.patient.id));
 
+    // ---------------------------------------------------------------- glucose readings
+
+    app.post("/glucose", patientOnly, async (req, reply) => {
+      const input = GlucoseReadingInput.parse(req.body);
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      if (!ctx.enabledModules.includes(GLUCOSE_MODULE as never)) return reply.code(403).send({ error: "module-disabled" });
+      if (new Date(input.measuredAt).getTime() > now().getTime() + 5 * 60_000) return reply.code(400).send({ error: "invalid-request", detail: "measuredAt is in the future" });
+      const entry = await s.journal.append(
+        makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: GLUCOSE_ENTRY_TYPE, payload: input, occurredAt: input.measuredAt }, now),
+      );
+      live.publish(ctx.patient.id, { type: "glucose", data: { entryId: entry.id } });
+      const safety = input.note ? await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: [input.note] }, true) : null;
+      return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
+    });
+
+    app.get("/glucose", patientOnly, async (req) => glucoseReadings((await s.currentPatient(req))!.patient.id));
+
     // ---------------------------------------------------------------- doctor
 
     const PatientParams = z.object({ patientId: z.string() });
@@ -375,6 +413,12 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? historyForDoctor(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    app.get("/patients/:patientId/glucose", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? glucoseReadings(p.patient.id) : reply.code(404).send({ error: "not-found" });
     });
 
     app.get("/patients/:patientId/patient-questions", doctorOnly, async (req, reply) => {
