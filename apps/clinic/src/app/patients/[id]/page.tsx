@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ModuleId, routesFor, type ActivationCodeResponse, type PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS_FR, ZONE_LABELS_FR } from "@hk/i18n";
 import { api } from "@/lib/api";
-import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS } from "@/lib/labels";
+import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
 import { zones } from "@/zones";
 
@@ -57,6 +57,7 @@ export default function PatientPage() {
         <h1>{patient.displayName}</h1>
         <p className="muted">
           {patient.profiles.map((p) => PROFILE_LABELS[p]).join(" + ")} · {AGE_LABELS[patient.ageBand]} ·{" "}
+          {patient.sex && `${SEX_LABELS[patient.sex]} · `}
           {LOCALE_LABELS[patient.locale]}
           {patient.simulated && " · patient fictif"}
         </p>

@@ -1,0 +1,1 @@
+ALTER TABLE "core"."patients" ADD COLUMN "sex" text;

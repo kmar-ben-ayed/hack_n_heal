@@ -42,6 +42,17 @@ describe("core API", () => {
     expect(r.statusCode).toBe(401);
   });
 
+  it("stores the sex the doctor declares, and leaves it absent when not given", async () => {
+    const doctor = await login();
+    const withSex = await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: { ...newPatient, sex: "female" } });
+    expect(withSex.statusCode).toBe(201);
+    expect(withSex.json<CreatePatientResponse>().patient.sex).toBe("female");
+    const without = await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient });
+    expect(without.json<CreatePatientResponse>().patient.sex).toBeUndefined();
+    const bad = await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: { ...newPatient, sex: "x" } });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it("full flow: doctor creates patient, patient activates once and sees only enabled modules", async () => {
     const doctor = await login();
     const created = await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgeBand, DiseaseProfile, Locale, PatientId } from "./ids.js";
+import { AgeBand, DiseaseProfile, Locale, PatientId, Sex } from "./ids.js";
 
 export const DoctorId = z.string().uuid().brand<"DoctorId">();
 export type DoctorId = z.infer<typeof DoctorId>;
@@ -49,6 +49,8 @@ export const Patient = z.object({
   /** Display name only. Demo data is fictitious. */
   displayName: z.string().min(1),
   ageBand: AgeBand,
+  /** Declared by the doctor; absent when not filled in. */
+  sex: Sex.optional(),
   locale: Locale,
   /** Several profiles allowed, e.g. lupus + corticotherapy. */
   profiles: z.array(DiseaseProfile).min(1),

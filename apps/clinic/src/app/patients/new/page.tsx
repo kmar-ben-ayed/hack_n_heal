@@ -1,9 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AgeBand, DiseaseProfile, Locale } from "@hk/contracts";
+import { AgeBand, DiseaseProfile, Locale, Sex } from "@hk/contracts";
 import { api } from "@/lib/api";
-import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS } from "@/lib/labels";
+import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
 
 /** PDF part 0, step 1: the doctor creates the patient and declares the disease profile and age band. */
@@ -12,6 +12,7 @@ export default function NewPatient() {
   const router = useRouter();
   const [displayName, setName] = useState("");
   const [ageBand, setAge] = useState<AgeBand>("adult");
+  const [sex, setSex] = useState<Sex | "">("");
   const [locale, setLocale] = useState<Locale>("ar-TN");
   const [profiles, setProfiles] = useState<DiseaseProfile[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export default function NewPatient() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.createPatient({ displayName, ageBand, locale, profiles });
+      const res = await api.createPatient({ displayName, ageBand, sex: sex || undefined, locale, profiles });
       sessionStorage.setItem(`hk.code.${res.patient.id}`, JSON.stringify(res.activation));
       router.push(`/patients/${res.patient.id}`);
     } catch {
@@ -58,6 +59,12 @@ export default function NewPatient() {
       <label htmlFor="age">Tranche d'âge</label>
       <select id="age" value={ageBand} onChange={(e) => setAge(e.target.value as AgeBand)}>
         {AgeBand.options.map((a) => <option key={a} value={a}>{AGE_LABELS[a]}</option>)}
+      </select>
+
+      <label htmlFor="sex">Sexe</label>
+      <select id="sex" value={sex} onChange={(e) => setSex(e.target.value as Sex | "")}>
+        <option value="">Non renseigné</option>
+        {Sex.options.map((s) => <option key={s} value={s}>{SEX_LABELS[s]}</option>)}
       </select>
 
       <label htmlFor="locale">Langue du patient</label>
