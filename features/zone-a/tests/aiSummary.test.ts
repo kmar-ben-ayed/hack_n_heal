@@ -87,19 +87,19 @@ describe("summarizeEntries", () => {
   it("returns the AI summary when it passes, with the patient's notes added verbatim by code", async () => {
     const s = await summarizeEntries({ summarizer: fake({ points: [{ text_fr: "Fatigue 4/10 puis 8/10.", entryIds: [e1, e2] }] }), banned }, patient, entries);
     expect(s).toMatchObject({ kind: "ai", model: "fake", entryIds: [e1, e2] });
-    expect(s.points[0]).toEqual({ text_fr: "Note du patient (05/12/2026) : « Je dors mal. »", entryIds: [e2] });
+    expect(s.points[0]).toEqual({ text_fr: "Note (05/12) : « Je dors mal. »", entryIds: [e2] });
   });
 
   it("never loses a note, even when the model leaves it out or rewords it", async () => {
     const crisis = entry("00000000-0000-4000-8000-000000000003", 6, 2, "Je veux mourir");
     const s = await summarizeEntries({ summarizer: fake({ points: [{ text_fr: "Le patient exprime des idées noires.", entryIds: [crisis.entryId] }, { text_fr: "Fatigue 2/10.", entryIds: [crisis.entryId] }] }), banned }, patient, [crisis]);
-    expect(s.points.map((p) => p.text_fr)).toContain("Note du patient (06/12/2026) : « Je veux mourir »");
+    expect(s.points.map((p) => p.text_fr)).toContain("Note (06/12) : « Je veux mourir »");
   });
 
   it("leaves out AI points that only repeat a note or each other", async () => {
     const f = fake({ points: [{ text_fr: "Je dors mal.", entryIds: [e2] }, { text_fr: "Fatigue 8/10 le 05/12.", entryIds: [e2] }, { text_fr: "Fatigue 8/10 le 05/12", entryIds: [e2] }] });
     const s = await summarizeEntries({ summarizer: f, banned }, patient, entries);
-    expect(s.points.map((p) => p.text_fr)).toEqual(["Note du patient (05/12/2026) : « Je dors mal. »", "Fatigue 8/10 le 05/12."]);
+    expect(s.points.map((p) => p.text_fr)).toEqual(["Note (05/12) : « Je dors mal. »", "Fatigue 8/10 le 05/12."]);
   });
 
   it("retries once with the reason, then falls back to the factual summary", async () => {
@@ -107,7 +107,7 @@ describe("summarizeEntries", () => {
     const s = await summarizeEntries({ summarizer: f, banned }, patient, entries);
     expect(f.prompts[1]).toContain("refusée");
     expect(s.kind).toBe("facts");
-    expect(s.points.some((p) => p.text_fr.includes("Note du patient"))).toBe(true);
+    expect(s.points.some((p) => p.text_fr.startsWith("Note ("))).toBe(true);
   });
 
   it("without AI, gives the factual summary citing the submissions", async () => {
@@ -118,24 +118,31 @@ describe("summarizeEntries", () => {
 });
 
 describe("notes in summaries", () => {
+  it("shows the 2 latest notes and counts the others in one line (crisis notes always shown)", async () => {
+    const many = ["Je dors mal depuis lundi.", "J'ai mal aux genoux le matin.", "Je me sens très fatiguée ce soir.", "nheb nmout", "ok"].map((t, i) => entry(`00000000-0000-4000-8000-00000000020${i}`, 1 + i, 5, t));
+    const texts = (await summarizeEntries({ banned }, patient, many)).points.map((p) => p.text_fr);
+    expect(texts.filter((t) => t.startsWith("Note ("))).toEqual(["Note (03/12) : « Je me sens très fatiguée ce soir. »", "Note (04/12) : « nheb nmout »", "Note (02/12) : « J'ai mal aux genoux le matin. »"].sort((a, b) => (texts.indexOf(a) - texts.indexOf(b))));
+    expect(texts.at(-1)).toBe("+ 2 autre(s) note(s), dont 1 très courte(s) : dans le détail des réponses.");
+  });
+
   const withNotes = (...notes: string[]) => notes.map((t, i) => entry(`00000000-0000-4000-8000-00000000010${i}`, 2 + (i % 5), 5, t));
 
   it("gives full notes their own line and groups very short ones at the end", async () => {
     const s = await summarizeEntries({ banned }, patient, withNotes("Je dors mal depuis lundi.", "le", "chay", "dou5a"));
     const texts = s.points.map((p) => p.text_fr);
-    expect(texts[0]).toBe("Note du patient (02/12/2026) : « Je dors mal depuis lundi. »");
-    expect(texts.at(-1)).toBe("Notes très courtes, sans phrase (3) : « le » (03/12), « chay » (04/12), « dou5a » (05/12) ; à lire dans le détail des réponses.");
-    expect(texts.filter((t) => t.startsWith("Note du patient"))).toHaveLength(1);
+    expect(texts[0]).toBe("Note (02/12) : « Je dors mal depuis lundi. »");
+    expect(texts.at(-1)).toBe("+ 3 autre(s) note(s), dont 3 très courte(s) : dans le détail des réponses.");
+    expect(texts.filter((t) => t.startsWith("Note ("))).toHaveLength(1);
   });
 
   it("never groups crisis wording, however short", async () => {
     const s = await summarizeEntries({ banned }, patient, withNotes("nheb nmout"));
-    expect(s.points[0]!.text_fr).toBe("Note du patient (02/12/2026) : « nheb nmout »");
+    expect(s.points[0]!.text_fr).toBe("Note (02/12) : « nheb nmout »");
   });
 
   it("shows the same note sent twice once, citing both submissions", async () => {
     const s = await summarizeEntries({ banned }, patient, withNotes("Je dors mal depuis lundi.", "je dors mal depuis lundi."));
-    const notes = s.points.filter((p) => p.text_fr.startsWith("Note du patient"));
+    const notes = s.points.filter((p) => p.text_fr.startsWith("Note ("));
     expect(notes).toHaveLength(1);
     expect(notes[0]!.entryIds).toHaveLength(2);
   });

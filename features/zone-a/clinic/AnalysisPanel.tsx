@@ -20,6 +20,7 @@ const ORIGIN = { rule: "règle du cahier", ai: "proposé par l'IA", "rule+ai": "
 export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: string }) {
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showOthers, setShowOthers] = useState(false);
   const load = useCallback(() => {
     setLoading(true);
     api.get<AnalysisReport>(`/zone-a/patients/${patientId}/analysis`).then(
@@ -37,6 +38,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   if (!report) return loading ? <p className="muted">Analyse en cours…</p> : null;
   if (!report.supported) return null;
   const r3 = report.scores.rapid3;
+  const others = report.items.filter((it) => it.level !== "rouge" && it.level !== "orange").length;
   return (
     <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
@@ -61,7 +63,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
       </p>
 
       {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
-      {report.items.map((it) => {
+      {[...report.items.filter((it) => it.level === "rouge" || it.level === "orange"), ...(showOthers ? report.items.filter((it) => it.level !== "rouge" && it.level !== "orange") : [])].map((it) => {
         const c = COLORS[it.level];
         return (
           <div key={it.situationId} style={{ borderLeft: `4px solid ${c.border}`, background: c.bg, borderRadius: 6, padding: "8px 12px", margin: "8px 0" }}>
@@ -85,6 +87,11 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           </div>
         );
       })}
+      {others > 0 && (
+        <button className="secondary" onClick={() => setShowOthers((v) => !v)}>
+          {showOthers ? "Masquer les autres pistes" : `Autres pistes : facteurs d'aggravation, suivi standard (${others})`}
+        </button>
+      )}
     </div>
   );
 }

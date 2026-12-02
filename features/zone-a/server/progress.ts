@@ -166,7 +166,7 @@ Règles strictes :
 - Aucun jugement : pas de « amélioration », « aggravation », « bon », « mauvais », « inquiétant », « normal ».
 - Aucun diagnostic, aucune cause, aucun conseil.
 - Chaque point cite les identifiants des lignes utilisées (basis).
-- 3 à 6 points courts, du changement le plus marqué au moins marqué.
+- 2 à 4 points courts, du changement le plus marqué au moins marqué ; ne cite que ce qui a changé ou demande l'attention du médecin.
 - Si une question oui/non du médecin a changé (ex. « oui » 3 fois sur 3 contre 0 sur 3), fais-en un point.
 - S'il y a des alertes non traitées ou des questions sans réponse, fais-en un point.
 - N'écris pas les identifiants dans le texte : mets-les seulement dans basis.
@@ -209,8 +209,11 @@ export function checkProgress(raw: unknown, lines: Map<string, string>, rows: re
     if (bad) dropped++;
     else points.push({ text_fr: text, basis });
   }
-  return points.length ? { ok: true, points, dropped } : { ok: false, reason: `no valid point (${dropped} dropped)` };
+  return points.length ? { ok: true, points: points.slice(0, MAX_HIGHLIGHTS), dropped } : { ok: false, reason: `no valid point (${dropped} dropped)` };
 }
+
+/** Highlights kept, at most: the table below holds everything else. */
+export const MAX_HIGHLIGHTS = 4;
 
 /** Computed progress plus, when AI is on, highlights written from it and checked. */
 export async function progressReport(

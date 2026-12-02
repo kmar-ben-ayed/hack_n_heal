@@ -76,7 +76,7 @@ Règles strictes :
 - Aucun chiffre qui ne figure pas dans les réponses ou les dates.
 - Écris des phrases courtes et lisibles pour un médecin pressé ; regroupe les valeurs liées (ex. « Journée 9/10, fatigue 0/10, douleur 0/10 ») ; ne recopie jamais l'intitulé des questions ni le format « question -> réponse ».
 - Mets d'abord ce qui sort de l'ordinaire dans les réponses (valeurs extrêmes, « oui » à une question du médecin, réponses manquantes importantes).
-- Entre 2 et 5 points, du plus utile au moins utile pour la consultation.
+- Peu de points, du plus utile au moins utile : un médecin doit tout lire en quelques secondes. Pour une période, résume la tendance (premières et dernières valeurs), pas chaque jour.
 
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"points": [{"text_fr": "...", "entryIds": ["..."]}]}
 JSON strictement valide : pas de guillemets doubles dans les textes (utilise « »).`;
@@ -201,14 +201,19 @@ export function checkSummary(raw: unknown, entries: readonly SummaryEntry[], ban
 }
 
 /** The factual summary (no AI): same lines as the one-page summary. */
+const ALL_TIME = { from: "1970-01-01T00:00:00.000Z", to: "9999-12-31T00:00:00.000Z" };
+const toPoint = (i: { sourceEntryIds: readonly string[] } & Parameters<typeof summaryTextFr>[0]) => ({ text_fr: summaryTextFr(i), entryIds: [...i.sourceEntryIds] as string[] });
+
+/** The factual summary: the same short lines as the one-page summary (scales on one line, latest notes). */
 export function factsSummary(entries: readonly SummaryEntry[], now: Date): DoctorSummary {
-  const period = { from: "1970-01-01T00:00:00.000Z", to: "9999-12-31T00:00:00.000Z" };
-  const { notes, shortGroup } = noteGroups(entries);
-  const facts = summarize(entries, period)
-    .filter((i) => i.kind !== "patient-question") // notes come from noteGroups
-    .map((i) => ({ text_fr: summaryTextFr(i), entryIds: i.sourceEntryIds as string[] }));
-  const points = [...notes, ...facts, ...(shortGroup ? [shortGroup] : [])];
+  const points = summarize(entries, ALL_TIME).map(toPoint);
   return { kind: "facts", points, entryIds: entries.map((e) => e.entryId), generatedAt: now.toISOString(), dropped: 0, format: SUMMARY_FORMAT };
+}
+
+/** Notes as summary points, compact: crisis and latest notes verbatim first, the "+N other notes" line last. */
+function compactNotes(entries: readonly SummaryEntry[]): { first: SummaryPoint[]; last: SummaryPoint[] } {
+  const items = summarize(entries, ALL_TIME).filter((i) => i.kind === "patient-question");
+  return { first: items.filter((i) => i.messageKey === "a.summary.patient-note").map(toPoint), last: items.filter((i) => i.messageKey !== "a.summary.patient-note").map(toPoint) };
 }
 
 /**
@@ -265,18 +270,21 @@ const plainText = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\ble \d{1,2}\/\d{1,2}(?:\/\d{4})?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Full notes first, then AI points (minus those repeating a note or each other), then the short-notes line. */
-function withoutRepeats(entries: readonly SummaryEntry[], aiPoints: SummaryPoint[]): SummaryPoint[] {
-  const { notes, shortGroup } = noteGroups(entries);
+function withoutRepeats(entries: readonly SummaryEntry[], aiPoints: SummaryPoint[], maxAiPoints: number): SummaryPoint[] {
+  const { first, last } = compactNotes(entries);
   const said = entries.flatMap((e) => e.response.items.flatMap((i) => (i.question.answer.type === "text" && typeof i.value === "string" ? [i.value] : [])));
   const noteTexts = said.map((t) => plainText(t));
   const seen = new Set<string>();
   const kept = aiPoints.filter((p) => {
     const t = plainText(p.text_fr.replace(/^note[^:]*:\s*/i, ""));
+    // A point that only lists unanswered questions tells the doctor nothing.
+    const parts = p.text_fr.split(/[,;·]/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length && parts.every((x) => /sans r[ée]ponse|non renseign/i.test(x))) return false;
     if (!t || seen.has(t) || noteTexts.some((n) => n === t || (n.length > 3 && t.includes(n) && t.length <= n.length + 15))) return false;
     seen.add(t);
     return true;
   });
-  return [...notes, ...kept, ...(shortGroup ? [shortGroup] : [])];
+  return [...first, ...kept.slice(0, maxAiPoints), ...last];
 }
 
 export interface SummaryDeps {
@@ -288,16 +296,20 @@ export interface SummaryDeps {
 }
 
 /** AI summary of these submissions, or the factual one when AI is off, fails or leaves nothing. */
+/** At most this many AI points: a summary is read in seconds. One submission: 3; a period: 4. */
+export const MAX_AI_POINTS = { one: 3, period: 4 } as const;
+
 export async function summarizeEntries(deps: SummaryDeps, patient: SummaryPatient, entries: readonly SummaryEntry[]): Promise<DoctorSummary> {
+  const maxAiPoints = entries.length > 1 ? MAX_AI_POINTS.period : MAX_AI_POINTS.one;
   const now = deps.now ?? (() => new Date());
   if (!deps.summarizer || !entries.length) return factsSummary(entries, now());
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const raw = await withTimeout(deps.summarizer.summarize(SUMMARY_SYSTEM, renderEntries(patient, entries) + feedback), deps.timeoutMs ?? 20_000);
+      const raw = await withTimeout(deps.summarizer.summarize(SUMMARY_SYSTEM, renderEntries(patient, entries) + `\nAu plus ${maxAiPoints} points.` + feedback), deps.timeoutMs ?? 20_000);
       const checked = checkSummary(raw, entries, deps.banned);
       if (checked.ok)
-        return { kind: "ai", model: deps.summarizer.model, points: withoutRepeats(entries, checked.points), format: SUMMARY_FORMAT, entryIds: entries.map((e) => e.entryId), generatedAt: now().toISOString(), dropped: checked.dropped };
+        return { kind: "ai", model: deps.summarizer.model, points: withoutRepeats(entries, checked.points, maxAiPoints), format: SUMMARY_FORMAT, entryIds: entries.map((e) => e.entryId), generatedAt: now().toISOString(), dropped: checked.dropped };
       deps.onRefused?.(checked.reason);
       feedback = `\n\nTa réponse précédente a été refusée (${checked.reason}). Respecte strictement les règles et le format JSON.`;
     } catch (e) {

@@ -39,9 +39,8 @@ describe("glucose lines in the overview", () => {
   it("gives count, range and average per context, citing the readings", () => {
     const lines = glucoseFacts([r(1, 160, 1, "after-meal"), r(2, 210, 3, "after-meal"), r(3, 98, 2, "fasting")]);
     expect(lines.map((l) => l.text_fr)).toEqual([
-      "Glycémie après repas : 2 mesure(s) du 01/12 au 03/12, de 160 à 210 mg/dL, moyenne 185 mg/dL.",
-      "Glycémie à jeun : 1 mesure(s) le 02/12, de 98 à 98 mg/dL, moyenne 98 mg/dL.",
+      "Glycémies : après repas : 2 mesure(s), 160–210 mg/dL, moy. 185 (01/12–03/12) · à jeun : 1 mesure(s), 98 mg/dL (02/12).",
     ]);
-    expect(lines[0]!.entryIds).toHaveLength(2);
+    expect(lines[0]!.entryIds).toHaveLength(3);
   });
 });
