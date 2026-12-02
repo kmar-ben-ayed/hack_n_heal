@@ -181,6 +181,8 @@ export const DoctorQuestion = z.object({
   once: z.boolean(),
   question: QuestionContent,
   active: z.boolean(),
+  /** Set when the question comes from the reviewed side-effect catalogue (module a.side-effect-questions). */
+  catalogId: z.string().nullable().default(null),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -340,6 +342,20 @@ export const ExampleQuestionSet = ClinicalHeader.extend({
   questions: z.array(ExampleQuestion.omit({ profile: true })).min(1),
 }).superRefine(requireReviewer);
 export type ExampleQuestionSet = z.infer<typeof ExampleQuestionSet>;
+
+/** Side-effect questions for one treatment, reviewed by the med student: data/clinical/scales/side-effects-<treatment>.yaml */
+export const SideEffectSet = ClinicalHeader.extend({
+  treatment_fr: z.string().min(2),
+  questions: z.array(z.object({ id: Slug, topic: Topic, text_fr: z.string().trim().min(5).max(300), answer: AnswerSpec })).min(1),
+}).superRefine(requireReviewer);
+export type SideEffectSet = z.infer<typeof SideEffectSet>;
+
+/** The doctor adds catalogue questions by id; their wording always comes from the catalogue. */
+export const FromCatalogInput = z.object({
+  catalogIds: z.array(Slug).min(1).max(20),
+  target: z.lazy(() => TemplateId),
+  once: z.boolean().default(false),
+});
 
 // ---------------------------------------------------------------------------------------------------
 // Summaries for the doctor

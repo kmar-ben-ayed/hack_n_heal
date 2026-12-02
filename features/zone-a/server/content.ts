@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import type { DiseaseProfile } from "@hk/contracts";
-import { DiseasePassage, ExampleQuestion, ExampleQuestionSet, type PassageTopic } from "../contracts.js";
+import { DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic } from "../contracts.js";
 
 /** data/clinical at the repository root. */
 export const DEFAULT_CLINICAL_ROOT = fileURLToPath(new URL("../../../data/clinical/", import.meta.url));
@@ -12,6 +12,8 @@ export const DEFAULT_CLINICAL_ROOT = fileURLToPath(new URL("../../../data/clinic
 export interface ClinicalContent {
   passages: DiseasePassage[];
   examples: ExampleQuestion[];
+  /** Reviewed side-effect questions per treatment (empty when none are loaded). */
+  sideEffects?: SideEffectSet[];
 }
 
 export interface LoadOptions {
@@ -50,7 +52,14 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT, reviewedOnly
     if (seen.has(id)) throw new Error(`duplicate clinical id: ${id}`);
     seen.add(id);
   }
-  return { passages, examples };
+  const sideEffects = yamlFiles(join(root, "scales"), "side-effects-")
+    .map((f) => parseFile(f, SideEffectSet))
+    .filter((s) => keep(s.status));
+  for (const id of sideEffects.flatMap((s) => s.questions.map((q) => q.id))) {
+    if (seen.has(id)) throw new Error(`duplicate clinical id: ${id}`);
+    seen.add(id);
+  }
+  return { passages, examples, sideEffects };
 }
 
 /** Passages for any of the patient's diseases, optionally limited to some topics. */

@@ -415,3 +415,34 @@ describe("zone A glucose", () => {
     expect(overview.summary.points.map((p: { text_fr: string }) => p.text_fr)).toContainEqual(expect.stringContaining("Glycémie après repas : 2 mesure(s)"));
   });
 });
+
+describe("zone A side-effect catalogue", () => {
+  it("doctor adds reviewed questions by id; they are asked only while the module is on", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+
+    const catalog = (await app.inject({ url: "/zone-a/side-effect-catalog", headers: { authorization: doctor } })).json<{ id: string; questions: { id: string; text_fr: string }[] }[]>();
+    expect(catalog.map((c) => c.id)).toContain("side-effects-methotrexate");
+    const add = (catalogIds: string[]) =>
+      app.inject({ method: "POST", url: `/zone-a/patients/${patientId}/questions/from-catalog`, headers: { authorization: doctor }, payload: { catalogIds, target: "daily-checkin" } });
+    const added = await add(["se-mtx-bouche", "se-mtx-fievre"]);
+    expect(added.statusCode).toBe(201);
+    expect(added.json<DoctorQuestion[]>().map((d) => [d.catalogId, d.question.text.fr])).toEqual([
+      ["se-mtx-bouche", "Avez-vous des aphtes ou des plaies dans la bouche ?"],
+      ["se-mtx-fievre", "Avez-vous eu de la fièvre ou des signes d'infection ?"],
+    ]);
+    expect((await add(["se-mtx-bouche"])).json()).toEqual([]); // not twice
+    expect((await add(["invented"])).statusCode).toBe(400);
+
+    const off = await fillIn(app, patient, "daily-checkin");
+    expect(off.items.some((i) => i.question.origin === "doctor")).toBe(false);
+    await setModules(t.db, patientId, ["a.daily-checkin", "a.side-effect-questions"]);
+    const on = await fillIn(app, patient, "daily-checkin");
+    expect(on.items.filter((i) => i.question.origin === "doctor")).toHaveLength(2);
+  });
+});

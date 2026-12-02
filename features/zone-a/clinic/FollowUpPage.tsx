@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ClinicPageProps } from "@hk/ui";
-import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type TemplateId } from "../contracts.js";
+import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type SideEffectSet, type TemplateId } from "../contracts.js";
 import { showAnswer } from "../patient/format.js";
 import { SummaryView } from "./SummaryView.js";
 
@@ -55,6 +55,10 @@ export function makeFollowUpPage(templateId: TemplateId) {
     const [once, setOnce] = useState(false);
     const [summary, setSummary] = useState<string[] | null>(null);
 
+    const [catalog, setCatalog] = useState<SideEffectSet[]>([]);
+    const [treatment, setTreatment] = useState("");
+    const [picked, setPicked] = useState<string[]>([]);
+    const sideEffectsOn = patient.enabledModules.includes("a.side-effect-questions");
     const [live, setLive] = useState(false);
     const [fresh, setFresh] = useState<string | null>(null);
 
@@ -65,6 +69,21 @@ export function makeFollowUpPage(templateId: TemplateId) {
     const loadQuestions = useCallback(() => {
       api.get<DoctorQuestion[]>(`/zone-a/patients/${pid}/questions`).then((all) => setQuestions(all.filter((q) => q.target === templateId)), () => undefined);
     }, [api, pid]);
+
+    useEffect(() => {
+      api.get<SideEffectSet[]>("/zone-a/side-effect-catalog").then(setCatalog, () => undefined);
+    }, [api]);
+
+    async function addFromCatalog() {
+      setError(null);
+      try {
+        await api.post(`/zone-a/patients/${pid}/questions/from-catalog`, { catalogIds: picked, target: templateId, once: false });
+        setPicked([]);
+        loadQuestions();
+      } catch {
+        setError("Ajout refusé.");
+      }
+    }
 
     useEffect(() => {
       loadAnswers();
@@ -117,11 +136,30 @@ export function makeFollowUpPage(templateId: TemplateId) {
         <ul>
           {questions.map((q) => (
             <li key={q.id}>
-              {q.question.text.fr} <span className="muted">({ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}{q.once ? ", une seule fois" : ""}{q.active ? "" : ", désactivée"})</span>{" "}
+              {q.question.text.fr} <span className="muted">({ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}{q.once ? ", une seule fois" : ""}{q.active ? "" : ", désactivée"}{q.catalogId ? ", liste des effets indésirables" : ""})</span>{" "}
               <button className="secondary" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
             </li>
           ))}
         </ul>
+        <h3>Ajouter depuis la liste des effets indésirables</h3>
+        {!sideEffectsOn && (
+          <p className="muted">Module « Questions sur les effets indésirables » désactivé pour ce patient : ces questions ne seront pas posées tant qu'il est désactivé.</p>
+        )}
+        <select value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
+          <option value="">Choisir un traitement…</option>
+          {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}{set.status === "draft" ? " (brouillon, à valider)" : ""}</option>)}
+        </select>
+        {catalog.find((set) => set.id === treatment)?.questions.map((q) => {
+          const has = questions.some((d) => d.catalogId === q.id && d.active);
+          return (
+            <label key={q.id} style={{ display: "block" }}>
+              <input type="checkbox" disabled={has} checked={has || picked.includes(q.id)} onChange={() => setPicked((cur) => (cur.includes(q.id) ? cur.filter((x) => x !== q.id) : [...cur, q.id]))} /> {q.text_fr}
+              {has && <span className="muted"> · déjà ajoutée</span>}
+            </label>
+          );
+        })}
+        {treatment && <p><button disabled={!picked.length} onClick={addFromCatalog}>Ajouter {picked.length || ""} question(s)</button></p>}
+
         <form onSubmit={add}>
           <label htmlFor={`q-${templateId}`}>Nouvelle question</label>
           <input id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />

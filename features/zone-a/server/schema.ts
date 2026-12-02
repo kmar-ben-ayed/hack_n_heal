@@ -14,6 +14,7 @@ export const doctorQuestions = zoneA.table(
     once: boolean("once").notNull(),
     question: jsonb("question").$type<QuestionContent>().notNull(),
     active: boolean("active").notNull().default(true),
+    catalogId: text("catalog_id"),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
   },

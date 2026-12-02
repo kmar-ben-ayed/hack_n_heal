@@ -1,0 +1,19 @@
+id: side-effects-hydroxychloroquine
+source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : HAS, PNDS Lupus systémique (surveillance de l'hydroxychloroquine)"
+status: draft
+reviewed_by: null
+languages: [fr]
+treatment_fr: "Hydroxychloroquine"
+questions:
+  - id: se-hcq-vue
+    topic: signes-associes
+    text_fr: "Avez-vous remarqué un changement de votre vue (vision floue, difficulté à lire) ?"
+    answer: { type: yes-no }
+  - id: se-hcq-digestif
+    topic: signes-associes
+    text_fr: "Avez-vous eu des nausées ou des troubles digestifs ?"
+    answer: { type: yes-no }
+  - id: se-hcq-peau
+    topic: signes-associes
+    text_fr: "Avez-vous remarqué des plaques ou des démangeaisons sur la peau ?"
+    answer: { type: yes-no }

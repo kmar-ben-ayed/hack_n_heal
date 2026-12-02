@@ -26,7 +26,7 @@ describe("clinical content in data/clinical", () => {
 
   it("drops drafts in the demo build", () => {
     // Every sample is a draft today, so the reviewed-only build has no content yet.
-    expect(loadClinicalContent({ reviewedOnly: true })).toEqual({ passages: [], examples: [] });
+    expect(loadClinicalContent({ reviewedOnly: true })).toEqual({ passages: [], examples: [], sideEffects: [] });
   });
 });
 

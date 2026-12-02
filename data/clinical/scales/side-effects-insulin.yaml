@@ -1,0 +1,25 @@
+id: side-effects-insulin
+source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : ADA, Standards of Care in Diabetes 2026 (hypoglycémie, lipohypertrophie)"
+status: draft
+reviewed_by: null
+languages: [fr]
+treatment_fr: "Insuline"
+questions:
+  - id: se-insuline-malaise
+    topic: signes-associes
+    text_fr: "Avez-vous eu des tremblements, des sueurs ou une faim soudaine depuis votre dernière réponse ?"
+    answer: { type: yes-no }
+  - id: se-insuline-bosses
+    topic: douleur-siege
+    text_fr: "Sentez-vous des bosses ou une peau plus dure aux endroits où vous faites l'injection ?"
+    answer: { type: yes-no }
+  - id: se-insuline-site
+    topic: autres
+    text_fr: "Où avez-vous fait vos injections ces derniers jours ?"
+    answer:
+      type: multi
+      options:
+        - { id: ventre, label: { fr: "Ventre" } }
+        - { id: cuisses, label: { fr: "Cuisses" } }
+        - { id: bras, label: { fr: "Bras" } }
+        - { id: fesses, label: { fr: "Fesses" } }
