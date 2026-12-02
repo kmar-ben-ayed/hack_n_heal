@@ -4,7 +4,7 @@ import type { ModuleId, PatientId } from "@hk/contracts";
 import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { doctors, type Db } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
-import type { DoctorQuestion, NextQuestionResponse, Question, ResponseItem, ZoneAlert } from "../contracts.js";
+import type { DoctorQuestion, NextQuestionResponse, PatientQuestion, Question, ResponseItem, ZoneAlert } from "../contracts.js";
 import { makeEntry } from "@hk/journal";
 import type { QuestionGenerator } from "../server/engine.js";
 import { createZoneARouter, LiveBus, migrateZoneA, type HistoryItem } from "../server/index.js";
@@ -325,5 +325,59 @@ describe("zone A crisis safety net", () => {
     await services.journal.append(makeEntry({ patientId, zone: "zone-a", type: "a.questionnaire-response", payload: r }));
     const list = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
     expect(list.map((a) => [a.level, a.shownToPatient])).toEqual([[3, false]]);
+  });
+});
+
+describe("zone A question for my doctor", () => {
+  it("patient asks, doctor sees it live, answers in writing or at the appointment, patient sees the answer", async () => {
+    const live = new LiveBus();
+    const events: string[] = [];
+    live.subscribe(patientId, (e) => events.push(e.type));
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.doctor-question"]);
+    await t.db.insert(doctors).values({ id: otherDoctorId, displayName: "Autre" });
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null, live })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    const other = `Bearer ${(await createSession(t.db, "doctor", otherDoctorId)).token}`;
+    const ask = (text: string) => app.inject({ method: "POST", url: "/zone-a/questions", headers: { authorization: patient }, payload: { text } });
+
+    const q1 = await ask("Puis-je faire du sport avec mon traitement ?");
+    expect(q1.statusCode).toBe(201);
+    expect(q1.json().safety).toBeUndefined();
+    await ask("Faut-il refaire la prise de sang ?");
+    expect(events.filter((e) => e === "patient-question")).toHaveLength(2);
+    expect((await ask("   ")).statusCode).toBe(400);
+
+    const list = (await app.inject({ url: `/zone-a/patients/${patientId}/patient-questions`, headers: { authorization: doctor } })).json<PatientQuestion[]>();
+    expect(list.map((q) => q.text)).toEqual(["Faut-il refaire la prise de sang ?", "Puis-je faire du sport avec mon traitement ?"]);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/patient-questions`, headers: { authorization: other } })).statusCode).toBe(404);
+
+    const [second, first] = list;
+    await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/patient-questions/${first!.entryId}/answer`, headers: { authorization: doctor }, payload: { reply: "Oui, de la marche 30 minutes." } });
+    await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/patient-questions/${second!.entryId}/answer`, headers: { authorization: doctor }, payload: {} });
+
+    const mine = (await app.inject({ url: "/zone-a/questions", headers: { authorization: patient } })).json<PatientQuestion[]>();
+    expect(mine.find((q) => q.entryId === first!.entryId)).toMatchObject({ reply: "Oui, de la marche 30 minutes." });
+    expect(mine.find((q) => q.entryId === second!.entryId)).toMatchObject({ reply: null });
+    expect(mine.every((q) => q.answeredAt)).toBe(true);
+  });
+
+  it("needs the module, and crisis wording in a question raises the level 3 alert", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    expect((await app.inject({ method: "POST", url: "/zone-a/questions", headers: { authorization: patient }, payload: { text: "Bonjour" } })).statusCode).toBe(403);
+    await setModules(t.db, patientId, ["a.doctor-question"]);
+    const r = await app.inject({ method: "POST", url: "/zone-a/questions", headers: { authorization: patient }, payload: { text: "je veux en finir" } });
+    expect(r.json().safety).toEqual({ level: 3, messageKey: "safety.emergency-call-190" });
+    const alertsList = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
+    expect(alertsList).toMatchObject([{ level: 3, excerpt: "je veux en finir", shownToPatient: true }]);
   });
 });

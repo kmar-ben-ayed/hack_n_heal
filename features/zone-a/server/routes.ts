@@ -6,7 +6,10 @@ import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
 import { evaluate } from "@hk/safety";
 import {
+  AnswerQuestionInput,
   DoctorQuestion,
+  PatientQuestionInput,
+  type PatientQuestion,
   DoctorQuestionInput,
   LastVisitInput,
   NextQuestionRequest,
@@ -26,14 +29,17 @@ import { LiveBus, streamEvents } from "./live.js";
 import { migrateZoneA } from "./migrate.js";
 import { createNemotronGenerator } from "./nemotron.js";
 import { nvidiaClientFromEnv } from "./nvidia.js";
-import { CRISIS_RULE, crisisCandidate, crisisInResponse } from "../safety/crisis.js";
-import { alerts, doctorQuestions, patientVisits, responseSummaries } from "./schema.js";
+import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js";
+import { alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
 import { loadBannedPhrases } from "./wording.js";
 
 export const RESPONSE_ENTRY_TYPE = "a.questionnaire-response";
+export const QUESTION_ENTRY_TYPE = "a.doctor-question";
+/** Module the doctor switches on for "Question pour mon médecin". */
+export const QUESTION_MODULE: ModuleId = "a.doctor-question";
 
 /** Which module the doctor must switch on for each questionnaire. */
 export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
@@ -170,8 +176,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
      * Crisis wording in a submission: core/safety decides the level (3), the alert is stored once per
      * submission and the doctor's screens are told at once. Returns what the patient must see.
      */
-    async function raiseCrisisAlerts(patientId: string, item: HistoryItem, shownToPatient = false): Promise<SubmitSafety | null> {
-      const matches = crisisInResponse(item.response);
+    const responseTexts = (r: QuestionnaireResponse) => r.items.flatMap((i) => (typeof i.value === "string" ? [i.value] : []));
+
+    async function raiseCrisisAlerts(patientId: string, item: { entryId: string; submittedAt: string; texts: string[] }, shownToPatient = false): Promise<SubmitSafety | null> {
+      const matches = crisisInTexts(item.texts);
       if (!matches.length) return null;
       const decision = evaluate(crisisCandidate(patientId as never, item.entryId), CRISIS_RULE);
       const inserted = await s.db
@@ -198,9 +206,29 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     /** The patient's alerts, newest first. Older submissions are checked too (back-fill). */
     async function alertsFor(patientId: string): Promise<ZoneAlert[]> {
-      for (const h of await history(patientId)) if (crisisInResponse(h.response).length) await raiseCrisisAlerts(patientId, h);
+      for (const h of await history(patientId)) {
+        const texts = responseTexts(h.response);
+        if (crisisInTexts(texts).length) await raiseCrisisAlerts(patientId, { ...h, texts });
+      }
+      for (const q of await patientQuestions(patientId))
+        if (crisisInTexts([q.text]).length) await raiseCrisisAlerts(patientId, { entryId: q.entryId, submittedAt: q.askedAt, texts: [q.text] });
       const rows = await s.db.select().from(alerts).where(eq(alerts.patientId, patientId));
       return rows.map(toAlert).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    /** The patient's questions for the doctor with their answers, newest first. */
+    async function patientQuestions(patientId: string): Promise<PatientQuestion[]> {
+      const [entries, answers] = await Promise.all([
+        s.journal.list({ patientId: patientId as never, types: [QUESTION_ENTRY_TYPE] }),
+        s.db.select().from(questionAnswers).where(eq(questionAnswers.patientId, patientId)),
+      ]);
+      const byEntry = new Map(answers.map((a) => [a.entryId, a]));
+      return entries
+        .map((e) => {
+          const a = byEntry.get(e.id);
+          return { entryId: e.id, text: PatientQuestionInput.parse(e.payload).text, askedAt: e.submittedAt, answeredAt: a?.answeredAt.toISOString() ?? null, reply: a?.reply ?? null };
+        })
+        .reverse();
     }
 
     async function lastVisit(patientId: string): Promise<string | null> {
@@ -309,7 +337,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       live.publish(ctx.patient.id, { type: "response", data: { templateId, entryId: entry.id } });
       writeSummary(ctx, { entryId: entry.id, submittedAt: entry.submittedAt, response });
       // The app shows 190 as soon as the patient types the words, and again with this answer.
-      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, response }, true);
+      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: responseTexts(response) }, true);
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
     });
@@ -323,6 +351,22 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
 
+    // ---------------------------------------------------------------- "Question pour mon médecin"
+
+    /** The patient asks their doctor something; crisis wording raises the usual level 3 alert. */
+    app.post("/questions", patientOnly, async (req, reply) => {
+      const { text } = PatientQuestionInput.parse(req.body);
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      if (!ctx.enabledModules.includes(QUESTION_MODULE)) return reply.code(403).send({ error: "module-disabled" });
+      const entry = await s.journal.append(makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: QUESTION_ENTRY_TYPE, payload: { text } }, now));
+      live.publish(ctx.patient.id, { type: "patient-question", data: { entryId: entry.id } });
+      const safety = await raiseCrisisAlerts(ctx.patient.id, { entryId: entry.id, submittedAt: entry.submittedAt, texts: [text] }, true);
+      return reply.code(201).send({ entryId: entry.id, askedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
+    });
+
+    app.get("/questions", patientOnly, async (req) => patientQuestions((await s.currentPatient(req))!.patient.id));
+
     // ---------------------------------------------------------------- doctor
 
     const PatientParams = z.object({ patientId: z.string() });
@@ -331,6 +375,25 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       return p ? historyForDoctor(p) : reply.code(404).send({ error: "not-found" });
+    });
+
+    app.get("/patients/:patientId/patient-questions", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? patientQuestions(p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The doctor answers in writing, or marks the question handled at the consultation (no reply). */
+    app.put("/patients/:patientId/patient-questions/:entryId/answer", doctorOnly, async (req, reply) => {
+      const { patientId, entryId } = PatientParams.extend({ entryId: z.string().uuid() }).parse(req.params);
+      const body = AnswerQuestionInput.parse(req.body ?? {});
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      if (!(await patientQuestions(p.patient.id)).some((q) => q.entryId === entryId)) return reply.code(404).send({ error: "not-found" });
+      const values = { entryId, patientId: p.patient.id, reply: body.reply || null, answeredAt: now(), answeredBy: req.session!.subjectId };
+      await s.db.insert(questionAnswers).values(values).onConflictDoUpdate({ target: questionAnswers.entryId, set: { reply: values.reply, answeredAt: values.answeredAt, answeredBy: values.answeredBy } });
+      live.publish(p.patient.id, { type: "patient-question", data: { entryId } });
+      return (await patientQuestions(p.patient.id)).find((q) => q.entryId === entryId);
     });
 
     /** The patient's alerts (crisis wording...), newest first. */

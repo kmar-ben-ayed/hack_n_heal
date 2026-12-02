@@ -42,7 +42,16 @@
     "a.queued": "Pas de connexion pour l'instant. Vos réponses sont gardées sur ce téléphone et seront envoyées automatiquement à votre médecin.",
     "a.crisis.title": "Vous n'êtes pas seul face à cela.",
     "a.crisis.body": "Si vous pensez à vous faire du mal ou si vous êtes en danger, appelez le 190 (SAMU) maintenant, ou demandez à un proche de rester avec vous. Votre médecin sera prévenu dès l'envoi de vos réponses.",
-    "a.crisis.call": "Appeler le 190"
+    "a.crisis.call": "Appeler le 190",
+    "a.doctor-question.title": "Question pour mon médecin",
+    "a.doctor-question.placeholder": "Écrivez votre question. Votre médecin la verra avant votre prochain rendez-vous.",
+    "a.doctor-question.send": "Envoyer la question",
+    "a.doctor-question.sent": "Question envoyée à votre médecin.",
+    "a.doctor-question.mine": "Mes questions",
+    "a.doctor-question.waiting": "En attente de réponse",
+    "a.doctor-question.handled": "Vue par votre médecin (réponse au rendez-vous)",
+    "a.doctor-question.reply": "Réponse de votre médecin",
+    "a.doctor-question.not-urgent": "Ce n'est pas un service d'urgence : en cas d'urgence, appelez le 190 (SAMU)."
   },
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -86,7 +95,16 @@
     "a.queued": "لا يوجد اتصال حاليًا. إجاباتك محفوظة على هذا الهاتف وسيتم إرسالها تلقائيًا إلى طبيبك.",
     "a.crisis.title": "لست وحدك في مواجهة هذا.",
     "a.crisis.body": "إذا كنت تفكر في إيذاء نفسك أو كنت في خطر، اتصل بالرقم 190 (SAMU) الآن، أو اطلب من شخص قريب أن يبقى معك. سيتم إعلام طبيبك عند إرسال إجاباتك.",
-    "a.crisis.call": "اتصل بالرقم 190"
+    "a.crisis.call": "اتصل بالرقم 190",
+    "a.doctor-question.title": "سؤال لطبيبي",
+    "a.doctor-question.placeholder": "اكتب سؤالك. سيراه طبيبك قبل موعدك القادم.",
+    "a.doctor-question.send": "إرسال السؤال",
+    "a.doctor-question.sent": "تم إرسال السؤال إلى طبيبك.",
+    "a.doctor-question.mine": "أسئلتي",
+    "a.doctor-question.waiting": "في انتظار الرد",
+    "a.doctor-question.handled": "اطلع عليه طبيبك (الرد في الموعد)",
+    "a.doctor-question.reply": "رد طبيبك",
+    "a.doctor-question.not-urgent": "هذه ليست خدمة طوارئ: في حالة الطوارئ، اتصل بالرقم 190 (SAMU)."
   },
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -130,6 +148,15 @@
     "a.queued": "ما فماش كونكسيون توّا. إجاباتك محفوظة في التليفون وباش تتبعث وحدها لطبيبك.",
     "a.crisis.title": "إنتي موش وحدك.",
     "a.crisis.body": "كان تخمم باش تضر روحك ولا إنتي في خطر، اطلب 190 (SAMU) توّا، ولا قول لحد قريب منك يقعد معاك. طبيبك باش يتعلم كيف تبعث إجاباتك.",
-    "a.crisis.call": "اطلب 190"
+    "a.crisis.call": "اطلب 190",
+    "a.doctor-question.title": "سؤال لطبيبي",
+    "a.doctor-question.placeholder": "اكتب سؤالك. طبيبك باش يشوفو قبل الموعد الجاي.",
+    "a.doctor-question.send": "ابعث السؤال",
+    "a.doctor-question.sent": "السؤال تبعث لطبيبك.",
+    "a.doctor-question.mine": "أسئلتي",
+    "a.doctor-question.waiting": "يستنى في الجواب",
+    "a.doctor-question.handled": "طبيبك شافو (الجواب في الموعد)",
+    "a.doctor-question.reply": "جواب طبيبك",
+    "a.doctor-question.not-urgent": "هذا موش خدمة استعجالي: كان فما حالة مستعجلة، اطلب 190 (SAMU)."
   }
 }
