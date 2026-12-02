@@ -37,11 +37,12 @@ import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseRe
 import { glucoseFacts } from "./glucoseSummary.js";
 import { computeProgress, progressReport, renderProgress, type ProgressReport } from "./progress.js";
 import { analyze, buildFacts, type AnalysisReport } from "./analysis.js";
+import { AI_CALLS_PER_PATIENT_PER_HOUR, aiEnabled, HourlyLimit, signingKey, signQuestion, verifyQuestion } from "./privacy.js";
 import { RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./raRules.js";
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
-import { alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries, thresholdRules } from "./schema.js";
+import { accessLog, alerts, doctorQuestions, patientVisits, questionAnswers, responseSummaries, thresholdRules } from "./schema.js";
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -100,7 +101,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter {
   const content = opts.content ?? loadClinicalContent({ reviewedOnly: process.env.ZONE_A_REVIEWED_ONLY === "1" });
   const banned = opts.banned ?? loadBannedPhrases();
-  const client = opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined ? nvidiaClientFromEnv() : undefined;
+  // ZONE_A_AI=off turns every external AI call off (questions, translation, summaries, analysis).
+  const client = aiEnabled() && (opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined) ? nvidiaClientFromEnv() : undefined;
+  const signing = signingKey();
+  const aiLimit = new HourlyLimit(AI_CALLS_PER_PATIENT_PER_HOUR);
   const rawGenerator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
   const rawTranslator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
   // Caches: same situation -> same AI question instantly; each string translated once.
@@ -127,12 +131,52 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
   return (s: ZoneServices) => async (app) => {
     await migrateZoneA(s.db);
+    if (!signing.fromEnv) app.log.warn({ zone: "zone-a" }, "ZONE_A_SECRET not set: AI questions are signed with a key derived from DATABASE_URL (set ZONE_A_SECRET in production)");
+    if (!aiEnabled()) app.log.info({ zone: "zone-a" }, "ZONE_A_AI=off: no external AI call");
 
     app.setErrorHandler((err, _req, reply) => {
       if (err instanceof ZodError) return reply.code(400).send({ error: "invalid-request", detail: err.issues });
       app.log.error(err);
       return reply.code(500).send({ error: "internal" });
     });
+
+    // Access log: each doctor read of a patient's data is recorded (grouped per 10 minutes, as live
+    // screens refetch often). Only successful reads by the patient's own doctor reach this hook.
+    const ACCESS_WHAT: Record<string, string> = {
+      responses: "réponses aux questionnaires",
+      overview: "résumé depuis le rendez-vous",
+      progress: "évolution",
+      analysis: "aide à l'analyse",
+      glucose: "glycémies",
+      "patient-questions": "questions au médecin",
+      alerts: "alertes",
+    };
+    const lastLogged = new Map<string, number>();
+    app.addHook("onResponse", async (req, reply) => {
+      const m = req.method === "GET" && reply.statusCode === 200 ? req.url.match(/\/patients\/([0-9a-f-]{36})\/([a-z-]+)(?:\?|$)/) : null;
+      if (!m || req.session?.role !== "doctor" || !ACCESS_WHAT[m[2]!]) return;
+      const key = `${req.session.subjectId}|${m[1]}|${m[2]}`;
+      const t = now().getTime();
+      if (t - (lastLogged.get(key) ?? 0) < 10 * 60_000) return;
+      lastLogged.set(key, t);
+      await s.db
+        .insert(accessLog)
+        .values({ id: globalThis.crypto.randomUUID(), patientId: m[1]!, doctorId: req.session.subjectId, what: ACCESS_WHAT[m[2]!]!, at: now() })
+        .catch((e) => app.log.error(e));
+    });
+    /** One entry per visit: reads by the same doctor less than 10 minutes apart are grouped. Newest first. */
+    async function accessOf(patientId: string) {
+      const rows = (await s.db.select().from(accessLog).where(eq(accessLog.patientId, patientId))).sort((a, b) => a.at.getTime() - b.at.getTime());
+      const visits: { at: string; doctorId: string; what: string[]; last: number }[] = [];
+      for (const r of rows) {
+        const v = visits.at(-1);
+        if (v && v.doctorId === r.doctorId && r.at.getTime() - v.last < 10 * 60_000) {
+          if (!v.what.includes(r.what)) v.what.push(r.what);
+          v.last = r.at.getTime();
+        } else visits.push({ at: r.at.toISOString(), doctorId: r.doctorId, what: [r.what], last: r.at.getTime() });
+      }
+      return visits.reverse().slice(0, 100).map((v) => ({ at: v.at, what: v.what.join(", "), byOwnDoctor: true }));
+    }
 
     const patientOnly = { preHandler: s.requirePatient };
     const doctorOnly = { preHandler: s.requireDoctor };
@@ -355,6 +399,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         } else if (q.origin === "doctor") {
           const ref = dqs.find((d) => d.id === q.doctorQuestionId);
           if (!ref || !same(ref.question.text.fr, q.text.fr) || !same(ref.question.answer, q.answer)) return `unknown doctor question ${q.doctorQuestionId}`;
+        } else if (!verifyQuestion(signing.key, q)) {
+          return `AI question ${q.id} was not issued by this server`;
         } else if (!q.ai.passageIds.every((id) => passageIds.has(id)) || !q.ai.exampleIds.every((id) => exampleIds.has(id))) {
           return `AI question ${q.id} cites unknown content`;
         }
@@ -378,8 +424,11 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const ctx = await patientFor(req, reply, templateId);
       if (!ctx) return;
       const { patient } = ctx;
+      // Per-patient cap on AI calls: past it, the questionnaire goes on with static questions only.
+      const allowAi = generator && aiLimit.take(patient.id);
+      if (generator && !allowAi) req.log.warn({ zone: "zone-a" }, "AI call limit reached for a patient");
       const result = await nextQuestion(
-        { content, banned, generator, translator },
+        { content, banned, generator: allowAi ? generator : undefined, translator },
         {
           patient: { profiles: patient.profiles, ageBand: patient.ageBand, sex: patient.sex, locale: patient.locale },
           template: TEMPLATES[templateId],
@@ -389,6 +438,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         },
       );
       if (result.aiRejected) req.log.warn({ zone: "zone-a", aiRejected: result.aiRejected }, "AI question refused");
+      if (!result.response.done && result.response.question.origin === "ai")
+        return { done: false, question: { ...result.response.question, sig: signQuestion(signing.key, result.response.question) } };
       return result.response;
     });
 
@@ -467,6 +518,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     });
 
     app.get("/questions", patientOnly, async (req) => patientQuestions((await s.currentPatient(req))!.patient.id));
+
+    /** The patient sees when their doctor looked at their data, and what. */
+    app.get("/access-log", patientOnly, async (req) => accessOf((await s.currentPatient(req))!.patient.id));
 
     // ---------------------------------------------------------------- glucose readings
 
@@ -560,6 +614,13 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .values({ id, patientId: p.patient.id, metric, rule, setBy: req.session!.subjectId, updatedAt: now() })
         .onConflictDoUpdate({ target: thresholdRules.id, set: { rule, setBy: req.session!.subjectId, updatedAt: now() } });
       return rule;
+    });
+
+    /** The access log of a patient, for their doctor. */
+    app.get("/patients/:patientId/access-log", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      return p ? accessOf(p.patient.id) : reply.code(404).send({ error: "not-found" });
     });
 
     /** The patient's alerts (crisis wording...), newest first. */

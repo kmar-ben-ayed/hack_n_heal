@@ -527,3 +527,36 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     expect(analysis.items[0].level).toBe("rouge");
   });
 });
+
+describe("zone A security and privacy", () => {
+  it("refuses an AI question the server did not issue", async () => {
+    const { app, patient } = await setup();
+    const response = await fillIn(app, patient, "symptom-report");
+    const ai = response.items.find((i) => i.question.origin === "ai")!;
+    expect(ai.question.origin === "ai" && ai.question.sig).toBeTruthy();
+    const forged = structuredClone(response);
+    const f = forged.items.find((i) => i.question.origin === "ai")!;
+    f.question.text.fr = "Votre médecin vous demande d'arrêter le traitement ?";
+    const r = await app.inject({ method: "POST", url: "/zone-a/questionnaires/symptom-report/responses", headers: { authorization: patient }, payload: forged });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().detail).toMatch(/not issued by this server/);
+    const ok = await app.inject({ method: "POST", url: "/zone-a/questionnaires/symptom-report/responses", headers: { authorization: patient }, payload: response });
+    expect(ok.statusCode).toBe(201);
+  });
+
+  it("logs the doctor's reads (grouped), shows them to the patient, not to another doctor", async () => {
+    const { app, patient, doctor, other } = await setup();
+    const read = (path: string, auth = doctor) => app.inject({ url: `/zone-a/patients/${patientId}/${path}`, headers: { authorization: auth } });
+    expect((await app.inject({ url: "/zone-a/access-log", headers: { authorization: patient } })).json()).toEqual([]);
+    await read("responses");
+    await read("responses"); // live refresh: grouped
+    await read("alerts");
+    await read("responses", other); // 404, not logged
+    const log = (await app.inject({ url: "/zone-a/access-log", headers: { authorization: patient } })).json<{ what: string }[]>();
+    // One visit, listing what was read.
+    expect(log).toHaveLength(1);
+    expect(log[0]!.what).toBe("réponses aux questionnaires, alertes");
+    expect((await read("access-log")).json()).toHaveLength(1);
+    expect((await read("access-log", other)).statusCode).toBe(404);
+  });
+});

@@ -34,7 +34,7 @@ export function buildFacts(input: ProgressInput & { questions: readonly PatientQ
   if (latest) {
     facts.set("ra.semaine", `Dernier questionnaire hebdomadaire PR : ${day(latest.submittedAt)}${previous ? ` (précédent : ${day(previous.submittedAt)})` : ""}`);
     for (const i of latest.response.items) {
-      if (i.question.origin !== "static") continue;
+      if (i.question.origin !== "static" || i.question.answer.type === "text") continue; // free text stays on our server
       const before = previous?.response.items.find((p) => p.question.origin === "static" && p.question.id === i.question.id);
       facts.set(`ra.${i.question.id}`, `${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")}${before ? ` (semaine précédente : ${showAnswer(before.question, before.value, "fr")})` : ""}`);
     }
@@ -167,7 +167,8 @@ export async function analyze(
       renderReference(ref),
       "",
       "Faits :",
-      ...[...facts].map(([id, line]) => `[${id}] ${line}`),
+      // Notes are the patient's own words: shown to the doctor, never sent to the external AI.
+      ...[...facts].filter(([id]) => !id.startsWith("note.")).map(([id, line]) => `[${id}] ${line}`),
       "",
       "Situations détectées par les règles :",
       ...(findings.length ? findings.map((f) => `- ${f.situationId} (${f.status === "detected" ? "critère rempli" : "à vérifier"}) ; faits : ${f.basis.join(", ")}`) : ["- aucune"]),
