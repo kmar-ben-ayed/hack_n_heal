@@ -44,6 +44,9 @@ import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } fr
 import { alertCandidates } from "./summary.js";
 import { accessLog, alerts, doctorQuestions, patientVisits, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
 import { LAB_ENTRY_TYPE, LAB_MODULE, LabResultInput, RaSetup, type LabResult } from "../ra.js";
+import { scanLabReport, ScanInput, SCAN_MAX_BYTES } from "./labScan.js";
+
+export const LAB_SCANS_PER_PATIENT_PER_HOUR = 20;
 import { summarize, summaryTextFr } from "./summary.js";
 import { TEMPLATES } from "./templates.js";
 import { createNemotronTranslator, type Translator } from "./translate.js";
@@ -107,6 +110,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   const client = aiEnabled() && (opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined) ? nvidiaClientFromEnv() : undefined;
   const signing = signingKey();
   const aiLimit = new HourlyLimit(AI_CALLS_PER_PATIENT_PER_HOUR);
+  /** Reading a lab report is heavy (OCR): at most 20 documents per patient per hour. */
+  const scanLimit = new HourlyLimit(LAB_SCANS_PER_PATIENT_PER_HOUR);
   const rawGenerator = opts.generator === undefined ? (client ? createNemotronGenerator(client) : undefined) : (opts.generator ?? undefined);
   const rawTranslator = opts.translator === undefined ? (client ? createNemotronTranslator(client) : undefined) : (opts.translator ?? undefined);
   // Caches: same situation -> same AI question instantly; each string translated once.
@@ -584,6 +589,24 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     });
 
     app.get("/labs", patientOnly, async (req) => labResults((await s.currentPatient(req))!.patient.id));
+
+    /**
+     * Reads a lab report the patient attaches (PDF or photo) and proposes the values; nothing is saved.
+     * The file is read in memory and dropped: never stored, never sent out. Only the report lines naming
+     * one of our tests may go to the AI (labScan.ts).
+     */
+    app.post("/labs/scan", { ...patientOnly, bodyLimit: Math.ceil(SCAN_MAX_BYTES * 1.4) + 1024 }, async (req, reply) => {
+      const input = ScanInput.parse(req.body);
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      if (!ctx.enabledModules.includes(LAB_MODULE as never)) return reply.code(403).send({ error: "module-disabled" });
+      if (!scanLimit.take(ctx.patient.id)) return reply.code(429).send({ error: "too-many-scans" });
+      const allowAi = summarizer && aiLimit.take(ctx.patient.id);
+      return scanLabReport(
+        { summarizer: allowAi ? summarizer : undefined, today: now().toISOString().slice(0, 10), onRefused: (r) => req.log.warn({ zone: "zone-a", reason: r }, "lab scan") },
+        input,
+      );
+    });
 
     // ---------------------------------------------------------------- doctor
 

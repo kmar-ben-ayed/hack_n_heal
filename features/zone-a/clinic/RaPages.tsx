@@ -232,7 +232,10 @@ export function LabsPage({ patient, api }: ClinicPageProps) {
           <tbody>
             {data.results.map((r) => (
               <tr key={r.entryId}>
-                <td>{new Date(`${r.sampledOn}T12:00:00Z`).toLocaleDateString("fr-TN")}</td>
+                <td>
+                  {new Date(`${r.sampledOn}T12:00:00Z`).toLocaleDateString("fr-TN")}
+                  {r.source === "scan" && <span className="muted"> · lu sur le document joint, vérifié par le patient</span>}
+                </td>
                 {shown.map((f) => (
                   <td key={f} style={r[f] !== undefined && outside(f, r[f]!) ? { fontWeight: 700 } : undefined}>
                     {r[f] !== undefined ? fr(r[f]!) : "–"}

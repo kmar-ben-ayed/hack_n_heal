@@ -1,0 +1,28 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >> endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj
+4 0 obj << >>
+stream
+BT /F1 11 Tf
+50 800 Td (LABORATOIRE FICTIF D'ANALYSES - DONNEES SIMULEES) Tj
+0 -20 Td (Patient : Test Fictif) Tj
+0 -16 Td (N\351 le 12/03/1980) Tj
+0 -16 Td (Pr\351lev\351 le 28/11/2026 \340 08:15) Tj
+0 -30 Td (H\311MATOLOGIE) Tj
+0 -18 Td (Leucocytes) Tj 200 0 Td (3 400 /mm3) Tj 150 0 Td (4 000 - 10 000) Tj -350 0 Td
+0 -16 Td (H\351moglobine) Tj 200 0 Td (12,8 g/dl) Tj 150 0 Td (13 - 17) Tj -350 0 Td
+0 -16 Td (Plaquettes) Tj 200 0 Td (210 000 /mm3) Tj 150 0 Td (150 000 - 400 000) Tj -350 0 Td
+0 -16 Td (VS 1\350re heure) Tj 200 0 Td (32 mm) Tj 150 0 Td (< 20) Tj -350 0 Td
+0 -30 Td (BIOCHIMIE) Tj
+0 -18 Td (CRP) Tj 200 0 Td (18,4 mg/l) Tj 150 0 Td (< 5) Tj -350 0 Td
+0 -16 Td (TGO \(ASAT\)) Tj 200 0 Td (28 UI/L) Tj 150 0 Td (< 40) Tj -350 0 Td
+0 -16 Td (TGP \(ALAT\)) Tj 200 0 Td (52 UI/L) Tj 150 0 Td (< 40) Tj -350 0 Td
+0 -16 Td (Cr\351atinine) Tj 200 0 Td (9,5 mg/l) Tj 150 0 Td (6 - 12) Tj -350 0 Td
+0 -16 Td (Clairance de la cr\351atinine \(CKD-EPI\)) Tj 200 0 Td (95 ml/min) Tj -200 0 Td
+ET
+endstream
+endobj
+trailer << /Root 1 0 R >>
+%%EOF
