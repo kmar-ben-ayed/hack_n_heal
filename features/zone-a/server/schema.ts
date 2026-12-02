@@ -78,3 +78,15 @@ export const thresholdRules = zoneA.table("threshold_rules", {
   setBy: uuid("set_by").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
 });
+
+/**
+ * Who looked at a patient's zone A data, and when (medical secrecy, law 2004-63). Written by the API
+ * when a doctor reads it; the patient can see it. Live refreshes are grouped (one line per 10 minutes).
+ */
+export const accessLog = zoneA.table("access_log", {
+  id: uuid("id").primaryKey(),
+  patientId: uuid("patient_id").notNull(),
+  doctorId: uuid("doctor_id").notNull(),
+  what: text("what").notNull(),
+  at: timestamp("at", { withTimezone: true, precision: 3 }).notNull(),
+});

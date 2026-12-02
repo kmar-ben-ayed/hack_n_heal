@@ -12,6 +12,7 @@ import {
 import { examplesFor, passagesFor, type ClinicalContent } from "./content.js";
 import { localizeQuestion, type Translator } from "./translate.js";
 import { findBannedPhrases } from "./wording.js";
+import { EXTERNAL_TEXT_PLACEHOLDER } from "./privacy.js";
 
 /**
  * Zone A questionnaire engine. Stateless: the phone sends the answers so far, the engine returns
@@ -136,7 +137,8 @@ export function buildNemotronInput(content: ClinicalContent, req: EngineRequest)
     sex: patient.sex,
     locale: patient.locale,
     templateId: template.id,
-    history: items.map((i) => ({ topic: i.question.topic, text_fr: i.question.text.fr, value: i.value })),
+    // Free text may hold names or phone numbers: the external AI only learns that something was written.
+    history: items.map((i) => ({ topic: i.question.topic, text_fr: i.question.text.fr, value: i.question.answer.type === "text" && i.value !== null ? EXTERNAL_TEXT_PLACEHOLDER : i.value })),
     examples: examplesFor(content, patient.profiles),
     passages: passagesFor(content, patient.profiles),
   });

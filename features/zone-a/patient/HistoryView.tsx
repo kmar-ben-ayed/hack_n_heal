@@ -34,6 +34,10 @@ export function HistoryView({ api, patientId, templateId, locale, theme, rtl, re
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [error, setError] = useState(false);
   const cacheKey = `hk.zone-a.history.${patientId}`;
+  const [access, setAccess] = useState<{ what: string; at: string }[] | null>(null);
+  useEffect(() => {
+    api.get<{ what: string; at: string }[]>("/zone-a/access-log").then(setAccess, () => undefined);
+  }, [api, refreshKey]);
   useEffect(() => {
     let live = true;
     const mine = (all: HistoryItem[]) => all.filter((h) => h.response.templateId === templateId);
@@ -58,8 +62,20 @@ export function HistoryView({ api, patientId, templateId, locale, theme, rtl, re
   if (error && !items) return <Text style={[font, dir]}>{ta(locale, "a.error")}</Text>;
   if (!items) return <Text style={[font, dir]}>{ta(locale, "a.loading")}</Text>;
   if (!items.length) return <Text style={[font, styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>;
+  const accessBlock = access && (
+    <View style={{ marginTop: 8, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "#e3e6ec" }}>
+      <Text style={[font, { fontWeight: "600" }, dir]}>{ta(locale, "a.access.title")}</Text>
+      {access.length === 0 && <Text style={[styles.muted, dir]}>{ta(locale, "a.access.none")}</Text>}
+      {access.slice(0, 10).map((a, i) => (
+        <Text key={i} style={[styles.muted, dir]}>
+          {new Date(a.at).toLocaleString(locale === "fr" ? "fr-TN" : "ar-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {ta(locale, "a.access.doctor")} · {a.what}
+        </Text>
+      ))}
+    </View>
+  );
   return (
     <ScrollView>
+      {accessBlock}
       {items.map((h) => (
         <View key={h.entryId} style={{ marginBottom: 18, padding: 12, borderRadius: 10, backgroundColor: "#f4f6f9" }}>
           <Text style={[font, { fontWeight: "600" }, dir]}>{new Date(h.submittedAt).toLocaleString(locale === "fr" ? "fr-TN" : "ar-TN")}</Text>

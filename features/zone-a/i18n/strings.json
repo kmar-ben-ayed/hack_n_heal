@@ -81,7 +81,10 @@
     "a.safety.level2.body": "Cette valeur dépasse le seuil fixé par votre médecin. Contactez votre médecin aujourd'hui. Il a été prévenu. En cas de malaise, appelez le 190 (SAMU).",
     "a.ra-weekly.title": "Questionnaire hebdomadaire (polyarthrite)",
     "a.ra-weekly.open": "Faire le questionnaire de la semaine",
-    "a.ra-weekly.back": "Revenir au point du jour"
+    "a.ra-weekly.back": "Revenir au point du jour",
+    "a.access.title": "Qui a consulté mes données",
+    "a.access.none": "Personne n'a encore consulté vos réponses.",
+    "a.access.doctor": "votre médecin"
   },
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -164,7 +167,10 @@
     "a.safety.level2.body": "هذه القيمة تتجاوز الحد الذي حدده طبيبك. اتصل بطبيبك اليوم. تم إعلامه. في حالة الشعور بتوعك، اتصل بالرقم 190 (SAMU).",
     "a.ra-weekly.title": "الاستبيان الأسبوعي (التهاب المفاصل)",
     "a.ra-weekly.open": "ملء استبيان الأسبوع",
-    "a.ra-weekly.back": "العودة إلى حالة اليوم"
+    "a.ra-weekly.back": "العودة إلى حالة اليوم",
+    "a.access.title": "من اطلع على بياناتي",
+    "a.access.none": "لم يطلع أحد على إجاباتك بعد.",
+    "a.access.doctor": "طبيبك"
   },
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -247,6 +253,9 @@
     "a.safety.level2.body": "القيمة هذي فاتت الحد اللي حطو طبيبك. اتصل بطبيبك اليوم. هو تعلم. كان حسيت بروحك موش لاباس، اطلب 190 (SAMU).",
     "a.ra-weekly.title": "استبيان الجمعة (الروماتيزم)",
     "a.ra-weekly.open": "عمّر استبيان الجمعة",
-    "a.ra-weekly.back": "ارجع لحالة اليوم"
+    "a.ra-weekly.back": "ارجع لحالة اليوم",
+    "a.access.title": "شكون شاف المعطيات متاعي",
+    "a.access.none": "حتى حد ما شاف إجاباتك للتوة.",
+    "a.access.doctor": "طبيبك"
   }
 }

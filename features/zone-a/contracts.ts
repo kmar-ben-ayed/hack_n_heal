@@ -138,7 +138,8 @@ export type AiProvenance = z.infer<typeof AiProvenance>;
 export const Question = z.discriminatedUnion("origin", [
   QuestionContent.extend({ id: Slug, origin: z.literal("static") }),
   QuestionContent.extend({ id: z.string().uuid(), origin: z.literal("doctor"), doctorQuestionId: z.string().uuid() }),
-  QuestionContent.extend({ id: z.string().uuid(), origin: z.literal("ai"), ai: AiProvenance }),
+  // sig: the server's signature (privacy.ts), checked on submit so a forged AI question is refused.
+  QuestionContent.extend({ id: z.string().uuid(), origin: z.literal("ai"), ai: AiProvenance, sig: z.string().max(100).optional() }),
 ]);
 export type Question = z.infer<typeof Question>;
 
@@ -198,6 +199,9 @@ export type DoctorQuestionInput = z.infer<typeof DoctorQuestionInput>;
 // Answers: one completed questionnaire = one journal entry "a.questionnaire-response"
 // ---------------------------------------------------------------------------------------------------
 
+/** No questionnaire has more questions than this (static + doctor + AI + closing): larger requests are refused. */
+export const MAX_ITEMS = 60;
+
 export const ResponseItem = z
   .object({
     /** Full copy of the question as shown, so history stays exact even if a question changes later. */
@@ -215,7 +219,7 @@ export const QuestionnaireResponse = z
     sessionId: z.string().uuid(),
     startedAt: z.string().datetime(),
     completedAt: z.string().datetime(),
-    items: z.array(ResponseItem).min(1),
+    items: z.array(ResponseItem).min(1).max(MAX_ITEMS),
   })
   .superRefine((r, ctx) => {
     if (r.completedAt < r.startedAt) ctx.addIssue({ code: "custom", message: "completedAt before startedAt", path: ["completedAt"] });
@@ -238,7 +242,7 @@ export const QuestionnaireDraft = z.object({
   sessionId: z.string().uuid(),
   startedAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  items: z.array(ResponseItem),
+  items: z.array(ResponseItem).max(MAX_ITEMS),
   /** The question on screen when the patient left, if any. */
   pending: Question.optional(),
 });
@@ -252,7 +256,7 @@ export type QuestionnaireDraft = z.infer<typeof QuestionnaireDraft>;
 export const NextQuestionRequest = z.object({
   templateId: TemplateId,
   sessionId: z.string().uuid(),
-  items: z.array(ResponseItem),
+  items: z.array(ResponseItem).max(MAX_ITEMS),
 });
 export type NextQuestionRequest = z.infer<typeof NextQuestionRequest>;
 
