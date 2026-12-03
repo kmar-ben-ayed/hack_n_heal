@@ -61,13 +61,13 @@ function Overview_({ patient, api }: ClinicPageProps) {
       </p>
       <p>
         <label htmlFor={`visit-${pid}`}>Date du dernier rendez-vous</label>{" "}
-        <input id={`visit-${pid}`} type="date" value={visitDate} max={toInputDate(new Date().toISOString())} onChange={(e) => setVisitDate(e.target.value)} />{" "}
-        <button className="secondary" disabled={!visitDate} onClick={() => saveVisit(new Date(`${visitDate}T00:00:00`).toISOString())}>
+        <input className="input" style={{ width: "auto" }} id={`visit-${pid}`} type="date" value={visitDate} max={toInputDate(new Date().toISOString())} onChange={(e) => setVisitDate(e.target.value)} />{" "}
+        <button className="btn btn-secondary btn-sm" disabled={!visitDate} onClick={() => saveVisit(new Date(`${visitDate}T00:00:00`).toISOString())}>
           Enregistrer
         </button>{" "}
-        <button onClick={() => saveVisit(new Date().toISOString())}>Consultation aujourd'hui</button>
+        <button className="btn btn-sm" onClick={() => saveVisit(new Date().toISOString())}>Consultation aujourd'hui</button>
       </p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
       <AnalysisPanel api={api} patientId={pid} />
       <ProgressPanel api={api} patientId={pid} />
       <h3>Résumé des réponses</h3>

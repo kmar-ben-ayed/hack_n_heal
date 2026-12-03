@@ -155,7 +155,7 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
           {questions.map((q) => (
             <li key={q.id}>
               {q.question.text.fr} <span className="muted">({ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}{q.once ? ", une seule fois" : ""}{q.active ? "" : ", désactivée"}{q.catalogId ? ", liste des effets indésirables" : ""})</span>{" "}
-              <button className="secondary" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
+              <button className="btn btn-secondary btn-sm" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
             </li>
           ))}
         </ul>
@@ -163,7 +163,7 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
         {!sideEffectsOn && (
           <p className="muted">Module « Questions sur les effets indésirables » désactivé pour ce patient : ces questions ne seront pas posées tant qu'il est désactivé.</p>
         )}
-        <select value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
+        <select className="input" style={{ width: "auto" }} value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
           <option value="">Choisir un traitement…</option>
           {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}</option>)}
         </select>
@@ -176,27 +176,27 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
             </label>
           );
         })}
-        {treatment && <p><button disabled={!picked.length} onClick={addFromCatalog}>Ajouter {picked.length || ""} question(s)</button></p>}
+        {treatment && <p><button className="btn btn-sm" disabled={!picked.length} onClick={addFromCatalog}>Ajouter {picked.length || ""} question(s)</button></p>}
 
         <form onSubmit={add}>
           <label htmlFor={`q-${templateId}`}>Nouvelle question</label>
-          <input id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />
+          <input className="input" id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />
           <label htmlFor={`t-${templateId}`}>Type de réponse</label>
-          <select id={`t-${templateId}`} value={type} onChange={(e) => setType(e.target.value as EditableType)}>
+          <select className="input" style={{ width: "auto" }} id={`t-${templateId}`} value={type} onChange={(e) => setType(e.target.value as EditableType)}>
             {(Object.keys(ANSWER_TYPES) as EditableType[]).map((t) => <option key={t} value={t}>{ANSWER_TYPES[t]}</option>)}
           </select>
           {(type === "single" || type === "multi") && (
             <>
               <label htmlFor={`o-${templateId}`}>Choix (un par ligne)</label>
-              <textarea id={`o-${templateId}`} value={options} onChange={(e) => setOptions(e.target.value)} rows={4} />
+              <textarea className="input" id={`o-${templateId}`} value={options} onChange={(e) => setOptions(e.target.value)} rows={4} />
             </>
           )}
           <label><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Poser une seule fois</label>
-          <p><button type="submit">Ajouter</button></p>
+          <p><button className="btn btn-sm" type="submit">Ajouter</button></p>
         </form>
 
         <h3>Réponses du patient</h3>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="field-error">{error}</p>}
         {!history && !error && <p className="muted">Chargement…</p>}
         {history?.length === 0 && <p className="muted">Pas encore de réponse.</p>}
         {history?.map((h) => (
@@ -205,7 +205,7 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
               {new Date(h.submittedAt).toLocaleString("fr-TN")} {h.entryId === fresh && <strong>· nouveau</strong>}
             </summary>
             <SummaryView summary={h.summary} />
-            <table>
+            <table className="table">
               <tbody>
                 {h.response.items.map((i) => (
                   <tr key={i.question.id}>
@@ -262,8 +262,8 @@ function PhotoView({ api, patientId, photoId }: { api: import("@hk/ui").ZoneApi;
   return (
     <span>
       <strong>Photo jointe</strong>{" "}
-      <button className="secondary" onClick={() => api.get<PhotoData>(`/zone-a/patients/${patientId}/photos/${photoId}`).then(setPhoto, () => setError(true))}>Voir la photo</button>
-      {error && <span className="error"> Photo indisponible.</span>}
+      <button className="btn btn-secondary btn-sm" onClick={() => api.get<PhotoData>(`/zone-a/patients/${patientId}/photos/${photoId}`).then(setPhoto, () => setError(true))}>Voir la photo</button>
+      {error && <span className="field-error"> Photo indisponible.</span>}
     </span>
   );
 }

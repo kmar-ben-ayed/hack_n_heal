@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ZoneApi } from "@hk/ui";
+import { color, type ZoneApi } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { subscribeLive } from "../liveShared.js";
 import { Das28Curve } from "./Das28Curve.js";
 import { JointMap } from "./JointMap.js";
 
 const COLORS = {
-  rouge: { border: "#b42318", bg: "#fdecea", name: "Rouge" },
-  orange: { border: "#bf5600", bg: "#fff1e5", name: "Orange" },
-  facteur: { border: "#8250df", bg: "#f5f0ff", name: "Facteur" },
-  vert: { border: "#1a7f37", bg: "#eefbf1", name: "Vert" },
+  rouge: { border: color.danger, bg: color.dangerSoft, name: "Rouge" },
+  orange: { border: color.warning, bg: color.warningSoft, name: "Orange" },
+  facteur: { border: color.primary, bg: color.primarySoft, name: "Facteur" },
+  vert: { border: color.success, bg: color.successSoft, name: "Vert" },
 } as const;
 /** "Orange · consultation sous 48 à 72 h (selon le cahier)": the meaning comes from the guide file. */
 const levelLabel = (level: keyof typeof COLORS, guide: AnalysisReport["guide"]) =>
@@ -53,7 +53,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   const r3 = report.scores.rapid3;
   const others = report.items.filter((it) => it.level !== "rouge" && it.level !== "orange").length;
   return (
-    <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
+    <div className="card" style={{ margin: "16px 0" }}>
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
       {report.guides.length > 1 && (
         <p role="group" aria-label="Cahier de surveillance">
@@ -142,7 +142,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         );
       })}
       {others > 0 && (
-        <button className="secondary" onClick={() => setShowOthers((v) => !v)}>
+        <button className="btn btn-secondary btn-sm" onClick={() => setShowOthers((v) => !v)}>
           {showOthers ? "Masquer les autres pistes" : `Autres pistes : facteurs d'aggravation, suivi standard (${others})`}
         </button>
       )}

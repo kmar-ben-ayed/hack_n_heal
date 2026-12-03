@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "./Text.js";
 import type { Locale } from "@hk/contracts";
-import type { AgeTheme } from "@hk/ui";
+import { color, radius, space, type AgeTheme } from "@hk/ui";
+import { familyFor } from "@hk/ui/native";
 import { BodyArea, isValidAnswer, type AnswerSpec, type AnswerValue } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
 import { DURATION_UNITS, toMinutes, type DurationUnit } from "./flow.js";
@@ -28,8 +30,8 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer, uploadPhoto }:
   const touch = { minHeight: theme.minTouch };
   const dir = rtl ? styles.rtl : undefined;
 
-  const chip = (id: string, label: string, on: boolean, press: () => void) => (
-    <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press} style={[styles.chip, touch, on && styles.chipOn]}>
+  const chip = (id: string, label: string, on: boolean, press: () => void, extra?: object) => (
+    <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press} style={[styles.chip, touch, on && styles.chipOn, extra]}>
       <Text style={[font, on && styles.chipOnText]}>{label}</Text>
     </Pressable>
   );
@@ -53,7 +55,7 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer, uploadPhoto }:
       return (
         <View>
           <View style={[styles.wrap, dir && styles.rowReverse]}>
-            {values.map((v) => chip(String(v), String(v), false, () => onAnswer(v)))}
+            {values.map((v) => chip(String(v), String(v), false, () => onAnswer(v), styles.scaleChip))}
           </View>
           <View style={[styles.between, dir && styles.rowReverse]}>
             <Text style={styles.muted}>{pick(spec.minLabel, locale)}</Text>
@@ -170,7 +172,7 @@ function PhotoAnswer({ locale, theme, rtl, onAnswer, upload }: Omit<Props, "spec
           <Text style={[font, styles.primaryText]}>{ta(locale, busy ? "a.loading" : "a.photo.use")}</Text>
         </Pressable>
       )}
-      {problem && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, problem)}</Text>}
+      {problem && <Text style={[{ color: color.danger }, dir]}>{ta(locale, problem)}</Text>}
     </View>
   );
 }
@@ -237,22 +239,33 @@ function ScaleSlider({ spec, locale, theme, rtl, onAnswer }: Props & { spec: Ext
 }
 
 export const styles = StyleSheet.create({
-  track: { height: 8, borderRadius: 4, backgroundColor: "#e3e6ec", overflow: "hidden" },
-  fill: { height: 8, backgroundColor: "#1f6feb" },
-  thumb: { position: "absolute", width: 28, height: 28, marginLeft: -14, marginRight: -14, borderRadius: 14, backgroundColor: "#fff", borderWidth: 3, borderColor: "#1f6feb" },
+  track: { height: 8, borderRadius: 4, backgroundColor: color.line, overflow: "hidden" },
+  fill: { height: 8, backgroundColor: color.primary },
+  thumb: { position: "absolute", width: 28, height: 28, marginLeft: -14, marginRight: -14, borderRadius: 14, backgroundColor: color.surface, borderWidth: 3, borderColor: color.primary },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rowReverse: { flexDirection: "row-reverse" },
+  /**
+   * Arabic rows. On the web the page itself is dir="rtl", so a plain row already starts on the right and
+   * reversing it would undo the mirroring; on phones nothing mirrors it, so the row is reversed there.
+   */
+  rowReverse: { flexDirection: Platform.OS === "web" ? "row" : "row-reverse" },
   between: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-  chip: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: "#c9d1dc", backgroundColor: "#fff" },
-  chipOn: { backgroundColor: "#1f6feb", borderColor: "#1f6feb" },
-  chipOnText: { color: "#fff" },
-  primary: { marginTop: 16, borderRadius: 10, backgroundColor: "#1f6feb", alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
-  primaryText: { color: "#fff", fontWeight: "600" },
+  chip: { paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.surface },
+  /** 0-10 scale: equal widths, six per row, so the rows line up. */
+  scaleChip: { flexGrow: 1, flexBasis: "14%", maxWidth: "16%", alignItems: "center", paddingHorizontal: 0 },
+  chipOn: { backgroundColor: color.primary, borderColor: color.primary },
+  chipOnText: { color: color.surface },
+  primary: { marginTop: space.md, borderRadius: radius.control, backgroundColor: color.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  primaryText: { color: color.surface, fontWeight: "600" },
   disabled: { opacity: 0.4 },
-  input: { borderWidth: 1, borderColor: "#c9d1dc", borderRadius: 10, paddingHorizontal: 12, marginBottom: 8, backgroundColor: "#fff" },
+  input: { borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.control, paddingHorizontal: 12, marginBottom: 8, backgroundColor: color.surface, color: color.ink, fontFamily: familyFor(true) },
   multiline: { minHeight: 110, textAlignVertical: "top", paddingTop: 10 },
   grow: { flex: 1 },
-  muted: { color: "#5b6573" },
+  muted: { color: color.muted },
   rtl: { writingDirection: "rtl", textAlign: "right" },
+  /** The page column of zone A screens: centred, at most 560 px wide (as in zones B and C). */
+  page: { padding: space.lg, gap: space.md, width: "100%", maxWidth: 560, alignSelf: "center" },
+  /** White card with a 1 px border, no shadow (DESIGN.md). */
+  card: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, padding: space.md, gap: space.sm },
+  link: { color: color.primary, fontWeight: "600" },
 });

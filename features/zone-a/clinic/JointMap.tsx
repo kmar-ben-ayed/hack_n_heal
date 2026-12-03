@@ -1,3 +1,4 @@
+import { color } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { JOINT_POSITIONS, JOINTS_28, type JointPanel } from "../ra.js";
 
@@ -40,9 +41,9 @@ export function JointMap({ joints }: { joints: Joints | null }) {
           const Y = (v: number) => p.y + (v / 100) * p.h;
           return (
             <g key={id}>
-              <text x={p.x + p.w / 2} y={10} fontSize={11} textAnchor="middle" fill="#5b6573">{p.title}</text>
+              <text x={p.x + p.w / 2} y={10} fontSize={11} textAnchor="middle" fill={color.muted}>{p.title}</text>
               {FIGURES[id].map(([x, y, w, h], i) => (
-                <rect key={i} x={X(x)} y={Y(y)} width={(w / 100) * p.w} height={(h / 100) * p.h} rx={Math.min((w / 100) * p.w, (h / 100) * p.h) / 2} fill="#e9edf2" />
+                <rect key={i} x={X(x)} y={Y(y)} width={(w / 100) * p.w} height={(h / 100) * p.h} rx={Math.min((w / 100) * p.w, (h / 100) * p.h) / 2} fill={color.surfaceSunken} />
               ))}
               {Object.entries(JOINT_POSITIONS)
                 .filter(([, j]) => j.panel === id)
@@ -51,8 +52,8 @@ export function JointMap({ joints }: { joints: Joints | null }) {
                   const s = swollen.has(jid);
                   return (
                     <g key={jid}>
-                      {s && <circle cx={X(j.x)} cy={Y(j.y)} r={9} fill="none" stroke="#1f6feb" strokeWidth={2.5} />}
-                      <circle cx={X(j.x)} cy={Y(j.y)} r={5} fill={t ? "#bf5600" : "#ffffff"} stroke={t ? "#bf5600" : "#8c959f"} strokeWidth={1.5}>
+                      {s && <circle cx={X(j.x)} cy={Y(j.y)} r={9} fill="none" stroke={color.primary} strokeWidth={2.5} />}
+                      <circle cx={X(j.x)} cy={Y(j.y)} r={5} fill={t ? color.warning : color.surface} stroke={t ? color.warning : color.muted} strokeWidth={1.5}>
                         <title>{`${LABEL.get(jid)}${t ? " · douloureuse" : ""}${s ? " · gonflée" : ""}`}</title>
                       </circle>
                     </g>

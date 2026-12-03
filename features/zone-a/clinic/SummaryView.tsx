@@ -1,3 +1,4 @@
+import { color } from "@hk/ui";
 import { useState } from "react";
 import type { DoctorSummary } from "../contracts.js";
 
@@ -20,7 +21,7 @@ export function SummaryView({ summary, dates }: { summary: DoctorSummary | null 
   if (summary === undefined) return null;
   if (summary === null) return <p className="muted">Résumé en cours de rédaction…</p>;
   return (
-    <div style={{ background: summary.kind === "ai" ? "#f3f6fc" : "#f6f7f9", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
+    <div style={{ background: summary.kind === "ai" ? color.surfaceSunken : color.surfaceSunken, borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
       <p className="muted" style={{ margin: "0 0 4px" }}>
         {summary.kind === "ai"
           ? `Résumé rédigé par l'assistant IA (${summary.model}) · à vérifier avec les réponses · sans interprétation`
@@ -45,7 +46,7 @@ export function SummaryView({ summary, dates }: { summary: DoctorSummary | null 
         </ul>
       )}
       {summary.points.length > SUMMARY_LINES_SHOWN && (
-        <button className="secondary" style={{ marginTop: 4 }} onClick={() => setAll((v) => !v)}>
+        <button className="btn btn-secondary btn-sm" style={{ marginTop: 4 }} onClick={() => setAll((v) => !v)}>
           {all ? "Réduire" : `Voir tout (${summary.points.length})`}
         </button>
       )}

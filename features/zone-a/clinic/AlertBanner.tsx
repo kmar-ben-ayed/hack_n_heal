@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClinicPageProps } from "@hk/ui";
+import { color, type ClinicPageProps } from "@hk/ui";
 import type { ZoneAlert } from "../contracts.js";
 import { subscribeLive } from "../liveShared.js";
 
@@ -14,9 +14,9 @@ const REASON: Record<string, string> = {
 const GUIDE_RULES = new Set(["a.ra-red-flags", "a.ra-flare"]);
 const reason = (ruleId: string) => REASON[ruleId] ?? "Seuil fixé par le médecin dépassé";
 const COLORS: Record<number, { border: string; bg: string; text: string }> = {
-  3: { border: "#b42318", bg: "#fdecea", text: "#7a1a12" },
-  2: { border: "#bf5600", bg: "#fff1e5", text: "#7a3800" },
-  1: { border: "#1f6feb", bg: "#eef4ff", text: "#0b3d91" },
+  3: { border: color.danger, bg: color.dangerSoft, text: color.danger },
+  2: { border: color.warning, bg: color.warningSoft, text: color.warning },
+  1: { border: color.primary, bg: color.primarySoft, text: color.primaryHover },
 };
 
 /**
@@ -94,12 +94,12 @@ function Banner({ patient, api }: ClinicPageProps) {
               </p>
             </>
           )}
-          <button onClick={() => ack(a)}>J'ai pris en charge</button>
+          <button className="btn btn-sm" onClick={() => ack(a)}>J'ai pris en charge</button>
         </div>
       ))}
       {done.length > 0 && (
         <p className="muted">
-          <button className="secondary" onClick={() => setShowLog((v) => !v)}>
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowLog((v) => !v)}>
             {showLog ? "Masquer" : "Voir"} les alertes traitées ({done.length})
           </button>
           {showLog &&

@@ -35,17 +35,17 @@ export function PatientQuestionsPage({ patient, api }: ClinicPageProps) {
   return (
     <div className="card">
       <h2>
-        Questions du patient {open.length > 0 && <span className="error">· {open.length} sans réponse</span>} {live && <span className="muted">· en direct</span>}
+        Questions du patient {open.length > 0 && <span className="badge badge-warning">{open.length} sans réponse</span>} {live && <span className="muted">· en direct</span>}
       </h2>
       {items?.length === 0 && <p className="muted">Aucune question pour l'instant.</p>}
       {open.map((q) => (
-        <div key={q.entryId} style={{ borderLeft: "4px solid #1f6feb", padding: "4px 12px", margin: "12px 0" }}>
+        <div key={q.entryId} style={{ borderLeft: "4px solid var(--c-primary)", padding: "4px 12px", margin: "12px 0" }}>
           <p className="muted" style={{ margin: 0 }}>{when(q.askedAt)}</p>
           <p style={{ margin: "4px 0" }}><strong>« {q.text} »</strong></p>
-          <textarea rows={2} value={drafts[q.entryId] ?? ""} onChange={(e) => setDrafts((d) => ({ ...d, [q.entryId]: e.target.value }))} placeholder="Réponse écrite (facultative)" maxLength={2000} />
+          <textarea className="input" rows={2} value={drafts[q.entryId] ?? ""} onChange={(e) => setDrafts((d) => ({ ...d, [q.entryId]: e.target.value }))} placeholder="Réponse écrite (facultative)" maxLength={2000} />
           <p>
-            <button disabled={!(drafts[q.entryId] ?? "").trim()} onClick={() => answer(q, true)}>Envoyer la réponse</button>{" "}
-            <button className="secondary" onClick={() => answer(q, false)}>Répondre au rendez-vous</button>
+            <button className="btn btn-sm" disabled={!(drafts[q.entryId] ?? "").trim()} onClick={() => answer(q, true)}>Envoyer la réponse</button>{" "}
+            <button className="btn btn-secondary btn-sm" onClick={() => answer(q, false)}>Répondre au rendez-vous</button>
           </p>
         </div>
       ))}

@@ -1,6 +1,7 @@
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import { Text } from "./Text.js";
 import type { Locale } from "@hk/contracts";
-import type { AgeTheme } from "@hk/ui";
+import { color, type AgeTheme } from "@hk/ui";
 import { ta } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
 
@@ -16,7 +17,7 @@ export function SafetyPanel({ kind, locale, theme, rtl }: { kind: "crisis" | 2 |
   const touch = { minHeight: theme.minTouch };
   const dir = rtl ? styles.rtl : undefined;
   const urgent = kind !== 2;
-  const c = urgent ? { border: "#b42318", bg: "#fdecea", text: "#7a1a12" } : { border: "#bf5600", bg: "#fff1e5", text: "#7a3800" };
+  const c = urgent ? { border: color.danger, bg: color.dangerSoft, text: color.danger } : { border: color.warning, bg: color.warningSoft, text: color.warning };
   const title = kind === "crisis" ? ta(locale, "a.crisis.title") : kind === 3 ? ta(locale, "a.safety.level3.title") : ta(locale, "a.safety.level2.title");
   const body = kind === "crisis" ? ta(locale, "a.crisis.body") : kind === 3 ? ta(locale, "a.safety.level3.body") : ta(locale, "a.safety.level2.body");
   return (

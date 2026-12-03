@@ -66,33 +66,37 @@ export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: Zone
   const set = (m: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [m]: { ...(cur[m] ?? emptyRow), ...patch } }));
   return (
     <details>
-      <summary>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric)).length} défini(s))</summary>
+      <summary style={{ cursor: "pointer", fontWeight: 600 }}>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric)).length} défini(s))</summary>
       <p className="muted">Aucune alerte tant qu'aucun seuil n'est fixé. Le niveau est appliqué par core/safety et le patient voit le message fixe du niveau.</p>
       {metrics.map((m) => {
         const r = rows[m] ?? emptyRow;
         const rule = rules.find((x) => x.metric === m);
         const unit = info(m).unit;
         return (
-          <div key={m} style={{ margin: "10px 0" }}>
-            <strong>{info(m).label}</strong> <span className="muted">{rule ? `· actuel : ${describeRuleFr(info(m), rule.bands)}` : "· aucun seuil"}</span>
-            <div>
-              Au-dessus de <input style={{ width: 80 }} value={r.above} onChange={(e) => set(m, { above: e.target.value })} /> {unit} →{" "}
-              <select value={r.aboveLevel} onChange={(e) => set(m, { aboveLevel: Number(e.target.value) as Level })}>
-                {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-              </select>
-            </div>
-            <div>
-              En dessous de <input style={{ width: 80 }} value={r.below} onChange={(e) => set(m, { below: e.target.value })} /> {unit} →{" "}
-              <select value={r.belowLevel} onChange={(e) => set(m, { belowLevel: Number(e.target.value) as Level })}>
-                {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-              </select>{" "}
-              <button className="secondary" onClick={() => save(m)}>Enregistrer</button>
-              {saved === m && <span className="muted"> · enregistré</span>}
+          <div key={m} className="stack-sm" style={{ padding: "12px 0", borderTop: "1px solid var(--c-line)" }}>
+            <p>
+              <strong>{info(m).label}</strong> <span className="muted">{rule ? `· actuel : ${describeRuleFr(info(m), rule.bands)}` : "· aucun seuil"}</span>
+            </p>
+            {(["above", "below"] as const).map((side) => (
+              <div key={side} className="row">
+                <label className="row" style={{ gap: 8 }}>
+                  <span style={{ minWidth: 110 }}>{side === "above" ? "Au-dessus de" : "En dessous de"}</span>
+                  <input className="input" style={{ width: 80 }} inputMode="decimal" value={r[side]} onChange={(e) => set(m, { [side]: e.target.value })} />
+                  <span className="muted">{unit.trim()} →</span>
+                </label>
+                <select className="input" style={{ width: "auto" }} aria-label={`Niveau ${side === "above" ? "au-dessus" : "en dessous"}`} value={r[`${side}Level`]} onChange={(e) => set(m, { [`${side}Level`]: Number(e.target.value) as Level })}>
+                  {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+                </select>
+              </div>
+            ))}
+            <div className="row">
+              <button className="btn btn-secondary btn-sm" onClick={() => save(m)}>Enregistrer</button>
+              {saved === m && <span className="muted">enregistré</span>}
             </div>
           </div>
         );
       })}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
     </details>
   );
 }

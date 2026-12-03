@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ZoneApi } from "@hk/ui";
+import { color, type ZoneApi } from "@hk/ui";
 import { subscribeLive } from "../liveShared.js";
 import type { Direction, ProgressReport, ProgressRow } from "../progressTypes.js";
 
@@ -49,7 +49,7 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       </p>
 
       {report.narrative.kind === "ai" && report.narrative.points.length > 0 && (
-        <div style={{ background: "#f3f6fc", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
+        <div style={{ background: color.surfaceSunken, borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
           <p className="muted" style={{ margin: "0 0 4px" }}>
             Points saillants rédigés par l'assistant IA ({report.narrative.model}) à partir du tableau ci-dessous uniquement · sans interprétation
             {report.narrative.dropped > 0 && ` · ${report.narrative.dropped} point(s) écarté(s) par les contrôles`}
@@ -69,7 +69,7 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       )}
 
       {report.rows.length > 0 ? (
-        <table>
+        <table className="table">
           <thead>
             <tr>
               <th style={{ textAlign: "left" }}>Mesure</th>
