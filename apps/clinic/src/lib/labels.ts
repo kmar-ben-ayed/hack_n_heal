@@ -3,6 +3,8 @@ import type { AgeBand, DiseaseProfile, Locale, Sex } from "@hk/contracts";
 export const PROFILE_LABELS: Record<DiseaseProfile, string> = {
   lupus: "Lupus",
   "rheumatoid-arthritis": "Polyarthrite rhumatoïde",
+  behcet: "Maladie de Behçet",
+  sjogren: "Syndrome de Sjögren",
   "diabetes-t1": "Diabète de type 1",
   "diabetes-t2": "Diabète de type 2",
   corticotherapy: "Corticothérapie (se combine)",

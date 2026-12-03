@@ -4,7 +4,7 @@ export const ZoneId = z.enum(["core", "zone-a", "zone-b", "zone-c"]);
 export type ZoneId = z.infer<typeof ZoneId>;
 
 /** Disease profiles are set by the doctor at account creation (PDF part 0), never inferred. */
-export const DiseaseProfile = z.enum(["lupus", "rheumatoid-arthritis", "diabetes-t1", "diabetes-t2", "corticotherapy"]);
+export const DiseaseProfile = z.enum(["lupus", "rheumatoid-arthritis", "behcet", "sjogren", "diabetes-t1", "diabetes-t2", "corticotherapy"]);
 export type DiseaseProfile = z.infer<typeof DiseaseProfile>;
 
 /** Age band changes presentation and autonomy only, never medical rules. Bounds to be validated by the med team. */
