@@ -151,9 +151,11 @@ describe("meal rhythm", () => {
     expect(await slots()).toEqual(["breakfast", "lunch", "dinner", "snack"]);
     at("2026-12-01T09:00:00.000Z");
     await call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: null, showNumbersToMinor: false, mealRhythm: "ramadan" });
+    // Each meal is noted on its own day: the app takes today's meals only.
+    at("2026-12-01T18:00:00.000Z");
+    await meal({ slot: "iftar", eatenAt: "2026-12-01T17:00:00.000Z" });
     at(NOW.toISOString());
     expect(await slots()).toEqual(["iftar", "suhoor", "snack"]);
-    await meal({ slot: "iftar", eatenAt: "2026-12-01T17:00:00.000Z" });
     await meal({ slot: "suhoor", eatenAt: "2026-12-02T04:00:00.000Z" });
     // 5 usual days of 3 meals and 2 days of 2.
     expect((await review()).lines[0]!.text).toBe("Repas notés : 2 sur 19 attendus (2 par jour pendant 2 jour(s) de rythme Ramadan, 3 sinon). Les repas non notés sont inconnus.");
