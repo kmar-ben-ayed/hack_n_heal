@@ -1,30 +1,88 @@
 id: questions-lupus
-source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
+source: "Cahier de surveillance — Lupus érythémateux systémique (LES), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le cahier prévoit une photo possible pour l'éruption : pas encore de réponse photo dans l'application."
 languages: [fr]
 profile: lupus
 questions:
-  - id: lupus-fatigue-impact
-    topic: autres
-    text_fr: "Aujourd'hui, la fatigue vous a-t-elle empêché de faire vos activités habituelles ?"
-    answer:
-      type: single
-      options:
-        - { id: pas-du-tout, label: { fr: "Pas du tout" } }
-        - { id: un-peu, label: { fr: "Un peu" } }
-        - { id: beaucoup, label: { fr: "Beaucoup" } }
-  - id: lupus-articulations-gonflees
-    topic: douleur-siege
-    text_fr: "Quelles articulations sont douloureuses ou gonflées ?"
-    answer: { type: body-area }
-  - id: lupus-soleil
-    topic: facteurs-declenchants
-    text_fr: "Avez-vous été exposé au soleil dans les jours qui ont précédé ?"
-    answer: { type: yes-no }
+  # Module 1 : état général et activité globale
+  - id: lupus-eva-globale
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'activité globale de votre maladie (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: lupus-eva-fatigue
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été votre fatigue (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
   - id: lupus-fievre
     topic: signes-associes
-    text_fr: "Avez-vous eu de la fièvre (plus de 38 °C) ?"
+    text_fr: "Avez-vous eu de la fièvre (supérieure à 38 °C), des sueurs nocturnes inhabituelles ou une toux persistante cette semaine ?"
+    answer: { type: yes-no }
+  # Module 2 : signes cutanéo-muqueux et articulaires
+  - id: lupus-eruption
+    topic: signes-associes
+    text_fr: "Avez-vous eu une nouvelle éruption rouge sur le visage ou les zones exposées au soleil, ou de petites cloques douloureuses en bande (zona) ?"
     answer: { type: yes-no }
   - id: lupus-aphtes
     topic: signes-associes
-    text_fr: "Avez-vous des aphtes ou des plaies dans la bouche ?"
+    text_fr: "Avez-vous eu des ulcères ou des plaies dans la bouche ou le nez, ou une chute de cheveux inhabituelle ?"
+    answer: { type: yes-no }
+  - id: lupus-articulations-gonflees
+    topic: douleur-siege
+    text_fr: "Avez-vous eu des articulations douloureuses ou gonflées avec une raideur le matin ?"
+    answer: { type: yes-no }
+  # Module 3 : surveillance rénale et tensionnelle
+  - id: lupus-oedemes
+    topic: signes-associes
+    text_fr: "Avez-vous eu un gonflement des chevilles, des jambes ou des paupières au réveil, ou une prise de poids rapide ?"
+    answer: { type: yes-no }
+  - id: lupus-urines
+    topic: signes-associes
+    text_fr: "Vos urines ont-elles été inhabituellement mousseuses ou teintées de rouge ou de rose ?"
+    answer: { type: yes-no }
+  - id: lupus-tension-haut
+    topic: autres
+    text_fr: "Si vous avez un tensiomètre : votre dernière tension, chiffre du haut ?"
+    answer: { type: number, unit: mmHg, min: 50, max: 300 }
+  - id: lupus-tension-bas
+    topic: autres
+    text_fr: "Si vous avez un tensiomètre : votre dernière tension, chiffre du bas ?"
+    answer: { type: number, unit: mmHg, min: 30, max: 200 }
+  - id: lupus-bandelette
+    topic: autres
+    text_fr: "Si votre médecin vous a prescrit des bandelettes urinaires : quel est le dernier résultat ?"
+    answer: { type: text, maxLength: 200 }
+  # Module 4 : observance et photoprotection
+  - id: lupus-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris toutes vos doses d'antipaludéens (Plaquénil® / Nivaquine®) et de vos autres traitements cette semaine ?"
+    answer: { type: yes-no }
+  - id: lupus-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi une dose n'a-t-elle pas été prise ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock en pharmacie / hôpital" } }
+        - { id: effet-secondaire, label: { fr: "Effet secondaire" } }
+        - { id: infection, label: { fr: "Infection" } }
+  - id: lupus-photoprotection
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous utilisé une protection solaire (écran SPF 50+, vêtements couvrants) lors de vos sorties cette semaine ?"
+    answer: { type: yes-no }
+  # Module 5 : check-list drapeaux rouges
+  - id: lupus-rf-thorax
+    topic: signes-associes
+    text_fr: "Avez-vous eu une douleur dans la poitrine (en respirant ou allongé), un essoufflement inhabituel ou des crachats de sang ?"
+    answer: { type: yes-no }
+  - id: lupus-rf-jambe
+    topic: signes-associes
+    text_fr: "Avez-vous une seule jambe ou un seul mollet brusquement gonflé, chaud et douloureux ?"
+    answer: { type: yes-no }
+  - id: lupus-rf-neuro
+    topic: signes-associes
+    text_fr: "Avez-vous eu des maux de tête violents inhabituels, des troubles de la vision, une confusion ou une faiblesse d'un membre ?"
+    answer: { type: yes-no }
+  - id: lupus-rf-saignements
+    topic: signes-associes
+    text_fr: "Avez-vous eu des saignements inhabituels (gencives, nez) ou de petites taches rouges sur la peau (purpura) ?"
     answer: { type: yes-no }

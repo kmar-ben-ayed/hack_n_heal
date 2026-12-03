@@ -403,6 +403,13 @@ export const RaThresholds = z
   .refine((t) => t.rapid3.remission_max <= t.rapid3.high_above, "RAPID3 bands must go up");
 export type RaThresholds = z.infer<typeof RaThresholds>;
 
+/** A paragraph of the guide kept as written: section 1 (doctor setup, patient follow-up) and section 7 (left out). */
+export const GuideParagraph = z.object({ id: Slug, title_fr: z.string().min(2), text_fr: z.string().min(3) });
+export type GuideParagraph = z.infer<typeof GuideParagraph>;
+/** A score retained by the guide (section 3): what it needs, how the guide reads it, its role in the app. */
+export const ReferenceScore = z.object({ id: Slug, name_fr: z.string().min(2), data_fr: z.string().min(3), thresholds_fr: z.string().min(3), role_fr: z.string().min(3) });
+export type ReferenceScore = z.infer<typeof ReferenceScore>;
+
 /** How the guide names each level for the doctor (e.g. the delay for an orange situation). */
 export const ReferenceLevels = z.object({ rouge: z.string(), orange: z.string(), facteur: z.string(), vert: z.string() });
 
@@ -414,6 +421,14 @@ export const ClinicalReference = ClinicalHeader.extend({
   lab_limits: z.array(LabLimit).default([]),
   thresholds: RaThresholds.optional(),
   levels: ReferenceLevels.optional(),
+  /** Section 1A: what the doctor sets up at the start. */
+  setup: z.array(GuideParagraph).default([]),
+  /** Section 1B: what the patient follows between visits. */
+  follow_up: z.array(GuideParagraph).default([]),
+  /** Section 3. */
+  scores: z.array(ReferenceScore).default([]),
+  /** Section 7: deliberately outside the app. */
+  excluded: z.array(GuideParagraph).default([]),
 }).refine((r) => r.profile !== "rheumatoid-arthritis" || (r.thresholds && r.levels), "the RA reference needs its thresholds and level names");
 export type ClinicalReference = z.infer<typeof ClinicalReference>;
 

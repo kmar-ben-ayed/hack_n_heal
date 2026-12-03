@@ -1,0 +1,62 @@
+id: questions-sjogren
+source: "Cahier de surveillance — Syndrome de Sjögren (SS), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes ; module 1 = score ESSPRI)."
+languages: [fr]
+profile: sjogren
+questions:
+  # Module 1 : score ESSPRI, état général
+  - id: ss-eva-secheresse
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'intensité de votre sécheresse (yeux, bouche, peau, muqueuses), de 0 à 10 ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: ss-eva-fatigue
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'intensité de votre fatigue, de 0 à 10 ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: ss-eva-douleurs
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'intensité de vos douleurs (articulaires ou musculaires), de 0 à 10 ?"
+    answer: { type: scale, min: 0, max: 10 }
+  # Module 2 : surveillance locale (yeux et bouche)
+  - id: ss-yeux
+    topic: signes-associes
+    text_fr: "Avez-vous eu une douleur à l'œil, des sécrétions épaisses ou purulentes, ou une gêne visuelle inhabituelle ?"
+    answer: { type: yes-no }
+  - id: ss-bouche-parotide
+    topic: signes-associes
+    text_fr: "Avez-vous eu des dépôts blanchâtres dans la bouche, une douleur dentaire ou un gonflement d'une joue ?"
+    answer: { type: yes-no }
+  # Module 3 : observance et prévention
+  - id: ss-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous utilisé régulièrement vos larmes artificielles et pris vos traitements cette semaine ?"
+    answer: { type: yes-no }
+  - id: ss-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi n'avez-vous pas pu les utiliser ou les prendre ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock en pharmacie / hôpital" } }
+        - { id: effet-secondaire, label: { fr: "Effet secondaire" } }
+  - id: ss-nouveau-medicament
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous commencé un nouveau médicament (en dehors de votre suivi Sjögren) cette semaine ?"
+    answer: { type: yes-no }
+  - id: ss-nouveau-medicament-nom
+    topic: facteurs-declenchants
+    text_fr: "Quel est ce nouveau médicament ?"
+    answer: { type: text, maxLength: 200 }
+  # Module 4 : check-list drapeaux rouges et lymphome
+  - id: ss-rf-lymphome
+    topic: signes-associes
+    text_fr: "Avez-vous eu une fièvre inexpliquée, des sueurs la nuit, une perte de poids récente, un gonflement persistant d'une joue ou des ganglions (cou, aisselles, aines) ?"
+    answer: { type: yes-no }
+  - id: ss-rf-poumon-peau
+    topic: signes-associes
+    text_fr: "Avez-vous un essoufflement nouveau ou inhabituel, ou de petites taches rouges ou violettes en relief sur les jambes ?"
+    answer: { type: yes-no }
+  - id: ss-rf-neuro
+    topic: signes-associes
+    text_fr: "Avez-vous des fourmillements ou des brûlures dans les mains ou les pieds, une douleur vive au visage, une faiblesse d'un membre ou des troubles de la marche ?"
+    answer: { type: yes-no }

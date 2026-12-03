@@ -273,6 +273,9 @@ export function checkAnalysis(raw: unknown, ref: ClinicalReference, facts: Map<s
   return { ok: true as const, kept, refused };
 }
 
+/** Profiles whose guide has rules in the app. */
+export const ANALYSIS_PROFILES: readonly ClinicalReference["profile"][] = ["rheumatoid-arthritis"];
+
 export interface AnalysisDeps {
   summarizer?: Summarizer;
   banned: readonly string[];
@@ -286,7 +289,10 @@ export async function analyze(
   references: readonly ClinicalReference[],
   input: AnalysisInput,
 ): Promise<AnalysisReport> {
-  const ref = references.find((r) => patient.profiles.includes(r.profile));
+  // Only the RA guide has rules and scores behind it (raRules). Other guides (lupus, Behçet, Sjögren) are
+  // stored for the doctor and the question engine; offering the analysis without rules would show
+  // "no situation" for answers the app never checked.
+  const ref = references.find((r) => ANALYSIS_PROFILES.includes(r.profile) && patient.profiles.includes(r.profile));
   const { facts, findings, rapid3, das28: das, haq, das28Series, joints } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
   const base = {
     supported: !!ref,

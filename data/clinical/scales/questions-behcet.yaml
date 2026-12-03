@@ -1,0 +1,71 @@
+id: questions-behcet
+source: "Cahier de surveillance — Maladie de Behçet (MB), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le cahier prévoit une photo optionnelle pour les lésions de la peau : pas encore de réponse photo dans l'application."
+languages: [fr]
+profile: behcet
+questions:
+  # Module 1 : état général et activité globale
+  - id: mb-eva-globale
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'activité globale de votre maladie (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: mb-eva-fatigue
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été votre fatigue (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: mb-fievre
+    topic: signes-associes
+    text_fr: "Avez-vous eu de la fièvre (supérieure à 38 °C), des sueurs nocturnes ou une infection ORL ou dentaire cette semaine ?"
+    answer: { type: yes-no }
+  # Module 2 : signes cutanéo-muqueux et articulaires
+  - id: mb-aphtes-buccaux
+    topic: signes-associes
+    text_fr: "Avez-vous eu des aphtes dans la bouche ?"
+    answer: { type: yes-no }
+  - id: mb-aphtes-nombre
+    topic: intensite
+    text_fr: "Combien d'aphtes avez-vous dans la bouche ?"
+    answer: { type: number, unit: aphtes, min: 0, max: 50 }
+  - id: mb-aphtes-alimentation
+    topic: autres
+    text_fr: "Ces aphtes vous gênent-ils pour manger ?"
+    answer: { type: yes-no }
+  - id: mb-aphtes-genitaux-peau
+    topic: signes-associes
+    text_fr: "Avez-vous eu des aphtes génitaux, des boutons ou pustules, ou des boules rouges douloureuses sous la peau ?"
+    answer: { type: yes-no }
+  - id: mb-grosse-articulation
+    topic: douleur-siege
+    text_fr: "Avez-vous eu une grosse articulation douloureuse ou gonflée (genou, cheville, poignet, coude) ?"
+    answer: { type: yes-no }
+  # Module 3 : observance et tolérance
+  - id: mb-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris toutes vos doses de colchicine et de vos autres traitements (y compris les collyres si prescrits) cette semaine ?"
+    answer: { type: yes-no }
+  - id: mb-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi une dose n'a-t-elle pas été prise ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock en pharmacie / hôpital" } }
+        - { id: diarrhee-effet-secondaire, label: { fr: "Diarrhée / effet secondaire" } }
+        - { id: infection, label: { fr: "Infection" } }
+  # Module 4 : check-list drapeaux rouges
+  - id: mb-rf-oeil
+    topic: signes-associes
+    text_fr: "Avez-vous eu une baisse de la vue, une vision floue ou voilée, un œil rouge, une douleur à l'œil ou une gêne à la lumière ?"
+    answer: { type: yes-no }
+  - id: mb-rf-poumon-vaisseaux
+    topic: signes-associes
+    text_fr: "Avez-vous eu des crachats de sang (même peu), une douleur dans la poitrine, un essoufflement, ou un gonflement ou une douleur d'une jambe, du visage ou du cou ?"
+    answer: { type: yes-no }
+  - id: mb-rf-neuro
+    topic: signes-associes
+    text_fr: "Avez-vous eu des maux de tête violents inhabituels, une vision double, une faiblesse d'un membre, des troubles de l'équilibre ou des convulsions ?"
+    answer: { type: yes-no }
+  - id: mb-rf-digestif
+    topic: signes-associes
+    text_fr: "Avez-vous eu une douleur intense au ventre ou du sang dans les selles ?"
+    answer: { type: yes-no }
