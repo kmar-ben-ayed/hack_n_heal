@@ -5,7 +5,7 @@ import type { AlarmsResponse } from "../contracts.js";
 import { formatRange } from "../domain/totals.js";
 import { goalAmount } from "../domain/units.js";
 import { tc } from "../i18n/index.js";
-import { ErrorCard, TickRow, useLoad, useUi, ZonePage } from "./parts.js";
+import { ErrorCard, goalLine, goalTitle, TickRow, useLoad, useUi, ZonePage } from "./parts.js";
 
 /**
  * The doctor's reminders of the day to tick, then the doctor's limits beside what was logged.
@@ -35,8 +35,8 @@ export function AlarmsScreen({ ctx, api }: PatientScreenProps) {
             const unit = a?.nutrient === "kcal" ? "kcal" : "g";
             return (
               <Card key={g.id}>
-                <Txt ui={ui} variant="label">{g.text}</Txt>
-                {a && <Txt ui={ui}>{`${tc(locale, `c.goals.${g.kind}`)} : ${String(Math.round(a.amount * 10) / 10).replace(".", ",")} ${unit} ${tc(locale, "c.goals.per-day")}`}</Txt>}
+                <Txt ui={ui} variant="label">{goalTitle(g, locale)}</Txt>
+                {goalLine(g, locale) && <Txt ui={ui}>{goalLine(g, locale)}</Txt>}
                 {/* Calories are never shown alone: their total stays on the day's page, beside the other needs. */}
                 {a && a.nutrient !== "kcal" && data.totals && data.totals.mealsLogged > 0 && (
                   <Txt ui={ui}>

@@ -9,7 +9,8 @@ export const LIST_SIZE = 8;
 export function goalNutrients(goals: readonly Goal[]): Nutrient[] {
   const out = new Set<Nutrient>();
   for (const g of goals) {
-    if (!g.nutrient) continue;
+    // Water is not in the food table: it gets no list.
+    if (!g.nutrient || g.nutrient === "water") continue;
     out.add(g.nutrient === "sodium" ? "salt" : g.nutrient);
   }
   return [...out];
