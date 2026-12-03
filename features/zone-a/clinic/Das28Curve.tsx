@@ -6,7 +6,7 @@ const W = 640;
 const H = 200;
 const PAD = { left: 34, right: 12, top: 10, bottom: 26 };
 const Y_MAX = 8;
-type Bands = NonNullable<AnalysisReport["guide"]>["das28Bands"];
+type Bands = NonNullable<NonNullable<AnalysisReport["guide"]>["das28Bands"]>;
 /** The guide's DAS28 bands (section 3), with the limits read from the clinical reference file. */
 const bandsOf = (b: Bands) => [
   { from: 0, to: b.remission_below, fill: "#eef7ee", label: "rémission" },

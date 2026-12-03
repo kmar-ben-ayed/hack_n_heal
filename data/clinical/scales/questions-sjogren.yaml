@@ -2,6 +2,11 @@ id: questions-sjogren
 source: "Cahier de surveillance — Syndrome de Sjögren (SS), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes ; module 1 = score ESSPRI)."
 languages: [fr]
 profile: sjogren
+weekly:
+  version: 1
+  module: a.daily-checkin
+  title: { fr: "Questionnaire de la semaine", ar: "استبيان الأسبوع", ar-TN: "أسئلة هالجمعة" }
+  title_doctor_fr: "Questionnaire hebdomadaire syndrome de Sjögren"
 questions:
   # Module 1 : score ESSPRI, état général
   - id: ss-eva-secheresse
@@ -31,6 +36,7 @@ questions:
     text_fr: "Avez-vous utilisé régulièrement vos larmes artificielles et pris vos traitements cette semaine ?"
     answer: { type: yes-no }
   - id: ss-motif
+    ask_if: { question: ss-doses, equals: false }
     topic: facteurs-declenchants
     text_fr: "Pourquoi n'avez-vous pas pu les utiliser ou les prendre ?"
     answer:
@@ -44,6 +50,7 @@ questions:
     text_fr: "Avez-vous commencé un nouveau médicament (en dehors de votre suivi Sjögren) cette semaine ?"
     answer: { type: yes-no }
   - id: ss-nouveau-medicament-nom
+    ask_if: { question: ss-nouveau-medicament, equals: true }
     topic: facteurs-declenchants
     text_fr: "Quel est ce nouveau médicament ?"
     answer: { type: text, maxLength: 200 }

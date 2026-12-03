@@ -158,11 +158,39 @@ scores:
     data_fr: "4 items patient (0–10) : douleur axiale, durée de raideur matinale, évaluation globale, douleur / gonflement périphérique + CRP (mg/L)."
     thresholds_fr: "Inférieur à 1,3 : inactif ; 1,3–2,0 : modéré ; 2,1–3,4 : actif ; supérieur ou égal à 3,5 : très actif (amélioration cliniquement importante : baisse supérieure ou égale à 1,1 ; seuil d'éligibilité biothérapie : supérieur ou égal à 2,1)."
     role_fr: "Score de référence principal (objectif Treat-to-Target = rémission / maladie inactive) ; guide l'escalade ou l'espacement thérapeutique à 3 mois."
+    compute:
+      method: sum
+      decimals: 1
+      inputs:
+        - { label_fr: "douleur axiale (0–10)", question: spa-douleur-rachis, weight: 0.12 }
+        - { label_fr: "durée de la raideur matinale (0–10) : demandée en catégories dans le questionnaire" , weight: 0.06 }
+        - { label_fr: "évaluation globale (0–10)", question: spa-eva-globale, weight: 0.11 }
+        - { label_fr: "douleur / gonflement périphérique (0–10)", question: spa-peripherique, weight: 0.07 }
+        - { label_fr: "CRP (mg/L)", lab: crp, weight: 0.58, transform: ln1p }
+      bands:
+        - { below: 1.3, label_fr: "inférieur à 1,3 : inactif" }
+        - { below: 2.1, label_fr: "1,3 à 2,0 : modéré" }
+        - { below: 3.5, label_fr: "2,1 à 3,4 : actif" }
+        - { label_fr: "supérieur ou égal à 3,5 : très actif" }
+      relevant_change: 1.1
   - id: basdai
     name_fr: "BASDAI (Bath Ankylosing Spondylitis Disease Activity Index)"
     data_fr: "6 EVA patient (0–10) sur la semaine écoulée : fatigue, douleur axiale, douleur périphérique, zones sensibles (enthèses), intensité et durée de raideur matinale."
     thresholds_fr: "Score de 0 à 10 (supérieur ou égal à 4 : maladie active ; réponse thérapeutique = baisse supérieure ou égale à 2 points)."
     role_fr: "Score 100 % patient sans biologie, idéal pour le télésuivi régulier entre deux prises de sang."
+    compute:
+      method: sum
+      inputs:
+        - { label_fr: "fatigue (0–10)", question: spa-eva-fatigue, weight: 0.2 }
+        - { label_fr: "douleur axiale (0–10)", question: spa-douleur-rachis, weight: 0.2 }
+        - { label_fr: "douleur périphérique (0–10)", question: spa-peripherique, weight: 0.2 }
+        - { label_fr: "zones sensibles, enthèses (0–10) : pas dans le questionnaire hebdomadaire", weight: 0.2 }
+        - { label_fr: "intensité de la raideur matinale (0–10) : pas dans le questionnaire hebdomadaire", weight: 0.1 }
+        - { label_fr: "durée de la raideur matinale (0–10) : demandée en catégories dans le questionnaire", weight: 0.1 }
+      bands:
+        - { below: 4, label_fr: "inférieur à 4" }
+        - { label_fr: "supérieur ou égal à 4 : maladie active (cahier)" }
+      relevant_change: 2
   - id: basfi
     name_fr: "BASFI (Bath Ankylosing Spondylitis Functional Index)"
     data_fr: "10 questions patient (0–10) sur les difficultés des 48 dernières heures (chaussettes, stylo au sol, étagère, chaise, escaliers, regarder par-dessus l'épaule, effort)."
@@ -180,3 +208,16 @@ excluded:
   - id: criteres-theorie
     title_fr: "Critères de classification diagnostique et théorie"
     text_fr: "Critères ASAS (axiale et périphérique), physiopathologie (mimétisme moléculaire, microbiote) et diagnostics différentiels (sacro-iliite infectieuse / brucellose, maladie de Forestier, ostéose iliaque condensante)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-spondyloarthritis.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: spa-uveite, status: detected, any: [{ question: spa-rf-oeil, equals: true }] }
+  - { situation: spa-compression-fracture, status: detected, any: [{ question: spa-rf-rachis-neuro, equals: true }] }
+  - { situation: spa-cardiaque-infectieuse, status: to-check, any: [{ question: spa-rf-digestif-coeur-infection, equals: true }] }
+  - { situation: spa-digestif-renal, status: to-check, any: [{ question: spa-rf-digestif-coeur-infection, equals: true }] }
+  - { situation: spa-poussee-coxite, status: detected, any: [{ question: spa-aine, equals: true }, { score: basdai, at_least: 4 }, { score: asdas-crp, at_least: 2.1 }] }
+  - { situation: spa-poussee-coxite, status: to-check, any: [{ question: spa-raideur, equals: plus-60 }] }
+  - { situation: spa-sedentarite, status: detected, any: [{ question: spa-exercices, equals: false }] }
+  - { situation: spa-inobservance, status: detected, any: [{ question: spa-doses, equals: false }] }

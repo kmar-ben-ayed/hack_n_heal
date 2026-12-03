@@ -192,3 +192,17 @@ excluded:
   - id: theorique
     title_fr: "Contenu purement théorique"
     text_fr: "Immunopathogénie détaillée (alvéolite à LT CD4+, cytokines IL-2 / MCP-1, 1-alpha-hydroxylase macrophagique)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-sarcoidosis.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: sarco-cardiaque, status: detected, any: [{ question: sarco-rf-coeur, equals: true }] }
+  - { situation: sarco-ophtalmo-neuro, status: detected, any: [{ question: sarco-rf-oeil, equals: true }] }
+  - { situation: sarco-ophtalmo-neuro, status: to-check, any: [{ question: sarco-rf-neuro, equals: true }] }
+  - { situation: sarco-hypercalcemie-aigue, status: to-check, any: [{ question: sarco-rf-calcium-rein-poumon, equals: true }] }
+  - { situation: sarco-respiratoire-infectieuse, status: to-check, any: [{ question: sarco-rf-calcium-rein-poumon, equals: true }, { question: sarco-fievre, equals: true }] }
+  - { situation: sarco-tuberculose, status: to-check, any: [{ question: sarco-fievre, equals: true }, { question: sarco-respiratoire, equals: true }] }
+  - { situation: sarco-nouvelle-localisation, status: to-check, any: [{ question: sarco-rf-neuro, equals: true }, { question: sarco-respiratoire, equals: true }, { question: sarco-peau-ganglions, equals: true }] }
+  - { situation: sarco-arret-cortico, status: to-check, any: [{ question: sarco-doses, equals: false }] }
+  - { situation: sarco-soleil-calcium, status: detected, any: [{ question: sarco-soleil-calcium, equals: false }] }

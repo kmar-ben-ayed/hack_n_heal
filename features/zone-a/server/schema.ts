@@ -98,3 +98,16 @@ export const raSetup = zoneA.table("ra_setup", {
   setBy: uuid("set_by").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
 });
+
+/**
+ * Photos a patient attached to a questionnaire answer (e.g. a skin lesion). Only the patient and their doctor
+ * read them; every doctor view is written to the access log. Never sent to the AI.
+ */
+export const photos = zoneA.table("photos", {
+  id: uuid("id").primaryKey(),
+  patientId: uuid("patient_id").notNull(),
+  mime: text("mime").notNull(),
+  dataBase64: text("data_base64").notNull(),
+  bytes: integer("bytes").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
+});

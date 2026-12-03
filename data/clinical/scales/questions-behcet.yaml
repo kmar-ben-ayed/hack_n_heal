@@ -1,7 +1,12 @@
 id: questions-behcet
-source: "Cahier de surveillance — Maladie de Behçet (MB), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le cahier prévoit une photo optionnelle pour les lésions de la peau : pas encore de réponse photo dans l'application."
+source: "Cahier de surveillance — Maladie de Behçet (MB), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le cahier prévoit une photo optionnelle pour les lésions de la peau (question mb-photo, envoyée au médecin seulement)."
 languages: [fr]
 profile: behcet
+weekly:
+  version: 1
+  module: a.daily-checkin
+  title: { fr: "Questionnaire de la semaine", ar: "استبيان الأسبوع", ar-TN: "أسئلة هالجمعة" }
+  title_doctor_fr: "Questionnaire hebdomadaire maladie de Behçet"
 questions:
   # Module 1 : état général et activité globale
   - id: mb-eva-globale
@@ -22,10 +27,12 @@ questions:
     text_fr: "Avez-vous eu des aphtes dans la bouche ?"
     answer: { type: yes-no }
   - id: mb-aphtes-nombre
+    ask_if: { question: mb-aphtes-buccaux, equals: true }
     topic: intensite
     text_fr: "Combien d'aphtes avez-vous dans la bouche ?"
     answer: { type: number, unit: aphtes, min: 0, max: 50 }
   - id: mb-aphtes-alimentation
+    ask_if: { question: mb-aphtes-buccaux, equals: true }
     topic: autres
     text_fr: "Ces aphtes vous gênent-ils pour manger ?"
     answer: { type: yes-no }
@@ -33,6 +40,11 @@ questions:
     topic: signes-associes
     text_fr: "Avez-vous eu des aphtes génitaux, des boutons ou pustules, ou des boules rouges douloureuses sous la peau ?"
     answer: { type: yes-no }
+  - id: mb-photo
+    ask_if: { question: mb-aphtes-genitaux-peau, equals: true }
+    topic: signes-associes
+    text_fr: "Si vous le souhaitez, prenez une photo de ces lésions de la peau pour votre médecin (facultatif)."
+    answer: { type: photo }
   - id: mb-grosse-articulation
     topic: douleur-siege
     text_fr: "Avez-vous eu une grosse articulation douloureuse ou gonflée (genou, cheville, poignet, coude) ?"
@@ -43,6 +55,7 @@ questions:
     text_fr: "Avez-vous pris toutes vos doses de colchicine et de vos autres traitements (y compris les collyres si prescrits) cette semaine ?"
     answer: { type: yes-no }
   - id: mb-motif
+    ask_if: { question: mb-doses, equals: false }
     topic: facteurs-declenchants
     text_fr: "Pourquoi une dose n'a-t-elle pas été prise ?"
     answer:

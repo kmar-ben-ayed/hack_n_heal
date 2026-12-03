@@ -1,3 +1,4 @@
+import { isWeeklyTemplate } from "../contracts.js";
 import { z } from "zod";
 import type { GlucoseContext, GlucoseReading } from "../glucose.js";
 import { CONTEXT_FR } from "../glucose.js";
@@ -24,7 +25,8 @@ export interface ProgressAlert {
   acknowledgedAt: string | null;
 }
 
-const SCALES: { id: string; template: "daily-checkin" | "symptom-report" | "ra-weekly"; question: string; label: string; unit?: string; tolerance?: number }[] = [
+type Scale = { id: string; template: string; question: string; label: string; unit?: string; tolerance?: number };
+const SCALES: Scale[] = [
   { id: "a.ra-weekly.ra-douleur", template: "ra-weekly", question: "ra-douleur", label: "Douleur articulaire (hebdo PR)" },
   { id: "a.ra-weekly.ra-globale", template: "ra-weekly", question: "ra-globale", label: "Évaluation globale de la maladie (hebdo PR)" },
   { id: "a.ra-weekly.ra-fatigue", template: "ra-weekly", question: "ra-fatigue", label: "Fatigue (hebdo PR)" },
@@ -65,7 +67,14 @@ export function computeProgress({ since, until, responses, glucose, questions, a
   const inPrev = (iso: string) => iso >= previousSince && iso < since;
   const rows: ProgressRow[] = [];
 
-  for (const s of SCALES) {
+  // Weekly questionnaires from data: every 0-10 scale they ask, labelled with the question as written.
+  const weeklyScales = new Map<string, Scale>();
+  for (const r of responses)
+    if (isWeeklyTemplate(r.response.templateId))
+      for (const i of r.response.items)
+        if (i.question.origin === "static" && i.question.answer.type === "scale")
+          weeklyScales.set(`a.${r.response.templateId}.${i.question.id}`, { id: `a.${r.response.templateId}.${i.question.id}`, template: r.response.templateId, question: i.question.id, label: i.question.text.fr });
+  for (const s of [...SCALES, ...weeklyScales.values()]) {
     const pick = (keep: (iso: string) => boolean) =>
       responses.flatMap((r) =>
         r.response.templateId === s.template && keep(r.submittedAt)

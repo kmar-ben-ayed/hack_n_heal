@@ -54,50 +54,58 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
     <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance PR de l'étudiant en médecine
+        Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance {report.weekly ? report.weekly.title_fr.replace(/^questionnaire hebdomadaire\s*/i, "") : "PR"} de l'étudiant en médecine
         et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
         {report.model ? ` Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point.` : " Sans IA : règles du cahier uniquement."}
         {report.dropped > 0 && ` ${report.dropped} proposition(s) de l'IA écartée(s) par les contrôles.`}
       </p>
 
-      <p>
-        <strong>Scores :</strong>{" "}
-        {r3 ? (
-          <>
-            RAPID3 simplifié {r3.score}/30 ({r3.band}){r3.previous !== null && `, semaine précédente ${r3.previous}/30`} <span className="muted">· approximation (fonction sur un seul item)</span>
-          </>
-        ) : (
-          <span className="muted">RAPID3 : pas encore de questionnaire hebdomadaire</span>
-        )}
-        {" · "}
-        {report.scores.das28.computable ? (
-          <>
-            <strong>Auto-DAS28-{report.scores.das28.kind.toUpperCase()} {num(report.scores.das28.value)}</strong> ({report.scores.das28.band})
-            {report.scores.das28.previous !== null && `, précédent ${num(report.scores.das28.previous)} (${change(report.scores.das28.value, report.scores.das28.previous)})`}
-            {report.scores.das28.reference !== null && `, référence du médecin ${num(report.scores.das28.reference)} (${change(report.scores.das28.value, report.scores.das28.reference)})`}{" "}
-            <span className="muted">
-              · auto-évalué : articulations comptées par le patient, à confirmer à l'examen ·{" "}
-              {report.scores.das28.source === "ra-flare" ? "« mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du{" "}
-              {new Date(report.scores.das28.date).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })}
-            </span>
-          </>
-        ) : (
-          <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
-        )}
-        {" · "}
-        {report.scores.haq ? (
-          <>
-            HAQ simplifié {String(report.scores.haq.score).replace(".", ",")}/3{report.scores.haq.previous !== null && `, précédent ${String(report.scores.haq.previous).replace(".", ",")}`}
-            {report.scores.haq.due && <strong> · à refaire (plus de 3 mois)</strong>} <span className="muted">· approximation</span>
-          </>
-        ) : (
-          <span className="muted">HAQ : pas encore rempli</span>
-        )}
-      </p>
-      <Das28Curve series={report.scores.das28Series} bands={report.guide?.das28Bands ?? null} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
-      <JointMap joints={report.scores.joints} />
+      {report.weekly ? <GuideScores report={report} /> : (
+        <>
+          <p>
+            <strong>Scores :</strong>{" "}
+            {r3 ? (
+              <>
+                RAPID3 simplifié {r3.score}/30 ({r3.band}){r3.previous !== null && `, semaine précédente ${r3.previous}/30`} <span className="muted">· approximation (fonction sur un seul item)</span>
+              </>
+            ) : (
+              <span className="muted">RAPID3 : pas encore de questionnaire hebdomadaire</span>
+            )}
+            {" · "}
+            {report.scores.das28.computable ? (
+              <>
+                <strong>Auto-DAS28-{report.scores.das28.kind.toUpperCase()} {num(report.scores.das28.value)}</strong> ({report.scores.das28.band})
+                {report.scores.das28.previous !== null && `, précédent ${num(report.scores.das28.previous)} (${change(report.scores.das28.value, report.scores.das28.previous)})`}
+                {report.scores.das28.reference !== null && `, référence du médecin ${num(report.scores.das28.reference)} (${change(report.scores.das28.value, report.scores.das28.reference)})`}{" "}
+                <span className="muted">
+                  · auto-évalué : articulations comptées par le patient, à confirmer à l'examen ·{" "}
+                  {report.scores.das28.source === "ra-flare" ? "« mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du{" "}
+                  {new Date(report.scores.das28.date).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })}
+                </span>
+              </>
+            ) : (
+              <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
+            )}
+            {" · "}
+            {report.scores.haq ? (
+              <>
+                HAQ simplifié {String(report.scores.haq.score).replace(".", ",")}/3{report.scores.haq.previous !== null && `, précédent ${String(report.scores.haq.previous).replace(".", ",")}`}
+                {report.scores.haq.due && <strong> · à refaire (plus de 3 mois)</strong>} <span className="muted">· approximation</span>
+              </>
+            ) : (
+              <span className="muted">HAQ : pas encore rempli</span>
+            )}
+          </p>
+          <Das28Curve series={report.scores.das28Series} bands={report.guide?.das28Bands ?? null} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
+          <JointMap joints={report.scores.joints} />
+        </>
+      )}
 
-      {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
+      {report.items.length === 0 && (
+        <p className="muted">
+          {report.weekly && !report.weekly.date ? "Pas de questionnaire hebdomadaire rempli sur la période : aucune réponse à comparer au cahier." : "Aucune situation du cahier évoquée par les réponses de la période."}
+        </p>
+      )}
       {[...report.items.filter((it) => it.level === "rouge" || it.level === "orange"), ...(showOthers ? report.items.filter((it) => it.level !== "rouge" && it.level !== "orange") : [])].map((it) => {
         const c = COLORS[it.level];
         return (
@@ -105,7 +113,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
             <p style={{ margin: 0 }} className="muted">{levelLabel(it.level, report.guide)} · {STATUS[it.status]} · {ORIGIN[it.origin]}</p>
             <p style={{ margin: "4px 0" }}><strong>{it.hypothesis_fr}</strong></p>
             {it.rationale_fr && <p style={{ margin: "4px 0" }}>{it.rationale_fr}</p>}
-            {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>Critère du cahier non rempli :</strong> {it.missing_fr}</p>}
+            {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>{it.missing_fr.startsWith("réponse manquante") ? "À vérifier, données manquantes :" : "Critère du cahier non rempli :"}</strong> {it.missing_fr}</p>}
             <details>
               <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
               <ul className="muted">
@@ -127,6 +135,48 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           {showOthers ? "Masquer les autres pistes" : `Autres pistes : facteurs d'aggravation, suivi standard (${others})`}
         </button>
       )}
+    </div>
+  );
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" });
+
+/**
+ * Scores of a guide other than RA's, computed from the weekly answers when every input the guide names is
+ * collected; otherwise "non calculable" with what is missing (never shown as a low value).
+ */
+function GuideScores({ report }: { report: AnalysisReport }) {
+  const w = report.weekly!;
+  return (
+    <div>
+      <p style={{ marginBottom: 4 }}>
+        <strong>{w.title_fr}</strong> : {w.date ? `dernier rempli le ${day(w.date)}` : <span className="muted">pas rempli sur la période</span>}
+      </p>
+      <p style={{ margin: "4px 0" }}><strong>Scores du cahier :</strong></p>
+      <ul style={{ marginTop: 0 }}>
+        {report.scores.guide.map((s) => (
+          <li key={s.id}>
+            {s.computable ? (
+              <>
+                <strong>{s.name_fr} : {num(s.value!)}</strong> ({s.band})
+                {s.previous !== null && `, précédent ${num(s.previous)} (${change(s.value!, s.previous)})`}
+                {s.relevantChange !== null && <span className="muted"> · variation pertinente selon le cahier : {num(s.relevantChange)}</span>}
+                <details>
+                  <summary className="muted" style={{ cursor: "pointer" }}>Calcul (pré-calculé par l'application, à confirmer)</summary>
+                  <ul className="muted">
+                    {s.inputs.map((i) => <li key={i.label_fr}>{i.label_fr} : {i.value}</li>)}
+                    <li>Lecture du cahier : {s.thresholds_fr}</li>
+                  </ul>
+                </details>
+              </>
+            ) : (
+              <span className="muted">
+                {s.name_fr} : non calculable · manque : {s.missing.join(" ; ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

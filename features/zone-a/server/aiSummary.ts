@@ -1,5 +1,6 @@
 import type { AgeBand, DiseaseProfile, Sex } from "@hk/contracts";
-import { SUMMARY_FORMAT, SummaryOutput, type DoctorSummary, type QuestionnaireResponse, type SummaryPoint } from "../contracts.js";
+import { SUMMARY_FORMAT, SummaryOutput, isWeeklyTemplate, type DoctorSummary, type QuestionnaireResponse, type StaticTemplateId, type SummaryPoint, type TemplateId } from "../contracts.js";
+import { weeklyTitleFr } from "./weekly.js";
 import { showAnswer } from "../patient/format.js";
 import { InvalidJson, SUGGESTIVE, withTimeout } from "./engine.js";
 import { extractJson, type ChatClient } from "./nvidia.js";
@@ -82,7 +83,9 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"points": [{"text_f
 JSON strictement valide : pas de guillemets doubles dans les textes (utilise « »).`;
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Africa/Tunis" });
-const TEMPLATE_FR = { "daily-checkin": "point du jour", "symptom-report": "signalement de symptômes", "ra-weekly": "questionnaire hebdomadaire PR", "ra-haq": "questionnaire trimestriel de fonction (HAQ simplifié)", "ra-flare": "signalement « mes douleurs ont augmenté » (PR)" } as const;
+const TEMPLATE_FR: Record<StaticTemplateId, string> = { "daily-checkin": "point du jour", "symptom-report": "signalement de symptômes", "ra-weekly": "questionnaire hebdomadaire PR", "ra-haq": "questionnaire trimestriel de fonction (HAQ simplifié)", "ra-flare": "signalement « mes douleurs ont augmenté » (PR)" };
+/** French name of a questionnaire: code templates above, weekly ones from their data file. */
+export const templateFr = (id: TemplateId) => (isWeeklyTemplate(id) ? (weeklyTitleFr(id) ?? id).replace(/^Q/, "q") : TEMPLATE_FR[id]);
 const ORIGIN_FR = { static: "questionnaire", doctor: "question du médecin", ai: "question de l'assistant" } as const;
 const AGE_FR = { child: "enfant", teen: "adolescent", adult: "adulte", senior: "personne âgée" } as const;
 
@@ -93,10 +96,10 @@ export function renderEntries(patient: SummaryPatient, entries: readonly Summary
     `Patient : ${[patient.sex === "female" ? "femme" : patient.sex === "male" ? "homme" : null, AGE_FR[patient.ageBand]].filter(Boolean).join(", ")}. Maladie(s) déclarée(s) par le médecin : ${patient.profiles.join(", ")}.`,
     "",
     ...sorted.flatMap((e) => [
-      `Soumission ${e.entryId} · ${date(e.submittedAt)} · ${TEMPLATE_FR[e.response.templateId]}`,
+      `Soumission ${e.entryId} · ${date(e.submittedAt)} · ${templateFr(e.response.templateId)}`,
       // Free-text answers are not shown to the model: code adds them verbatim (or grouped when very short).
       ...e.response.items
-        .filter((i) => i.question.answer.type !== "text")
+        .filter((i) => i.question.answer.type !== "text" && i.question.answer.type !== "photo")
         .map((i) => `- ${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")} (${ORIGIN_FR[i.question.origin]})`),
       "",
     ]),
