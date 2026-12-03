@@ -4,7 +4,7 @@ import type { Locale } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
 import { Button, Card, Page, patientUi, SimLabel, Txt, type PatientUi } from "@hk/ui/native";
-import type { LastReview } from "../contracts.js";
+import type { Goal, LastReview } from "../contracts.js";
 import { tc, type ZoneCStringKey } from "../i18n/index.js";
 
 export const useUi = (ctx: PatientScreenProps["ctx"]) => patientUi(ctx.patient.locale, ctx.patient.ageBand);
@@ -101,6 +101,15 @@ export function ReviewCard({ ui, review }: { ui: PatientUi; review: LastReview }
     </Card>
   );
 }
+
+/** A goal's name in the patient's language: the nutrient for a limit, else the doctor's words. */
+export const goalTitle = (g: Goal, locale: Locale) => ((g.kind === "max" || g.kind === "min") && g.nutrient ? tc(locale, `c.nutrient.${g.nutrient}`) : g.text);
+
+/** "Maximum : 1 cuillère(s) à café par jour", in the doctor's own unit. Null without an amount (hidden from a child). */
+export const goalLine = (g: Goal, locale: Locale) =>
+  g.amount === undefined || !g.unit
+    ? null
+    : `${tc(locale, `c.goals.${g.kind}`)} : ${locale === "fr" ? String(g.amount).replace(".", ",") : g.amount} ${tc(locale, `c.unit.${g.unit}`)} ${tc(locale, "c.goals.per-day")}`;
 
 /** Digits stay 0 to 9 in every language (DESIGN.md). */
 export const formatDate = (iso: string, locale: Locale) =>

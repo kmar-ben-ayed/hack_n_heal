@@ -47,6 +47,7 @@ Simulated: demo patients and their entries are synthetic. Every file in `data/cl
 - Totals are ranges; an unknown food or value is said to be missing, never counted as zero. Cooking salt is unknown.
 - A meal from the family plate gets a wider range (`shared_plate` in `dishes.yaml`). Meals, activity and energy can be noted for yesterday, not earlier (the server refuses older dates).
 - Glucose after a meal is shown next to the logged meal eaten at the time the patient gave (45 min either way), never compared to it.
+- The doctor's plan has one fixed row per limit (carbs, protein, fat, salt, water, calories), general remarks in the doctor's words and meal times. Salt can be set in teaspoons, counted as 5 g each (WHO, draft value). Water is a goal only: meals never count it. Fibre, sugars and sodium are no longer offered but older plans stay readable.
 - Calories are never shown alone. Children and teens get no amounts (removed by the server) unless the doctor allows it.
 - Glucose (`a.glucose-reading`) is read from the journal and only displayed. Alerts stay with zone A and `core/safety`.
 - A weather card needs the doctor switch, a governorate and a threshold in `weather.yaml` (empty until the med team sets it).

@@ -5,7 +5,8 @@ import { RemindersEditor } from "./clinic/RemindersEditor.js";
 import { ReviewPanel } from "./clinic/ReviewPanel.js";
 import { AlarmsScreen } from "./patient/AlarmsScreen.js";
 import { EnergyScreen } from "./patient/EnergyScreen.js";
-import { ActivityScreen, ChecklistScreen, GoalsScreen, HygieneScreen, TipsScreen, WeatherScreen } from "./patient/FollowScreens.js";
+import { ActivityScreen, ChecklistScreen, HygieneScreen, TipsScreen, WeatherScreen } from "./patient/FollowScreens.js";
+import { GoalsScreen } from "./patient/GoalsScreen.js";
 import { MealScreen } from "./patient/MealScreen.js";
 import { TodayScreen } from "./patient/TodayScreen.js";
 
