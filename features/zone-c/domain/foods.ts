@@ -15,7 +15,7 @@ export type FoodFile = z.infer<typeof FoodFile>;
 
 /** data/clinical/nutrition/dishes.yaml: `measures` in portions of the recipe. */
 export const DishFile = z.object({
-  uncertainty_pct: z.object({ food: z.number().min(0).max(90), dish: z.number().min(0).max(90) }),
+  uncertainty_pct: z.object({ food: z.number().min(0).max(90), dish: z.number().min(0).max(90), shared_plate: z.number().min(0).max(50).optional() }),
   dishes: z.array(
     z.object({
       id: z.string(),
@@ -41,8 +41,12 @@ export interface Food {
   simple: boolean;
   /** A prepared dish, listed first. */
   dish: boolean;
+  /** Heading it is listed under: the food file group, or "dish" for home dishes. */
+  group: string;
   /** Share by which a portion may be off, e.g. 0.2. */
   uncertainty: number;
+  /** Added to `uncertainty` when the meal came from the family plate. */
+  sharedPlate: number;
   measures: Partial<Record<Measure, Amount>>;
 }
 export type FoodTable = ReadonlyMap<string, Food>;
@@ -59,11 +63,12 @@ export function buildFoodTable(foodFile: FoodFile, dishFile: DishFile): FoodTabl
     table.set(f.id, { ...f, measures: Object.fromEntries(Object.entries(measures).map(([m, size]) => [m, amount(size)])) });
   };
 
+  const sharedPlate = (dishFile.uncertainty_pct.shared_plate ?? 0) / 100;
   for (const f of foodFile.foods) {
     // Ready-made dishes in the table vary from kitchen to kitchen as much as our own recipes.
     const dish = f.group === "dish";
     const uncertainty = dishFile.uncertainty_pct[dish ? "dish" : "food"] / 100;
-    add({ id: f.id, name: f.name, simple: !!f.simple, dish, uncertainty }, f.measures, (grams) => ({
+    add({ id: f.id, name: f.name, simple: !!f.simple, dish, group: f.group, uncertainty, sharedPlate }, f.measures, (grams) => ({
       nutrients: mapNutrients((n) => times(f.per100[n], grams / 100)),
       saltSources: f.saltSource ? { [f.saltSource]: 1 } : {},
     }));
@@ -83,7 +88,7 @@ export function buildFoodTable(foodFile: FoodFile, dishFile: DishFile): FoodTabl
         return sum === null || v === null ? null : sum + v;
       }, 0),
     );
-    add({ id: d.id, name: d.name, simple: !!d.simple, dish: true, uncertainty: dishFile.uncertainty_pct.dish / 100 }, d.measures, (portions) => ({
+    add({ id: d.id, name: d.name, simple: !!d.simple, dish: true, group: "dish", uncertainty: dishFile.uncertainty_pct.dish / 100, sharedPlate }, d.measures, (portions) => ({
       nutrients: mapNutrients((n) => times(nutrients[n], portions)),
       saltSources,
     }));
@@ -92,7 +97,7 @@ export function buildFoodTable(foodFile: FoodFile, dishFile: DishFile): FoodTabl
 }
 
 export const foodOptions = (t: FoodTable): FoodOption[] =>
-  [...t.values()].sort((a, b) => Number(b.dish) - Number(a.dish)).map((f) => ({ id: f.id, name: f.name, simple: f.simple, measures: Object.keys(f.measures) as Measure[] }));
+  [...t.values()].sort((a, b) => Number(b.dish) - Number(a.dish)).map((f) => ({ id: f.id, name: f.name, simple: f.simple, group: f.group, measures: Object.keys(f.measures) as Measure[] }));
 
 /** False when the food, or that measure of it, is not in the table. Free text is always accepted. */
 export const isKnownItem = (t: FoodTable, i: MealItem) => "freeText" in i || !!t.get(i.foodId)?.measures[i.measure];

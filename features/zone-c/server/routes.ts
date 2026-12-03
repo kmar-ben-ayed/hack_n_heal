@@ -21,6 +21,7 @@ import {
   type AlarmsResponse,
   type ChecklistResponse,
   type EnergyResponse,
+  type GlucosePoint,
   type Goal,
   type HygieneResponse,
   type LastReview,
@@ -32,10 +33,10 @@ import {
   type TodayResponse,
   type WeatherResponse,
 } from "../contracts.js";
-import { dayOf } from "../domain/day.js";
+import { dayBefore, dayOf } from "../domain/day.js";
 import { foodOptions, isKnownItem } from "../domain/foods.js";
 import { inPeriod, MEAL_TYPES, mealsIn, reviewLines, summarize } from "../domain/summary.js";
-import { energyIn, reviewDays, weekDays } from "../domain/timeline.js";
+import { energyIn, pairWithMeal, reviewDays, weekDays } from "../domain/timeline.js";
 import { totalsOf } from "../domain/totals.js";
 import { numbersVisible } from "../domain/visibility.js";
 import { weatherCard } from "../domain/weather.js";
@@ -48,11 +49,14 @@ export interface ZoneCRouterOptions {
   now?: () => Date;
 }
 
+/** Hygiene item -> its French name, for the doctor's lines. */
+export const hygieneNames = (c: NutritionContent) => new Map(c.hygiene.map((h) => [h.id, h.name.fr]));
+
 export const defaultContent = () => loadNutritionContent({ reviewedOnly: process.env.ZONE_C_REVIEWED_ONLY === "1" });
 
 /** Zone A's reading, reached through the journal only. Zone C shows it and never evaluates it. */
 const GLUCOSE_TYPE = "a.glucose-reading";
-const GlucoseReading = z.object({ valueMgDl: z.number(), measuredAt: z.string().datetime(), context: z.string() });
+const GlucoseReading = z.object({ valueMgDl: z.number(), measuredAt: z.string().datetime(), context: z.string(), minutesAfterMeal: z.number().optional() });
 const Period = z.object({ from: z.string().datetime(), to: z.string().datetime() }).refine((p) => p.from <= p.to, "from is after to");
 
 /** The doctor's latest valid entry of a type: the journal is append-only, so the last one counts. */
@@ -239,6 +243,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const entries = await journal.list({ patientId: ctx.patient.id, types: ["c.energy"] });
       const out: EnergyResponse = {
         day: today(),
+        yesterday: dayBefore(today()),
         recent: energyIn(entries).map((e) => e.value).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7),
         tips: content.fatigue.filter((t) => !t.profiles || t.profiles.some((p) => ctx.patient.profiles.includes(p))).map((t) => t.text),
       };
@@ -250,6 +255,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.fatigue-tips");
       if (!ctx) return reply;
       if (input.day > today()) return badRequest(reply, "day is in the future");
+      if (input.day < dayBefore(today())) return badRequest(reply, "only today or yesterday");
       const entry = await append(ctx.patient.id, "c.energy", input);
       return reply.code(201).send({ entryId: entry.id });
     });
@@ -415,18 +421,19 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
             carbsComplete: !t.incomplete.includes("carbs"),
           };
         });
-      const glucose = entries
+      const readings = entries
         .filter((e) => e.type === GLUCOSE_TYPE)
         .flatMap((e) => {
           const p = GlucoseReading.safeParse(e.payload);
           return p.success && p.data.context === "after-meal" && inPeriod(p.data.measuredAt, period)
-            ? [{ entryId: e.id, at: p.data.measuredAt, valueMgDl: p.data.valueMgDl }]
+            ? [{ entryId: e.id, at: p.data.measuredAt, valueMgDl: p.data.valueMgDl, minutesAfterMeal: p.data.minutesAfterMeal ?? null }]
             : [];
         });
+      const glucose: GlucosePoint[] = readings.map((r) => ({ ...r, meal: pairWithMeal(r, reviewMeals) }));
       const out: ReviewData = {
         ...period,
         mealsLogged: meals.length,
-        lines: reviewLines(summarize(entries, await goalsOf(journal, id), period, content.foods), entries),
+        lines: reviewLines(summarize(entries, await goalsOf(journal, id), period, content.foods, hygieneNames(content)), entries),
         meals: reviewMeals,
         glucose,
         days: reviewDays(entries, reviewMeals, glucose, period),

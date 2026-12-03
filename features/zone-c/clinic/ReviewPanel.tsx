@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
-import type { EnergyInput, MealSlot, ReviewAnswer, ReviewData, ReviewDay, ReviewResponse } from "../contracts.js";
+import type { EnergyInput, GlucosePoint, MealSlot, ReviewAnswer, ReviewData, ReviewDay, ReviewResponse } from "../contracts.js";
+import { dayOf, periodStart } from "../domain/day.js";
 import { formatRange } from "../domain/totals.js";
 
 const DAYS = [7, 14, 28];
@@ -16,22 +17,31 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-di
 
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-TN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Africa/Tunis" });
 
+/** "· 90 min après le déjeuner (20–35 g)": the delay as the patient gave it, and the meal logged at that time. */
+const afterMeal = (g: GlucosePoint) =>
+  g.minutesAfterMeal === null ? "" : ` · ${g.minutesAfterMeal} min après ${g.meal ? `${SLOT_FR[g.meal.slot].toLowerCase()} (${g.meal.carbsComplete ? `${formatRange(g.meal.carbs)} g` : "incomplet"})` : "un repas non noté"}`;
+
+const dayLabel = (day: string) => day.split("-").reverse().slice(0, 2).join("/");
+
+/** The days a line's sources were noted on, latest first. */
+const sourceDays = (sources: { at: string }[]) => [...new Set(sources.map((s) => dayOf(s.at)))].sort().reverse();
+
 /** One row per day: what the patient noted, side by side. No comparison, no colour. */
-function DayTable({ days }: { days: ReviewDay[] }) {
+function DayTable({ days, focus }: { days: ReviewDay[]; focus: string | null }) {
   return (
     <div className="table-wrap" style={{ overflowX: "auto" }}>
       <table className="table">
-        <thead><tr><th>Jour</th><th>Repas</th><th>Glycémie</th><th>Activité</th><th>Énergie</th><th>Symptômes</th><th>Objectifs</th></tr></thead>
+        <thead><tr><th>Jour</th><th>Repas</th><th>Glycémie</th><th>Activité</th><th>Énergie</th><th>Symptômes</th><th>Coché</th></tr></thead>
         <tbody>
           {days.map((d) => (
-            <tr key={d.day}>
+            <tr key={d.day} id={`c-day-${d.day}`} aria-current={focus === d.day ? "true" : undefined} style={focus === d.day ? { outline: "2px solid var(--c-primary)", outlineOffset: -2 } : undefined}>
               <td className="nowrap">{d.day.split("-").reverse().join("/")}</td>
               <td>{d.meals.map((m) => <div key={m.entryId}>{hour(m.at)} {SLOT_FR[m.slot]} ({m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"})</div>)}</td>
-              <td>{d.glucose.map((g) => <div key={g.entryId}>{hour(g.at)} : {g.valueMgDl} mg/dL</div>)}</td>
+              <td>{d.glucose.map((g) => <div key={g.entryId}>{hour(g.at)} : {g.valueMgDl} mg/dL{afterMeal(g)}</div>)}</td>
               <td>{d.activityMinutes > 0 && `${d.activityMinutes} min`}</td>
               <td>{d.energy && `${ENERGY_FR[d.energy.energy]}, dormi ${SLEEP_FR[d.energy.sleep]}`}</td>
               <td>{d.symptoms.map((s, i) => <div key={i}>{s.text} {s.value}{s.max !== null && `/${s.max}`}</div>)}</td>
-              <td>{d.goalsAnswered > 0 && `${d.goalsDone} cochés sur ${d.goalsAnswered}`}</td>
+              <td>{[d.goalsAnswered > 0 && `objectifs ${d.goalsDone}/${d.goalsAnswered}`, d.remindersDone > 0 && `rappels ${d.remindersDone}`, d.hygieneDone > 0 && `hygiène ${d.hygieneDone}`].filter(Boolean).join(" · ")}</td>
             </tr>
           ))}
         </tbody>
@@ -48,13 +58,23 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState<"sent" | "error" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [daysOpen, setDaysOpen] = useState(true);
+  const [focus, setFocus] = useState<string | null>(null);
+
+  /** A source date opens the day-by-day table on that day. */
+  const goTo = (day: string) => {
+    setDaysOpen(true);
+    setFocus(day);
+    requestAnimationFrame(() => document.getElementById(`c-day-${day}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
+  const tableDays = new Set(data?.days.map((d) => d.day));
 
   const load = useCallback(async () => {
     const to = new Date();
-    // `days` calendar days, today included.
-    const from = new Date(to.getTime() - (days - 1) * 86_400_000);
+    // `days` whole Tunisian days, today included.
+    const from = periodStart(to, days);
     try {
-      setData(await api.get<ReviewData>(`/zone-c/patients/${id}/review?from=${from.toISOString()}&to=${to.toISOString()}`));
+      setData(await api.get<ReviewData>(`/zone-c/patients/${id}/review?from=${from}&to=${to.toISOString()}`));
     } catch {
       setNotice("error");
     }
@@ -87,25 +107,31 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
         ))}
       </div>
       {data && data.mealsLogged === 0 && <p>Aucun repas noté sur cette période : les apports sont inconnus.</p>}
+      {data && data.days.length > 0 && (
+        <details open={daysOpen} onToggle={(e) => setDaysOpen(e.currentTarget.open)}>
+          <summary>Jour par jour ({data.days.length})</summary>
+          <p className="small muted">Saisies du patient, côte à côte. Glucides estimés par repas, glycémies après repas. Une case vide veut dire : rien de noté.</p>
+          <DayTable days={data.days} focus={focus} />
+        </details>
+      )}
       {data && data.lines.length > 0 && (
         <ul>
           {data.lines.map((l) => (
             <li key={l.text}>
               {l.text}
-              <details>
-                <summary className="small muted">Sources ({l.sources.length})</summary>
-                <span className="small muted">{l.sources.map((s) => when(s.at)).join(" · ")}</span>
-              </details>
+              <div className="chips" style={{ marginTop: 4 }}>
+                <span className="small muted">Sources ({l.sources.length}) :</span>
+                {sourceDays(l.sources).map((day) =>
+                  tableDays.has(day) ? (
+                    <button key={day} type="button" className="chip" style={{ cursor: "pointer" }} title="Voir ce jour" onClick={() => goTo(day)}>{dayLabel(day)}</button>
+                  ) : (
+                    <span key={day} className="chip">{dayLabel(day)}</span>
+                  ),
+                )}
+              </div>
             </li>
           ))}
         </ul>
-      )}
-      {data && data.days.length > 0 && (
-        <details>
-          <summary>Jour par jour ({data.days.length})</summary>
-          <p className="small muted">Saisies du patient, côte à côte. Glucides estimés par repas, glycémies après repas. Une case vide veut dire : rien de noté.</p>
-          <DayTable days={data.days} />
-        </details>
       )}
       {data && data.meals.length > 0 && (
         <details>
@@ -128,7 +154,7 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
         </details>
       )}
       {data && data.glucose.length > 0 && (
-        <p>Glycémies après repas (saisies par le patient) : {data.glucose.map((g) => `${when(g.at)} : ${g.valueMgDl} mg/dL`).join(" · ")}</p>
+        <p>Glycémies après repas (saisies par le patient) : {data.glucose.map((g) => `${when(g.at)} : ${g.valueMgDl} mg/dL${afterMeal(g)}`).join(" · ")}</p>
       )}
       <p className="muted small">Estimations à partir des portions déclarées. Elles ne servent jamais à calculer une dose.</p>
 

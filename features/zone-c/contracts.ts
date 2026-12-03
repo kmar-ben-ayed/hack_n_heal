@@ -162,6 +162,8 @@ export interface FoodOption {
   measures: Measure[];
   /** Offered first, and alone on the children's version. */
   simple: boolean;
+  /** Heading it is listed under (bread, fruit, dish...). */
+  group: string;
 }
 export interface LastReview {
   at: string;
@@ -197,6 +199,8 @@ export interface AlarmsResponse {
 }
 export interface EnergyResponse {
   day: string;
+  /** The day before: a forgotten answer can still be given. */
+  yesterday: string;
   /** Latest days first, at most 7. */
   recent: EnergyInput[];
   tips: LocalText[];
@@ -230,6 +234,10 @@ export interface GlucosePoint {
   entryId: string;
   at: string;
   valueMgDl: number;
+  /** As the patient entered it in zone A. */
+  minutesAfterMeal: number | null;
+  /** The logged meal it follows, when one was eaten at that time (within 45 min). */
+  meal: { entryId: string; slot: MealSlot; carbs: Range; carbsComplete: boolean } | null;
 }
 /** What was noted on one day, side by side. Nothing is compared or scored. */
 export interface ReviewDay {
@@ -241,6 +249,8 @@ export interface ReviewDay {
   symptoms: { at: string; text: string; value: number; max: number | null }[];
   goalsDone: number;
   goalsAnswered: number;
+  remindersDone: number;
+  hygieneDone: number;
 }
 export interface ReviewData {
   from: string;

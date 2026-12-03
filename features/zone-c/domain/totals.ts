@@ -11,7 +11,7 @@ export function totalsOf(meals: readonly MealInput[], table: FoodTable): Totals 
   const saltSources: Totals["saltSources"] = {};
   let unknownItems = 0;
 
-  for (const item of meals.flatMap((m) => m.items)) {
+  for (const { item, shared } of meals.flatMap((m) => m.items.map((item) => ({ item, shared: m.sharedPlate })))) {
     const food = "freeText" in item ? undefined : table.get(item.foodId);
     const amount = "freeText" in item ? undefined : food?.measures[item.measure];
     if ("freeText" in item || !food || !amount) {
@@ -25,8 +25,10 @@ export function totalsOf(meals: readonly MealInput[], table: FoodTable): Totals 
         incomplete.add(n);
         continue;
       }
-      nutrients[n].low += v * item.count * (1 - food.uncertainty);
-      nutrients[n].high += v * item.count * (1 + food.uncertainty);
+      // The patient's own share of a family plate is less certain than a plate of their own.
+      const u = Math.min(0.9, food.uncertainty + (shared ? food.sharedPlate : 0));
+      nutrients[n].low += v * item.count * (1 - u);
+      nutrients[n].high += v * item.count * (1 + u);
     }
     for (const [source, k] of Object.entries(amount.saltSources) as [SaltSource, number][])
       saltSources[source] = (saltSources[source] ?? 0) + k * item.count;
