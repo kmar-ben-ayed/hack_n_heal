@@ -1,5 +1,5 @@
 import type { EntryId, JournalEntry, SummaryItem, SummaryPeriod } from "@hk/contracts";
-import { ActivityInput, ChecklistTick, EnergyInput, Meal, MealCancel, MealSlot, ReminderTick, Settings, type Goal, type MealRhythm, type ReviewLine, type SaltSource } from "../contracts.js";
+import { ActivityInput, ChecklistTick, EnergyInput, HygieneTick, Meal, MealCancel, MealSlot, ReminderTick, Settings, type Goal, type MealRhythm, type ReviewLine, type SaltSource } from "../contracts.js";
 import { dayOf, daysBetween, daysIn } from "./day.js";
 import type { FoodTable } from "./foods.js";
 import { formatRange, totalsOf } from "./totals.js";
@@ -60,7 +60,10 @@ function rhythmOn(entries: readonly JournalEntry[]): (day: string) => MealRhythm
 export const inPeriod = (at: string, p: SummaryPeriod) => Date.parse(at) >= Date.parse(p.from) && Date.parse(at) <= Date.parse(p.to);
 
 /** Facts only, each with the entries behind it. Logging coverage always comes with intake, so gaps stay visible. */
-export function summarize(entries: readonly JournalEntry[], goals: readonly Goal[], period: SummaryPeriod, table: FoodTable): SummaryItem[] {
+/**
+ * `hygiene` names the hygiene items (data/clinical/nutrition/hygiene.yaml) so their line reads as the patient saw them.
+ */
+export function summarize(entries: readonly JournalEntry[], goals: readonly Goal[], period: SummaryPeriod, table: FoodTable, hygiene: ReadonlyMap<string, string> = new Map()): SummaryItem[] {
   const out: SummaryItem[] = [];
   const add = (kind: SummaryItem["kind"], messageKey: string, params: SummaryItem["params"], ids: EntryId[], priority = 0) => {
     if (ids.length) out.push({ zone: "zone-c", kind, messageKey, params, sourceEntryIds: [...new Set(ids)], priority });
@@ -140,10 +143,13 @@ export function summarize(entries: readonly JournalEntry[], goals: readonly Goal
   const inDays = (day: string) => day >= dayOf(period.from) && day <= dayOf(period.to);
   const energy = new Map<string, { id: EntryId; e: EnergyInput }>();
   const reminders = new Map<string, { id: EntryId; done: boolean }>();
+  const care = new Map<string, { id: EntryId; item: string; done: boolean }>();
   for (const x of entries) {
     const e = x.type === "c.energy" ? EnergyInput.safeParse(x.payload) : null;
     if (e?.success && inDays(e.data.day)) energy.set(e.data.day, { id: x.id, e: e.data });
     const r = x.type === "c.reminder-tick" ? ReminderTick.safeParse(x.payload) : null;
+    const h = x.type === "c.hygiene" ? HygieneTick.safeParse(x.payload) : null;
+    if (h?.success && inDays(h.data.day)) care.set(`${h.data.day} ${h.data.itemId}`, { id: x.id, item: h.data.itemId, done: h.data.done });
     if (r?.success && inDays(r.data.day)) reminders.set(`${r.data.day} ${r.data.reminderId}`, { id: x.id, done: r.data.done });
   }
   const noted = [...energy.values()];
@@ -161,6 +167,14 @@ export function summarize(entries: readonly JournalEntry[], goals: readonly Goal
     noted.map((x) => x.id),
   );
   const ticked = [...reminders.values()];
+  const ticks = [...care.values()];
+  const items = [...new Set(ticks.map((t) => t.item))];
+  add(
+    "adherence",
+    "c.summary.hygiene",
+    { list: items.map((i) => `« ${hygiene.get(i) ?? i} » ${ticks.filter((t) => t.item === i && t.done).length} j`).join(", "), days },
+    ticks.map((t) => t.id),
+  );
   add("adherence", "c.summary.reminders", { done: ticked.filter((x) => x.done).length, answered: ticked.length }, ticked.map((x) => x.id));
   return out;
 }
@@ -183,6 +197,8 @@ export function summaryTextFr(i: SummaryItem): string {
       return `Repas retirés par le patient (notés par erreur) : ${p.count}. Ils restent dans le journal et ne sont pas comptés.`;
     case "c.summary.energy":
       return `Énergie notée par le patient : peu ${p.low} j, moyenne ${p.medium} j, beaucoup ${p.high} j ; mal dormi ${p.poor} j (${p.answered} jour(s) renseigné(s) sur ${p.days}).`;
+    case "c.summary.hygiene":
+      return `Hygiène cochée : ${p.list} (sur ${p.days} jour(s)).`;
     case "c.summary.reminders":
       return `Rappels : ${p.done} cochés sur ${p.answered} renseignés.`;
     default:

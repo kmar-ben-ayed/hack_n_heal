@@ -3,7 +3,7 @@ import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { baseManifest } from "../base.js";
 import { summarize } from "../domain/summary.js";
 import type { NutritionContent } from "./content.js";
-import { createZoneCRouter, defaultContent, goalsOf } from "./routes.js";
+import { createZoneCRouter, defaultContent, goalsOf, hygieneNames } from "./routes.js";
 
 /**
  * Zone C's API, mounted at /zone-c by apps/api. Server-only entry (`@hk/zone-c/server`): never
@@ -22,7 +22,7 @@ export const manifest: ZoneManifest = {
   async getSummaryItems(patientId, period) {
     if (!mounted) return [];
     const { journal, content } = mounted;
-    return summarize(await journal.list({ patientId }), await goalsOf(journal, patientId), period, content.foods);
+    return summarize(await journal.list({ patientId }), await goalsOf(journal, patientId), period, content.foods, hygieneNames(content));
   },
 };
 

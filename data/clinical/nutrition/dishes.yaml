@@ -4,8 +4,9 @@ status: draft
 reviewed_by: null
 languages: [fr, ar]
 # Home dishes missing from Ciqual, computed from their ingredients for ONE plate or bowl.
-# uncertainty_pct widens every total into a range. Draft values: the med team sets them.
-uncertainty_pct: { food: 20, dish: 35 }
+# uncertainty_pct widens every total into a range; shared_plate is added for a meal eaten from the family plate.
+# Draft values: the med team sets them.
+uncertainty_pct: { food: 20, dish: 35, shared_plate: 15 }
 dishes:
   - id: ojja
     name: { fr: "Ojja aux œufs", ar: "عجة" }

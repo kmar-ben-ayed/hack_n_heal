@@ -23,6 +23,8 @@ Read other zones' data through `core/journal`. Alert levels are decided by `core
 
 - Carb estimates are for the doctor review only. They never feed a dose, in this zone or another.
 - Totals are ranges; an unknown food or value is said to be missing, never counted as zero. Cooking salt is unknown.
+- A meal from the family plate gets a wider range (`shared_plate` in `dishes.yaml`). Meals and energy can be noted for yesterday, not earlier.
+- Glucose after a meal is shown next to the logged meal eaten at the time the patient gave (45 min either way), never compared to it.
 - Calories are never shown alone. Children and teens get no amounts (removed by the server) unless the doctor allows it.
 - Glucose (`a.glucose-reading`) is read from the journal and only displayed. Alerts stay with zone A and `core/safety`.
 - A weather card needs the doctor switch, a governorate and a threshold in `weather.yaml` (empty until the med team sets it).
