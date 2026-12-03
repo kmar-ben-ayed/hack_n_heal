@@ -77,6 +77,8 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
     const sideEffectsOn = patient.enabledModules.includes("a.side-effect-questions");
     const [live, setLive] = useState(false);
     const [fresh, setFresh] = useState<string | null>(null);
+    const [view, setView] = useState<View>("answers");
+    const [adding, setAdding] = useState<null | "own" | "catalog">(null);
 
     const loadAnswers = useCallback(() => {
       api.get<HistoryItem[]>(`/zone-a/patients/${pid}/responses`).then((all) => setHistory(all.filter((h) => h.response.templateId === templateId)), () => setError("Impossible de charger l'historique."));
@@ -137,100 +139,209 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyM
       setQuestions((qs) => qs.map((x) => (x.id === q.id ? updated : x)));
     }
 
+    const name = title ?? (isWeeklyTemplate(templateId) ? templateId : TITLES[templateId]);
+    const active = questions.filter((q) => q.active).length;
+    const views: { id: View; label: string; count?: number }[] = [
+      { id: "answers", label: "Réponses", count: history?.length },
+      { id: "numbers", label: "Chiffres (30 j)" },
+      ...(metrics.length ? [{ id: "thresholds" as const, label: "Seuils d'alerte" }] : []),
+      { id: "questions", label: "Vos questions", count: active },
+    ];
+
     return (
       <div className="card">
-        <h2>
-          {title ?? (isWeeklyTemplate(templateId) ? templateId : TITLES[templateId])} {live && <span className="muted" title="Mise à jour automatique">· en direct</span>}
-        </h2>
-
-        <h3>Chiffres des 30 derniers jours</h3>
-        {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
-        <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
-
-        {metrics.length > 0 && <ThresholdsEditor api={api} patientId={pid} metrics={metrics} />}
-
-        <h3>Vos questions pour ce patient</h3>
-        {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}
-        <ul>
-          {questions.map((q) => (
-            <li key={q.id}>
-              {q.question.text.fr} <span className="muted">({ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}{q.once ? ", une seule fois" : ""}{q.active ? "" : ", désactivée"}{q.catalogId ? ", liste des effets indésirables" : ""})</span>{" "}
-              <button className="btn btn-secondary btn-sm" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
-            </li>
+        <div className="za-page-head">
+          <h2>{name}</h2>
+          {live && <span className="za-live">en direct</span>}
+        </div>
+        <div className="segmented za-views" role="tablist" aria-label={`${name} : affichage`}>
+          {views.map((v) => (
+            <button key={v.id} type="button" role="tab" aria-selected={view === v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+              {v.label}
+              {v.count !== undefined && <span className="count">{v.count}</span>}
+            </button>
           ))}
-        </ul>
-        <h3>Ajouter depuis la liste des effets indésirables</h3>
-        {!sideEffectsOn && (
-          <p className="muted">Module « Questions sur les effets indésirables » désactivé pour ce patient : ces questions ne seront pas posées tant qu'il est désactivé.</p>
-        )}
-        <select className="input" style={{ width: "auto" }} value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
-          <option value="">Choisir un traitement…</option>
-          {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}</option>)}
-        </select>
-        {catalog.find((set) => set.id === treatment)?.questions.map((q) => {
-          const has = questions.some((d) => d.catalogId === q.id && d.active);
-          return (
-            <label key={q.id} style={{ display: "block" }}>
-              <input type="checkbox" disabled={has} checked={has || picked.includes(q.id)} onChange={() => setPicked((cur) => (cur.includes(q.id) ? cur.filter((x) => x !== q.id) : [...cur, q.id]))} /> {q.text_fr}
-              {has && <span className="muted"> · déjà ajoutée</span>}
-            </label>
-          );
-        })}
-        {treatment && <p><button className="btn btn-sm" disabled={!picked.length} onClick={addFromCatalog}>Ajouter {picked.length || ""} question(s)</button></p>}
-
-        <form onSubmit={add}>
-          <label htmlFor={`q-${templateId}`}>Nouvelle question</label>
-          <input className="input" id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />
-          <label htmlFor={`t-${templateId}`}>Type de réponse</label>
-          <select className="input" style={{ width: "auto" }} id={`t-${templateId}`} value={type} onChange={(e) => setType(e.target.value as EditableType)}>
-            {(Object.keys(ANSWER_TYPES) as EditableType[]).map((t) => <option key={t} value={t}>{ANSWER_TYPES[t]}</option>)}
-          </select>
-          {(type === "single" || type === "multi") && (
-            <>
-              <label htmlFor={`o-${templateId}`}>Choix (un par ligne)</label>
-              <textarea className="input" id={`o-${templateId}`} value={options} onChange={(e) => setOptions(e.target.value)} rows={4} />
-            </>
-          )}
-          <label><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Poser une seule fois</label>
-          <p><button className="btn btn-sm" type="submit">Ajouter</button></p>
-        </form>
-
-        <h3>Réponses du patient</h3>
+        </div>
         {error && <p className="field-error">{error}</p>}
-        {!history && !error && <p className="muted">Chargement…</p>}
-        {history?.length === 0 && <p className="muted">Pas encore de réponse.</p>}
-        {history?.map((h) => (
-          <details key={h.entryId} open={h.entryId === fresh}>
-            <summary>
-              {new Date(h.submittedAt).toLocaleString("fr-TN")} {h.entryId === fresh && <strong>· nouveau</strong>}
-            </summary>
-            <SummaryView summary={h.summary} />
-            <table className="table">
-              <tbody>
-                {h.response.items.map((i) => (
-                  <tr key={i.question.id}>
-                    <td>{i.question.text.fr}</td>
-                    <td>
-                      {i.question.answer.type === "photo" && typeof i.value === "string" ? (
-                        <PhotoView api={api} patientId={pid} photoId={i.value} />
-                      ) : (
-                        <strong>{showAnswer(i.question, i.value, "fr")}</strong>
-                      )}
-                    </td>
-                    <td className="muted">
-                      {ORIGIN[i.question.origin]}
-                      {i.question.origin === "ai" && ` · source : ${i.question.ai.passageIds.join(", ")} · ${i.question.ai.reason}`}
-                    </td>
-                  </tr>
+
+        {view === "answers" && (
+          <div role="tabpanel" className="za-log">
+            {!history && !error && <p className="muted">Chargement…</p>}
+            {history?.length === 0 && <p className="za-empty">Pas encore de réponse à ce questionnaire.</p>}
+            {history?.map((h, i) => (
+              <AnswerEntry key={h.entryId} item={h} open={h.entryId === fresh || (!fresh && i === 0)} fresh={h.entryId === fresh} api={api} patientId={pid} />
+            ))}
+          </div>
+        )}
+
+        {view === "numbers" && (
+          <div role="tabpanel">
+            {summary?.length === 0 && <p className="za-empty">Rien à résumer sur cette période.</p>}
+            <ul className="za-lines">{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
+          </div>
+        )}
+
+        {view === "thresholds" && (
+          <div role="tabpanel">
+            <ThresholdsEditor api={api} patientId={pid} metrics={metrics} inline />
+          </div>
+        )}
+
+        {view === "questions" && (
+          <div role="tabpanel" className="za-questions">
+            {questions.length === 0 ? (
+              <p className="za-empty">Aucune question ajoutée pour ce patient.</p>
+            ) : (
+              <ul className="za-qlist">
+                {questions.map((q) => (
+                  <li key={q.id} className={q.active ? undefined : "off"}>
+                    <div>
+                      <p className="za-q">{q.question.text.fr}</p>
+                      <p className="za-tags">
+                        <span className="chip">{ANSWER_TYPES[q.question.answer.type as EditableType] ?? q.question.answer.type}</span>
+                        {q.once && <span className="chip">une seule fois</span>}
+                        {q.catalogId && <span className="chip">effets indésirables</span>}
+                        {!q.active && <span className="chip">désactivée</span>}
+                      </p>
+                    </div>
+                    <button className="btn btn-ghost btn-sm" onClick={() => toggle(q)}>{q.active ? "Désactiver" : "Réactiver"}</button>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </details>
-        ))}
-        <p className="muted">Les questions de l'assistant IA sont générées à partir de la documentation de la maladie ; elles ne contiennent ni diagnostic ni interprétation.</p>
+              </ul>
+            )}
+
+            {adding === null && (
+              <div className="row">
+                <button className="btn btn-sm" onClick={() => setAdding("own")}>Ajouter une question</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setAdding("catalog")}>Depuis la liste des effets indésirables</button>
+              </div>
+            )}
+
+            {adding === "catalog" && (
+              <div className="za-panel">
+                <h4>Effets indésirables d'un traitement</h4>
+                {!sideEffectsOn && <p className="muted">Le module « Questions sur les effets indésirables » est désactivé : ces questions ne seront pas posées.</p>}
+                <select className="input" style={{ width: "auto" }} value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
+                  <option value="">Choisir un traitement…</option>
+                  {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}</option>)}
+                </select>
+                <div className="za-checks">
+                  {catalog.find((set) => set.id === treatment)?.questions.map((q) => {
+                    const has = questions.some((d) => d.catalogId === q.id && d.active);
+                    return (
+                      <label key={q.id}>
+                        <input type="checkbox" disabled={has} checked={has || picked.includes(q.id)} onChange={() => setPicked((cur) => (cur.includes(q.id) ? cur.filter((x) => x !== q.id) : [...cur, q.id]))} />
+                        <span>{q.text_fr}{has && <span className="muted"> · déjà ajoutée</span>}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="row">
+                  <button className="btn btn-sm" disabled={!picked.length} onClick={() => void addFromCatalog().then(() => setAdding(null))}>Ajouter {picked.length || ""} question(s)</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setAdding(null)}>Annuler</button>
+                </div>
+              </div>
+            )}
+
+            {adding === "own" && (
+              <form className="za-panel" onSubmit={(e) => void add(e).then(() => setAdding(null))}>
+                <h4>Nouvelle question</h4>
+                <div className="field">
+                  <label className="label" htmlFor={`q-${templateId}`}>Question posée au patient</label>
+                  <input className="input" id={`q-${templateId}`} value={text} onChange={(e) => setText(e.target.value)} required maxLength={300} placeholder="Ex. : Avez-vous pu faire votre prise de sang ?" />
+                </div>
+                <div className="row">
+                  <div className="field">
+                    <label className="label" htmlFor={`t-${templateId}`}>Type de réponse</label>
+                    <select className="input" style={{ width: "auto" }} id={`t-${templateId}`} value={type} onChange={(e) => setType(e.target.value as EditableType)}>
+                      {(Object.keys(ANSWER_TYPES) as EditableType[]).map((t) => <option key={t} value={t}>{ANSWER_TYPES[t]}</option>)}
+                    </select>
+                  </div>
+                  <label style={{ alignSelf: "flex-end", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> Poser une seule fois
+                  </label>
+                </div>
+                {(type === "single" || type === "multi") && (
+                  <div className="field">
+                    <label className="label" htmlFor={`o-${templateId}`}>Choix (un par ligne)</label>
+                    <textarea className="input" id={`o-${templateId}`} value={options} onChange={(e) => setOptions(e.target.value)} rows={4} />
+                  </div>
+                )}
+                <div className="row">
+                  <button className="btn btn-sm" type="submit">Ajouter</button>
+                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => setAdding(null)}>Annuler</button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     );
   };
+}
+
+type View = "answers" | "numbers" | "thresholds" | "questions";
+const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", timeZone: "Africa/Tunis" });
+const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+
+/**
+ * One submission in the answers timeline: date, time and what it holds on one line; opens to the questions
+ * and answers side by side. The latest (or the one that just arrived) is open.
+ */
+function AnswerEntry({ item, open, fresh, api, patientId }: { item: HistoryItem; open: boolean; fresh: boolean; api: import("@hk/ui").ZoneApi; patientId: string }) {
+  const [shown, setShown] = useState(open);
+  useEffect(() => setShown(open), [open]);
+  const items = item.response.items;
+  const answered = items.filter((i) => i.value !== null).length;
+  const photos = items.filter((i) => i.question.answer.type === "photo" && typeof i.value === "string").length;
+  const ai = items.filter((i) => i.question.origin === "ai").length;
+  return (
+    <section className={`za-entry${shown ? " open" : ""}`}>
+      <button type="button" className="za-entry-head" aria-expanded={shown} onClick={() => setShown((v) => !v)}>
+        <span className="za-date">
+          <strong>{dayLabel(item.submittedAt)}</strong>
+          <span>{timeLabel(item.submittedAt)}</span>
+        </span>
+        <span className="za-entry-meta">
+          <strong>{answered} réponse{answered > 1 ? "s" : ""}</strong>
+          <span className="muted">
+            {[items.length - answered > 0 && `${items.length - answered} sans réponse`, photos > 0 && `${photos} photo${photos > 1 ? "s" : ""}`, ai > 0 && `${ai} question${ai > 1 ? "s" : ""} de l'IA`].filter(Boolean).join(" · ") || "Questionnaire complet"}
+          </span>
+        </span>
+        {fresh && <span className="badge badge-primary">nouveau</span>}
+        <svg className="za-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {shown && (
+        <div className="za-entry-body">
+          <SummaryView summary={item.summary} />
+          <dl className="za-qa">
+            {items.map((i) => (
+              <div key={i.question.id} className="za-qa-row">
+                <dt>
+                  {i.question.text.fr}
+                  {i.question.origin !== "static" && (
+                    <span className="za-origin" title={i.question.origin === "ai" ? `${i.question.ai.reason} · source : ${i.question.ai.passageIds.join(", ")}` : undefined}>
+                      {ORIGIN[i.question.origin]}
+                    </span>
+                  )}
+                </dt>
+                <dd>
+                  {i.question.answer.type === "photo" && typeof i.value === "string" ? (
+                    <PhotoView api={api} patientId={patientId} photoId={i.value} />
+                  ) : i.value === null ? (
+                    <span className="muted">sans réponse</span>
+                  ) : (
+                    showAnswer(i.question, i.value, "fr")
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {ai > 0 && <p className="muted small">Questions de l'IA : tirées de la documentation de la maladie, sans diagnostic. Survolez « Assistant IA » pour la raison.</p>}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export const DailyCheckinFollowUp = makeFollowUpPage("daily-checkin");

@@ -97,10 +97,29 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       ) : (
         <p className="muted">Pas encore de mesure à comparer.</p>
       )}
-      <p className="muted">
-        Points du jour : {e.checkinDays} jour(s) sur {e.periodDays} (avant : {e.checkinDaysPrevious}) · signalements : {e.symptomReports} (avant : {e.symptomReportsPrevious}) · questions :{" "}
-        {e.questionsAsked}, dont {e.questionsOpen} sans réponse · alertes : niv. 3 : {e.alerts[3]}, niv. 2 : {e.alerts[2]}, niv. 1 : {e.alerts[1]} ({e.alertsOpen} non traitée(s))
-      </p>
+      <div className="za-tiles">
+        <div className="za-tile">
+          <span className="za-tile-label">Points du jour</span>
+          <strong>{e.checkinDays}<small> / {e.periodDays} j</small></strong>
+          <span className="za-tile-sub">avant : {e.checkinDaysPrevious}</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Symptômes signalés</span>
+          <strong>{e.symptomReports}</strong>
+          <span className="za-tile-sub">avant : {e.symptomReportsPrevious}</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Questions du patient</span>
+          <strong>{e.questionsAsked}</strong>
+          <span className="za-tile-sub">{e.questionsOpen} sans réponse</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Alertes</span>
+          <strong>{e.alerts[3] + e.alerts[2] + e.alerts[1]}</strong>
+          <span className="za-tile-sub">niv. 3 : {e.alerts[3]} · niv. 2 : {e.alerts[2]} · niv. 1 : {e.alerts[1]}</span>
+          <span className="za-tile-sub">{e.alertsOpen} non traitée(s)</span>
+        </div>
+      </div>
     </div>
   );
 }

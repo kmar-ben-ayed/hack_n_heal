@@ -29,7 +29,7 @@ function rowOf(rule?: ThresholdRule): Row {
  * The doctor's alert thresholds for some metrics of this patient. Nothing alerts until a threshold is
  * set; the level then comes from core/safety and the patient sees that level's fixed message.
  */
-export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: ZoneApi; patientId: string; metrics: MetricInfo[] }) {
+export function ThresholdsEditor({ api, patientId, metrics: infos, inline = false }: { api: ZoneApi; patientId: string; metrics: MetricInfo[]; inline?: boolean }) {
   // Keyed on the ids, not the array: a new array each render would reload the thresholds in a loop.
   const key = infos.map((i) => i.id).join("\n");
   const metrics = useMemo(() => (key ? key.split("\n") : []), [key]);
@@ -65,8 +65,7 @@ export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: Zone
 
   const set = (m: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [m]: { ...(cur[m] ?? emptyRow), ...patch } }));
   return (
-    <details>
-      <summary style={{ cursor: "pointer", fontWeight: 600 }}>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric)).length} défini(s))</summary>
+    <Fold inline={inline} title={`Seuils d'alerte (${rules.filter((r) => metrics.includes(r.metric)).length} défini(s))`}>
       <p className="muted">Aucune alerte tant qu'aucun seuil n'est fixé.</p>
       {metrics.map((m) => {
         const r = rows[m] ?? emptyRow;
@@ -97,6 +96,17 @@ export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: Zone
         );
       })}
       {error && <p className="field-error">{error}</p>}
+    </Fold>
+  );
+}
+
+/** Folded under a title, or shown as is when the page already gives it its own tab. */
+function Fold({ inline, title, children }: { inline: boolean; title: string; children: import("react").ReactNode }) {
+  if (inline) return <div>{children}</div>;
+  return (
+    <details>
+      <summary style={{ cursor: "pointer", fontWeight: 600 }}>{title}</summary>
+      {children}
     </details>
   );
 }
