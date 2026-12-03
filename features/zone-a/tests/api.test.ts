@@ -572,6 +572,13 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     expect(withFlare.scores.das28).toMatchObject({ computable: true, source: "ra-flare" });
     expect(withFlare.items.map((i: { situationId: string }) => i.situationId)).toEqual(expect.arrayContaining(["ra-arthrite-septique", "ra-poussee"]));
     expect(withFlare.facts["flare.ra-raideur-minutes"]).toMatch(/75/);
+    // The flare alert (PDF step 4): level 2 for the doctor, with the flare card; the patient saw the 190 message only.
+    const alertList = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json();
+    const flareAlert = alertList.find((a: { ruleId: string }) => a.ruleId === "a.ra-flare");
+    expect(flareAlert).toMatchObject({ level: 2, shownToPatient: false });
+    expect(flareAlert.excerpt).toMatch(/^Source : signalement « mes douleurs ont augmenté »/);
+    expect(flareAlert.excerpt).toMatch(/Auto-DAS28-CRP : /);
+    expect(flareAlert.excerpt).toMatch(/Signes d'alerte : déclarés : une articulation brusquement très rouge/);
   });
 });
 

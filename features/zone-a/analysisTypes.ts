@@ -41,6 +41,10 @@ export interface AnalysisReport {
           source: "ra-weekly" | "ra-flare";
           date: string;
         };
+    /** Every computable auto-DAS28, oldest first (weekly and flare reports, all dates), for the curve. */
+    das28Series: { date: string; value: number; kind: "crp" | "vs"; source: "ra-weekly" | "ra-flare" }[];
+    /** Joints the patient marked in the newest joint report of the period (tender = NAD, swollen = NAG). */
+    joints: { date: string; source: "ra-weekly" | "ra-flare"; tender: string[]; swollen: string[] } | null;
     /** Simplified HAQ (quarterly); due = more than 3 months old. */
     haq: { score: number; date: string; previous: number | null; due: boolean } | null;
   };

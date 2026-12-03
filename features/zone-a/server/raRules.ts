@@ -1,6 +1,6 @@
 import { ThresholdRule } from "@hk/contracts";
 import type { AnswerValue, ClinicalReference } from "../contracts.js";
-import { LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
+import { JOINTS_28, LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
 import type { SummaryEntry } from "./aiSummary.js";
 
 /**
@@ -378,3 +378,119 @@ export function mergeFindings(...lists: RaFinding[][]): RaFinding[] {
   }
   return [...out.values()].map((f) => (f.missing_fr === undefined ? (({ missing_fr: _, ...rest }) => rest)(f) : f));
 }
+
+// ------------------------------------------------------------------ flare alert (DAS28 module PDF, step 4)
+
+/**
+ * core/safety rule for a flare the guide's criteria detect ("ra-poussee", orange: consultation within
+ * 48 to 72 h). Level 2 for the doctor; the patient is not shown a message for it (the doctor calls).
+ */
+export const RA_FLARE_RULE = ThresholdRule.parse({
+  id: "a.ra-flare",
+  metric: "a.ra-flare",
+  bands: [{ above: 0.5, level: 2 }],
+  levelIfMissing: 2,
+  setBy: "reviewed-default",
+});
+
+const fmt = (n: number) => String(n).replace(".", ",");
+const dayFr = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Africa/Tunis" });
+const change = (now: number, before: number) => {
+  const d = Math.round((now - before) * 100) / 100;
+  return d === 0 ? "=" : `${d > 0 ? "↑ +" : "↓ −"}${fmt(Math.abs(d))}`;
+};
+const JOINT_LABEL = new Map(JOINTS_28.map((j) => [j.id, j.label]));
+const joints = (entry: SummaryEntry, q: "ra-nad" | "ra-nag") => {
+  const v = answerOf(entry, q);
+  if (!Array.isArray(v)) return "non renseigné";
+  const ids = v.filter((j) => j !== "aucune");
+  return ids.length ? `${ids.length} (${ids.map((j) => JOINT_LABEL.get(j) ?? j).join(", ")})` : "0";
+};
+const DEROUILLAGE: Record<string, string> = { aucun: "aucun", "moins-30": "moins de 30 minutes", "30-60": "30 à 60 minutes", "plus-60": "plus de 60 minutes" };
+const MOTIF: Record<string, string> = { oubli: "oubli", rupture: "rupture de stock", "effet-secondaire": "effet secondaire", infection: "infection" };
+
+/** One line of the flare card: a label and the facts, as the patient entered them. */
+export interface FlareLine {
+  label: string;
+  text: string;
+}
+
+/**
+ * The flare card of the DAS28 module PDF (step 4) when the guide's flare criteria are met by `entry` (a weekly
+ * or "mes douleurs ont augmenté" report): auto-DAS28 and its changes, the pain pattern, the score details,
+ * the warning signs answered, the latest lab, adherence and side effects from the latest weekly report, and
+ * the guide's suggestions. Facts only, as entered; null when the criteria are not met.
+ */
+export function flareCard(entry: SummaryEntry, before: SummaryEntry | undefined, responses: readonly SummaryEntry[], ctx: RaContext, reference: ClinicalReference | null): FlareLine[] | null {
+  const found = detectRa(entry, before, ctx).find((f) => f.situationId === "ra-poussee");
+  if (found?.status !== "detected") return null;
+  const lines: FlareLine[] = [];
+  const isFlare = entry.response.templateId === "ra-flare";
+  lines.push({ label: "Source", text: `${isFlare ? "signalement « mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du ${dayFr(entry.submittedAt)}, auto-évalué : articulations comptées par le patient, à confirmer à l'examen` });
+
+  const d = das28(entry, ctx.labs);
+  const prev = before ? das28(before, ctx.labs) : null;
+  const ref = ctx.setup?.das28Reference;
+  lines.push({
+    label: `Auto-DAS28${d ? `-${d.kind.toUpperCase()}` : ""}`,
+    text: d
+      ? [`${fmt(d.value)}, ${das28Band(d.value)}`, ref !== undefined ? `référence du médecin ${fmt(ref)} (${change(d.value, ref)})` : "pas de DAS28 de référence saisi", prev ? `précédent ${fmt(prev.value)} (${change(d.value, prev.value)})` : null].filter(Boolean).join(" ; ")
+      : "non calculable : pas de CRP ni de VS saisie dans les 30 jours précédant le questionnaire",
+  });
+
+  const sem: string[] = [];
+  const late = answerOf(entry, "ra-nuit-2e-partie");
+  if (typeof late === "boolean") sem.push(`réveil par la douleur en deuxième partie de nuit : ${late ? "oui" : "non"}`);
+  const nights = answerOf(entry, "ra-nuits");
+  if (typeof nights === "number") sem.push(`${nights} nuit(s) avec réveil par la douleur cette semaine`);
+  const minutes = answerOf(entry, "ra-raideur-minutes");
+  if (typeof minutes === "number") sem.push(`raideur des mains au réveil : ${minutes} min`);
+  const der = answerOf(entry, "ra-derouillage");
+  if (typeof der === "string") sem.push(`dérouillage matinal : ${DEROUILLAGE[der] ?? der}`);
+  lines.push({ label: "Sémiologie", text: sem.length ? sem.join(" ; ") : "non renseignée" });
+
+  const eva = evaOf(entry);
+  lines.push({
+    label: "Détail du score",
+    text: [`NAD ${joints(entry, "ra-nad")}`, `NAG ${joints(entry, "ra-nag")}`, eva !== null ? `EVA ${eva}/100${isFlare ? "" : " (évaluation sur 10 × 10)"}` : "EVA non renseignée", d ? `${d.kind === "crp" ? "CRP" : "VS"} ${fmt(d.marker)} ${d.kind === "crp" ? "mg/L" : "mm/h"} (prélevée le ${dayFr(d.sampledOn)})` : null]
+      .filter(Boolean)
+      .join(" ; "),
+  });
+
+  const asked = Object.keys(RED_FLAG_LABELS).filter((id) => answerOf(entry, id) !== undefined && answerOf(entry, id) !== null);
+  const yesFlags = redFlagsYes(entry);
+  const lab = latestLab(ctx.labs);
+  const anomalies = lab ? labAnomalies(lab, ctx.limits) : [];
+  lines.push({
+    label: "Signes d'alerte",
+    text: [
+      yesFlags.length ? `déclarés : ${yesFlags.map((id) => RED_FLAG_LABELS[id]).join(", ")}` : asked.length ? `aucun déclaré parmi les ${asked.length} questions posées (${asked.map((id) => RED_FLAG_LABELS[id]).join(", ")})` : "non demandés dans ce questionnaire",
+      lab
+        ? `dernier bilan du ${dayFr(lab.sampledOn)} : ${anomalies.length ? `hors des limites du référentiel : ${anomalies.map((a) => `${LAB_FIELDS[a.field].label} ${fmt(a.value)} ${a.unit}`).join(", ")}` : "aucune valeur hors des limites du référentiel"}`
+        : "pas de bilan saisi",
+    ].join(" ; "),
+  });
+
+  const weekly = byTemplate(responses, "ra-weekly").find((r) => r.submittedAt <= entry.submittedAt);
+  const obs = answerOf(weekly, "ra-observance");
+  const motif = answerOf(weekly, "ra-motif");
+  const fx = answerOf(weekly, "ra-effets");
+  const fxList = Array.isArray(fx) ? fx.filter((x) => x !== "aucun") : [];
+  lines.push({
+    label: "Observance",
+    text: weekly
+      ? [
+          obs === true ? "toutes les doses de traitement de fond prises" : obs === false ? `doses manquées${typeof motif === "string" ? ` (motif : ${MOTIF[motif] ?? motif})` : ""}` : "non renseignée",
+          Array.isArray(fx) ? (fxList.length ? `effets ressentis : ${fxList.join(", ")}` : "aucun effet ressenti déclaré") : null,
+        ]
+          .filter(Boolean)
+          .join(" ; ") + ` (questionnaire hebdomadaire du ${dayFr(weekly.submittedAt)})`
+      : "pas de questionnaire hebdomadaire rempli",
+  });
+
+  const situation = reference?.situations.find((x) => x.id === "ra-poussee");
+  if (situation) lines.push({ label: "Suggestions du cahier", text: situation.suggestions.map((x) => x.text_fr.replace(/\.$/, "")).join(" ; ") });
+  return lines;
+}
+
+export const flareExcerpt = (lines: readonly FlareLine[]) => lines.map((l) => `${l.label} : ${l.text}`).join("\n");

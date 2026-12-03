@@ -5,6 +5,8 @@ import type { AgeTheme } from "@hk/ui";
 import { BodyArea, isValidAnswer, type AnswerSpec, type AnswerValue } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
 import { DURATION_UNITS, toMinutes, type DurationUnit } from "./flow.js";
+import { JOINTS_28 } from "../ra.js";
+import { JointPicker } from "./JointPicker.js";
 
 interface Props {
   spec: AnswerSpec;
@@ -67,6 +69,8 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
     case "single":
       return <View style={[styles.wrap, dir && styles.rowReverse]}>{spec.options.map((o) => chip(o.id, pick(o.label, locale), false, () => onAnswer(o.id)))}</View>;
     case "multi":
+      // The 28 DAS28 joints: a body map instead of 29 chips.
+      if (JOINTS_28.every((j) => spec.options.some((o) => o.id === j.id))) return <JointPicker locale={locale} theme={theme} rtl={rtl} onAnswer={onAnswer} />;
       return (
         <View>
           <View style={[styles.wrap, dir && styles.rowReverse]}>{spec.options.map((o) => chip(o.id, pick(o.label, locale), selected.includes(o.id), () => toggle(o.id)))}</View>

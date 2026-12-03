@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ZoneApi } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { subscribeLive } from "../liveShared.js";
+import { Das28Curve } from "./Das28Curve.js";
+import { JointMap } from "./JointMap.js";
 
 const COLORS = {
   rouge: { border: "#b42318", bg: "#fdecea", label: "Rouge · urgence immédiate (selon le cahier)" },
@@ -89,6 +91,8 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           <span className="muted">HAQ : pas encore rempli</span>
         )}
       </p>
+      <Das28Curve series={report.scores.das28Series} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
+      <JointMap joints={report.scores.joints} />
 
       {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
       {[...report.items.filter((it) => it.level === "rouge" || it.level === "orange"), ...(showOthers ? report.items.filter((it) => it.level !== "rouge" && it.level !== "orange") : [])].map((it) => {

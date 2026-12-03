@@ -9,6 +9,7 @@ import { COMORBIDITY_FR, LAB_FIELDS, type LabField, type LabResult, type RaSetup
 import {
   das28,
   das28Band,
+  answerOf,
   detectRa,
   HAQ_EVERY_DAYS,
   haqSimplified,
@@ -109,7 +110,7 @@ function raFacts(facts: Map<string, string>, ra: RaInput, until: string) {
 }
 
 /** Every fact the analysis may cite, by id: the latest weekly answers, scores, evolution, alerts, notes. */
-export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"] } {
+export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"]; das28Series: AnalysisReport["scores"]["das28Series"]; joints: AnalysisReport["scores"]["joints"] } {
   const facts = new Map<string, string>();
   const { latest, previous } = latestWeekly(input.responses, input.since);
   if (latest) {
@@ -174,7 +175,20 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
   notePoints(input.responses.filter((r) => r.submittedAt >= input.since)).forEach((n, i) => facts.set(`note.${i + 1}`, n.text_fr));
   const ctx = { setup, labs, limits: input.ra?.reference?.lab_limits ?? [], now: input.until };
   const findings = mergeFindings(detectRa(latest, previous, ctx), flare ? detectRa(flare, flareBefore, ctx) : []);
-  return { facts, findings, rapid3, das28: das, haq };
+  const das28Series = joints
+    .flatMap((e) => {
+      const v = das28(e, labs);
+      return v ? [{ date: e.submittedAt, value: v.value, kind: v.kind, source: e.response.templateId === "ra-flare" ? ("ra-flare" as const) : ("ra-weekly" as const) }] : [];
+    })
+    .reverse();
+  const marked = (q: "ra-nad" | "ra-nag") => {
+    const v = dasEntry ? answerOf(dasEntry, q) : undefined;
+    return Array.isArray(v) ? v.filter((j) => j !== "aucune") : [];
+  };
+  const jointsMap = dasEntry
+    ? { date: dasEntry.submittedAt, source: dasEntry.response.templateId === "ra-flare" ? ("ra-flare" as const) : ("ra-weekly" as const), tender: marked("ra-nad"), swollen: marked("ra-nag") }
+    : null;
+  return { facts, findings, rapid3, das28: das, haq, das28Series, joints: jointsMap };
 }
 
 const answerOfIds = (e: SummaryEntry) => new Set(e.response.items.filter((i) => i.value !== null).map((i) => i.question.id));
@@ -273,12 +287,12 @@ export async function analyze(
   input: AnalysisInput,
 ): Promise<AnalysisReport> {
   const ref = references.find((r) => patient.profiles.includes(r.profile));
-  const { facts, findings, rapid3, das28: das, haq } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
+  const { facts, findings, rapid3, das28: das, haq, das28Series, joints } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
   const base = {
     supported: !!ref,
     reference: ref ? { id: ref.id, source: ref.source } : null,
     since: input.since,
-    scores: { rapid3, das28: das, haq },
+    scores: { rapid3, das28: das, haq, das28Series, joints },
     facts: Object.fromEntries(facts),
   };
   if (!ref) return { ...base, items: [], model: null, dropped: 0 };

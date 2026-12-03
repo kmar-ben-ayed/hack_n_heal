@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import type { DiseaseProfile, ModuleId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
@@ -38,7 +38,7 @@ import { glucoseFacts } from "./glucoseSummary.js";
 import { computeProgress, progressReport, renderProgress, type ProgressReport } from "./progress.js";
 import { analyze, buildFacts, type AnalysisReport } from "./analysis.js";
 import { AI_CALLS_PER_PATIENT_PER_HOUR, aiEnabled, HourlyLimit, signingKey, signQuestion, verifyQuestion } from "./privacy.js";
-import { RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./raRules.js";
+import { flareCard, flareExcerpt, jointEntries, RA_FLARE_RULE, RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./raRules.js";
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
@@ -304,6 +304,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       entryId: string,
       submittedAt: string,
       found: { candidate: AlertCandidate; rule: ThresholdRule; excerpt: string }[],
+      /** False when the patient is not shown a message for these alerts. */
+      shown = true,
     ): Promise<SubmitSafety | null> {
       let best: SubmitSafety | null = null;
       for (const { candidate, rule, excerpt } of found) {
@@ -311,7 +313,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         if (d.level === 0) continue;
         const inserted = await s.db
           .insert(alerts)
-          .values({ id: globalThis.crypto.randomUUID(), entryId, patientId, ruleId: rule.id, level: d.level, messageKey: d.messageKey, excerpt, createdAt: new Date(submittedAt), shownToPatient: d.level >= 2 })
+          .values({ id: globalThis.crypto.randomUUID(), entryId, patientId, ruleId: rule.id, level: d.level, messageKey: d.messageKey, excerpt, createdAt: new Date(submittedAt), shownToPatient: shown && d.level >= 2 })
           .onConflictDoNothing()
           .returning();
         if (inserted.length) live.publish(patientId, { type: "alert", data: { level: d.level, entryId } });
@@ -340,6 +342,32 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const [row] = await s.db.select().from(raSetup).where(eq(raSetup.patientId, patientId));
       return row ? RaSetup.parse(row.setup) : null;
     }
+    /**
+     * Flare alert (DAS28 module PDF, step 4): when the newest weekly or flare report of an RA patient meets the
+     * guide's flare criteria, a level 2 alert decided by core/safety, with the flare card as its text, for the
+     * doctor only. Checked after each report and after each lab result (a CRP can make the DAS28 computable);
+     * an open alert for the same report gets the newer card.
+     */
+    async function raiseFlareAlert(patientId: string): Promise<void> {
+      if (!raRef) return;
+      const all = await history(patientId);
+      const joints = jointEntries(all);
+      const latest = joints[0];
+      if (!latest || now().getTime() - new Date(latest.submittedAt).getTime() > 14 * 86_400_000) return;
+      const labs = await labResults(patientId);
+      const lines = flareCard(latest, joints[1], all, { setup: await raSetupOf(patientId), labs, limits: raRef.lab_limits, now: now().toISOString() }, raRef);
+      if (!lines) return;
+      const excerpt = flareExcerpt(lines);
+      const candidate = { zone: "zone-a", patientId, ruleId: RA_FLARE_RULE.id, observation: { metric: RA_FLARE_RULE.metric, value: 1 }, sourceEntryIds: [latest.entryId, ...labs.slice(0, 1).map((l) => l.entryId)] } as AlertCandidate;
+      await raiseThresholdAlerts(patientId, latest.entryId, latest.submittedAt, [{ candidate, rule: RA_FLARE_RULE, excerpt }], false);
+      const updated = await s.db
+        .update(alerts)
+        .set({ excerpt })
+        .where(and(eq(alerts.entryId, latest.entryId), eq(alerts.ruleId, RA_FLARE_RULE.id), isNull(alerts.acknowledgedAt), ne(alerts.excerpt, excerpt)))
+        .returning();
+      if (updated.length) live.publish(patientId, { type: "alert", data: { level: 2, entryId: latest.entryId } });
+    }
+
     /** Lab results typed by the patient, newest sample first. */
     async function labResults(patientId: string): Promise<LabResult[]> {
       const entries = await s.journal.list({ patientId: patientId as never, types: [LAB_ENTRY_TYPE] });
@@ -514,6 +542,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
           });
       }
       const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
+      if (templateId === "ra-weekly" || templateId === "ra-flare") await raiseFlareAlert(ctx.patient.id);
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
     });
@@ -586,6 +615,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         makeEntry({ patientId: ctx.patient.id, zone: "zone-a", type: LAB_ENTRY_TYPE, payload: input, occurredAt: `${input.sampledOn}T12:00:00.000Z` }, now),
       );
       live.publish(ctx.patient.id, { type: "labs", data: { entryId: entry.id } });
+      if (ctx.patient.profiles.includes("rheumatoid-arthritis")) await raiseFlareAlert(ctx.patient.id);
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt });
     });
 

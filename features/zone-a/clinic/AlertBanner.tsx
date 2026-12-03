@@ -5,7 +5,13 @@ import { subscribeLive } from "../liveShared.js";
 
 const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const LEVEL: Record<number, string> = { 3: "Urgence (niveau 3)", 2: "À traiter aujourd'hui (niveau 2)", 1: "À noter (niveau 1)" };
-const REASON: Record<string, string> = { "a.crisis-wording": "Propos évoquant un risque suicidaire ou d'automutilation" };
+const REASON: Record<string, string> = {
+  "a.crisis-wording": "Propos évoquant un risque suicidaire ou d'automutilation",
+  "a.ra-red-flags": "Signes d'alerte du cahier de surveillance PR déclarés par le patient",
+  "a.ra-flare": "Alerte poussée (PR) : critères du cahier remplis",
+};
+/** Rules from the med student's RA guide (not a threshold the doctor set). */
+const GUIDE_RULES = new Set(["a.ra-red-flags", "a.ra-flare"]);
 const reason = (ruleId: string) => REASON[ruleId] ?? "Seuil fixé par le médecin dépassé";
 const COLORS: Record<number, { border: string; bg: string; text: string }> = {
   3: { border: "#b42318", bg: "#fdecea", text: "#7a1a12" },
@@ -60,11 +66,31 @@ function Banner({ patient, api }: ClinicPageProps) {
                 Détection automatique par liste de mots (sans IA) : à confirmer en contactant le patient.
               </p>
             </>
+          ) : a.ruleId === "a.ra-flare" ? (
+            <>
+              {/* The flare card of the DAS28 module PDF (step 4): one line per part, facts as the patient entered them. */}
+              <dl style={{ margin: "4px 0", display: "grid", gridTemplateColumns: "max-content 1fr", columnGap: 12, rowGap: 4 }}>
+                {a.excerpt.split("\n").map((line, i) => {
+                  const at = line.indexOf(" : ");
+                  return at < 0 ? (
+                    <dd key={i} style={{ gridColumn: "1 / -1", margin: 0 }}>{line}</dd>
+                  ) : (
+                    <div key={i} style={{ display: "contents" }}>
+                      <dt style={{ fontWeight: 600 }}>{line.slice(0, at)}</dt>
+                      <dd style={{ margin: 0 }}>{line.slice(at + 3)}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <p className="muted" style={{ margin: "4px 0" }}>
+                Niveau décidé par core/safety selon le cahier de surveillance PR. Aucun message n'a été montré au patient : c'est à vous de le contacter.
+              </p>
+            </>
           ) : (
             <>
               <p style={{ margin: "4px 0" }}><strong>{a.excerpt}</strong></p>
               <p className="muted" style={{ margin: "4px 0" }}>
-                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} Niveau décidé par core/safety à partir de votre seuil.
+                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} Niveau décidé par core/safety {GUIDE_RULES.has(a.ruleId) ? "selon le cahier de surveillance PR" : "à partir de votre seuil"}.
               </p>
             </>
           )}
@@ -79,7 +105,7 @@ function Banner({ patient, api }: ClinicPageProps) {
           {showLog &&
             done.map((a) => (
               <span key={a.id} style={{ display: "block" }}>
-                {when(a.createdAt)} · {reason(a.ruleId)} · {a.excerpt} · traitée le {when(a.acknowledgedAt!)}
+                {when(a.createdAt)} · {reason(a.ruleId)} · {a.ruleId === "a.ra-flare" ? (a.excerpt.split("\n")[1] ?? a.excerpt) : a.excerpt} · traitée le {when(a.acknowledgedAt!)}
               </span>
             ))}
         </p>

@@ -3,9 +3,9 @@ import type { AnswerValue, Question } from "../contracts.js";
 import type { SummaryEntry, Summarizer } from "../server/aiSummary.js";
 import { analyze, buildFacts, checkAnalysis } from "../server/analysis.js";
 import { loadClinicalContent } from "../server/content.js";
-import { das28, detectRa, haqSimplified, labAnomalies, mergeFindings, rapid3Simplified, redFlagLevel, type RaContext } from "../server/raRules.js";
+import { das28, detectRa, flareCard, flareExcerpt, haqSimplified, labAnomalies, mergeFindings, rapid3Simplified, redFlagLevel, type RaContext } from "../server/raRules.js";
 import type { LabResult } from "../ra.js";
-import { JOINTS_28 } from "../ra.js";
+import { JOINT_POSITIONS, JOINTS_28 } from "../ra.js";
 import { TEMPLATES } from "../server/templates.js";
 import { loadBannedPhrases } from "../server/wording.js";
 
@@ -226,6 +226,16 @@ describe("DAS28 module PDF: Sonia's flare (« mes douleurs ont augmenté »)", (
     expect(findings.some((f) => ["ra-infection-severe", "ra-pneumopathie-mtx", "ra-arthrite-septique"].includes(f.situationId))).toBe(false);
   });
 
+  it("the joint map shows the joints of the newest report, and 'aucune' as none", () => {
+    const e = flare(at, sonia);
+    const window = { since: "2026-11-16T00:00:00.000Z", until: "2026-11-21T00:00:00.000Z", glucose: [], questions: [], alerts: [], ra: { setup, labs: [crp], reference: ref } };
+    expect(buildFacts({ ...window, responses: [e] }).joints).toEqual({ date: at, source: "ra-flare", tender: sonia["ra-nad"], swollen: sonia["ra-nag"] });
+    const calm = flare("2026-11-20T09:00:00.000Z", { ...sonia, "ra-nag": ["aucune"] });
+    expect(buildFacts({ ...window, responses: [calm, e] }).joints).toMatchObject({ swollen: [], tender: sonia["ra-nad"] });
+    expect(buildFacts({ ...window, responses: [] }).joints).toBeNull();
+    expect(Object.keys(JOINT_POSITIONS).sort()).toEqual(JOINTS_28.map((j) => j.id).sort());
+  });
+
   it("the DAS28 alone is enough: above 3.2 when the reference was under it, even with short stiffness", () => {
     const e = flare(at, { ...sonia, "ra-nuit-2e-partie": false, "ra-raideur-minutes": 20 });
     expect(sit(detectRa(e, undefined, { setup, labs: [crp], limits: ref.lab_limits, now: at }), "ra-poussee")).toBe("detected");
@@ -252,6 +262,24 @@ describe("DAS28 module PDF: Sonia's flare (« mes douleurs ont augmenté »)", (
       [{ situationId: "ra-poussee", status: "detected", basis: ["flare.ra-raideur-minutes"], entryIds: ["b"] }],
     );
     expect(merged).toEqual([{ situationId: "ra-poussee", status: "detected", basis: ["ra.ra-nag", "flare.ra-raideur-minutes"], entryIds: ["a", "b"] }]);
+  });
+
+  it("builds the PDF's flare card: score and changes, pain pattern, details, warning signs, adherence, guide suggestions", () => {
+    const before = weekly("2026-11-13", { ...calm, "ra-observance": true, "ra-effets": ["nausees"] });
+    const e = flare(at, sonia);
+    const lines = flareCard(e, before, [before, e], { setup, labs: [crp], limits: ref.lab_limits, now: at }, ref)!;
+    const text = flareExcerpt(lines);
+    expect(lines.map((l) => l.label)).toEqual(["Source", "Auto-DAS28-CRP", "Sémiologie", "Détail du score", "Signes d'alerte", "Observance", "Suggestions du cahier"]);
+    expect(text).toContain("Auto-DAS28-CRP : 4,96, activité modérée selon le cahier (3,2 à 5,1) ; référence du médecin 2,3 (↑ +2,66)");
+    expect(text).toContain("réveil par la douleur en deuxième partie de nuit : oui ; raideur des mains au réveil : 75 min");
+    expect(text).toContain("NAD 6 (Poignet droit, Poignet gauche");
+    expect(text).toContain("EVA 65/100 ; CRP 24 mg/L");
+    expect(text).toContain("aucun déclaré parmi les 4 questions posées");
+    expect(text).toContain("dernier bilan du 20/11/2026 : aucune valeur hors des limites du référentiel");
+    expect(text).toContain("Observance : toutes les doses de traitement de fond prises ; effets ressentis : nausees");
+    expect(text).toContain("Proposer une consultation avancée sous 48 à 72 heures");
+    // No flare criterion met: no card.
+    expect(flareCard(flare(at, { ...noFlags, "ra-nuit-2e-partie": false, "ra-raideur-minutes": 10, "ra-nad": ["aucune"], "ra-nag": ["aucune"], "ra-eva": 10 }), undefined, [], { setup: null, labs: [], limits: ref.lab_limits, now: at }, ref)).toBeNull();
   });
 
   it("the weekly EVA stays on 10 and counts by steps of 10", () => {
