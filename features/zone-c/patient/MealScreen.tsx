@@ -1,84 +1,89 @@
 import { useState } from "react";
-import { View } from "react-native";
-import { AGE_THEMES, space, type PatientScreenProps } from "@hk/ui";
-import { Button, Card, TextField, Txt } from "@hk/ui/native";
-import { SLOTS, type MealSlot, type FoodOption, type MealInput, type MealItem, type MealRecord } from "../contracts.js";
-import { atTunisianHour, dayBefore, dayOf } from "../domain/day.js";
-import { pick, tc, type ZoneCStringKey } from "../i18n/index.js";
-import { Chip, ErrorCard, formatDate, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
+import { Image, StyleSheet, View } from "react-native";
+import { color, radius, space, type PatientScreenProps } from "@hk/ui";
+import { Button, Card, Tag, TextField, Txt, type PatientUi } from "@hk/ui/native";
+import { ClockTime, SLOTS, type GoalsResponse, type MealInput, type MealRecord, type MealSlot } from "../contracts.js";
+import { atTunisianHour, dayOf } from "../domain/day.js";
+import { tc } from "../i18n/index.js";
+import { Chip, ErrorCard, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
+import { pickPhoto } from "./pickPhoto.js";
 
-const HOURS_AGO = [0, 1, 2, 4];
-/** "Yesterday": the meal is dated at the usual time of its slot. Only the day and the slot matter to the doctor. */
-const YESTERDAY = -1;
-const SLOT_HOUR: Record<MealSlot, number> = { breakfast: 8, lunch: 13, snack: 16, dinner: 20, suhoor: 4, iftar: 19 };
-const eatenAt = (hoursAgo: number, slot: MealSlot) =>
-  hoursAgo === YESTERDAY ? atTunisianHour(dayBefore(dayOf(new Date().toISOString())), SLOT_HOUR[slot]) : new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
-/** Shelves of the food list, in this order. "often" holds the foods most people note. */
-const GROUPS = ["dish", "bread", "starch", "legume", "vegetable", "fruit", "protein", "dairy", "fat", "sweet", "drink", "condiment"];
-const OFTEN = "often";
-const shelfOf = (group: string) => (GROUPS.includes(group) ? group : "other");
-/** Until the doctor's rhythm is loaded, and if it cannot be. */
-const USUAL: MealSlot[] = SLOTS.usual;
+/** One food as the patient wrote it: the contract keeps each under 80 characters. */
+const PART_MAX = 80;
 
-/** The meal slot for a time of day: only a starting point, the patient can change it. */
-const slotNow = (h: number, slots: MealSlot[]): MealSlot =>
-  slots.includes("iftar") ? (h < 12 ? "suhoor" : h < 21 ? "iftar" : "snack") : (h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 18 ? "snack" : "dinner");
+const pad = (n: number) => String(n).padStart(2, "0");
+/** The phone's clock, "13:05" (the patient's phone is on Tunisian time). */
+const clockNow = () => {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+/** The Tunisian clock time of an instant. */
+const clockOf = (iso: string) => new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
+const instantOf = (day: string, t: string) => atTunisianHour(day, (Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))) / 60);
+/** "couscous au poulet, une orange" -> two foods, as written. */
+const partsOf = (text: string) => text.split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean);
+/** Rows follow the reading direction; `direction` is pinned so the web page's dir=rtl does not flip them twice. */
+const row = (ui: PatientUi) => ({ direction: "ltr" as const, flexDirection: ui.rtl ? ("row-reverse" as const) : ("row" as const) });
+
+type Photo = { mime: "image/jpeg"; dataBase64: string };
 
 /**
- * Logging a meal: foods with household portions, or repeating a recent meal. Children and teens get
- * the short food list, with no search and no options. With short questions (the senior band) the
- * same screen comes in three steps: which meal, what was eaten, how much. The app records; it does
- * not judge the meal.
+ * Today's meals, one card per meal the doctor set: the doctor's time, the time the patient ate, and
+ * what they ate, typed in their own words, as a photo, or both. The doctor reads the words and looks
+ * at the photo; the app does not analyse either, compare the times, or judge the meal.
  */
 export function MealScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
   const { locale } = ui;
   const young = ctx.patient.ageBand === "child" || ctx.patient.ageBand === "teen";
   const child = ctx.patient.ageBand === "child";
-  const stepped = AGE_THEMES[ctx.patient.ageBand].shortQuestions && !young;
-  const foods = useLoad<FoodOption[]>(api, "/zone-c/foods");
   const recent = useLoad<MealRecord[]>(api, "/zone-c/meals");
   const rhythm = useLoad<{ slots: MealSlot[] }>(api, "/zone-c/meal-slots");
-  const slots = rhythm.data?.slots ?? USUAL;
-  const [chosen, setSlot] = useState<MealSlot | null>(null);
-  const slot = chosen && slots.includes(chosen) ? chosen : slotNow(new Date().getHours(), slots);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [hoursAgo, setHoursAgo] = useState(0);
-  const [items, setItems] = useState<MealItem[]>([]);
-  const [query, setQuery] = useState("");
-  const [shelf, setShelf] = useState(OFTEN);
-  const [shared, setShared] = useState(false);
+  const plan = useLoad<GoalsResponse>(api, "/zone-c/goals");
+  const slots = rhythm.data?.slots ?? SLOTS.usual;
+  const planned = new Map((plan.data?.mealTimes ?? []).map((m) => [m.slot, m.time]));
+
+  const [extra, setExtra] = useState<MealSlot[]>([]);
+  const [open, setOpen] = useState<MealSlot | null>(null);
+  const [time, setTime] = useState("");
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [photoProblem, setPhotoProblem] = useState(false);
   const [salt, setSalt] = useState(false);
-  const [step, setStep] = useState(1);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"sent" | "removed" | "error" | null>(null);
-  /** True when this part belongs on the current screen: always, unless the meal comes in steps. */
-  const at = (n: number) => !stepped || step === n;
 
-  const all = foods.data ?? [];
-  const byId = new Map(all.map((f) => [f.id, f]));
-  const label = (i: MealItem) => ("freeText" in i ? i.freeText : byId.has(i.foodId) ? pick(byId.get(i.foodId)!.name, locale) : i.foodId);
-  const q = query.trim().toLowerCase();
-  const shelves = [OFTEN, ...[...GROUPS, "other"].filter((g) => all.some((f) => shelfOf(f.group) === g))];
-  const matches = all.filter((f) =>
-    q ? [f.name.fr, f.name.ar, f.name["ar-TN"]].some((n) => n?.toLowerCase().includes(q)) : child || shelf === OFTEN ? f.simple : shelfOf(f.group) === shelf,
-  );
+  // The doctor's meals, by their time. With no time set, the meals of the rhythm.
+  const base = planned.size ? [...planned.keys()] : slots;
+  const cards = [...base, ...extra.filter((s) => !base.includes(s))].sort((a, b) => (planned.get(a) ?? "99").localeCompare(planned.get(b) ?? "99"));
+  const others = slots.filter((s) => !cards.includes(s));
 
-  const change = (i: number, next: MealItem | null) => {
+  const today = dayOf(new Date().toISOString());
+  const loggedOn = (s: MealSlot) => (recent.data ?? []).filter((m) => m.slot === s && dayOf(m.eatenAt) === today).reverse();
+  const written = (m: MealRecord) => m.items.map((i) => ("freeText" in i ? i.freeText : i.foodId)).join(", ");
+
+  const parts = partsOf(text);
+  const timeOk = ClockTime.safeParse(time).success && Date.parse(instantOf(today, time)) <= Date.now();
+  const textOk = parts.length <= 20 && parts.every((p) => p.length <= PART_MAX);
+  const ready = (parts.length > 0 || !!photo) && textOk && (young || timeOk);
+
+  const start = (s: MealSlot) => {
+    const p = planned.get(s);
     setNotice(null);
-    setItems((list) => list.flatMap((x, j) => (j !== i ? [x] : next ? [next] : [])));
+    setOpen(s);
+    setTime(p && p <= clockNow() ? p : clockNow());
+    setText("");
+    setPhoto(null);
+    setPhotoProblem(false);
+    setSalt(false);
   };
-  const add = (item: MealItem) => {
-    setNotice(null);
-    setQuery("");
-    setItems((list) => [...list, item]);
-  };
-  const repeat = (m: MealRecord) => {
-    setNotice(null);
-    setItems(m.items);
-    setShared(m.sharedPlate);
-    if (stepped) setStep(3);
-  };
+
+  async function takePhoto() {
+    const r = await pickPhoto();
+    if (r.ok) setPhoto({ mime: r.mime, dataBase64: r.dataBase64 });
+    setPhotoProblem(!r.ok && r.reason !== "canceled");
+  }
 
   async function remove(entryId: string) {
     setNotice(null);
@@ -92,17 +97,15 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
     }
   }
 
-  async function save() {
+  async function save(slot: MealSlot) {
     setBusy(true);
     setNotice(null);
-    const body: MealInput = { eatenAt: eatenAt(hoursAgo, slot), slot, items, sharedPlate: shared, saltAddedAtTable: salt };
     try {
+      const photoRef = photo ? (await api.post<{ photoId: string }>("/zone-c/meal-photos", photo)).photoId : null;
+      const eatenAt = young ? new Date().toISOString() : instantOf(today, time);
+      const body: MealInput = { eatenAt, slot, items: parts.map((p) => ({ freeText: p })), sharedPlate: false, saltAddedAtTable: salt, photoRef };
       await api.post("/zone-c/meals", body);
-      setItems([]);
-      setShared(false);
-      setSalt(false);
-      setHoursAgo(0);
-      setStep(1);
+      setOpen(null);
       setNotice("sent");
       void recent.reload();
     } catch {
@@ -112,8 +115,59 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
     }
   }
 
+  const editor = (slot: MealSlot) => (
+    <View style={styles.editor}>
+      {!young && (
+        <View style={{ maxWidth: ui.fs(200) }}>
+          <TextField
+            ui={ui}
+            label={tc(locale, "c.meal.taken-at")}
+            error={time.length === 5 && !timeOk ? tc(locale, "c.meal.time-bad") : null}
+            value={time}
+            onChangeText={(t) => setTime(t.replace(/[^\d:]/g, "").slice(0, 5))}
+            maxLength={5}
+            inputMode="numeric"
+          />
+        </View>
+      )}
+
+      <TextField
+        ui={ui}
+        label={tc(locale, "c.meal.what")}
+        placeholder={tc(locale, "c.meal.what-example")}
+        error={textOk ? null : tc(locale, "c.meal.text-long")}
+        value={text}
+        onChangeText={setText}
+        multiline
+        maxLength={400}
+      />
+
+      {photo ? (
+        <View style={[row(ui), styles.photoRow]}>
+          <Image source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={[styles.photo, { width: ui.fs(96), height: ui.fs(96) }]} accessibilityLabel={tc(locale, "c.meal.photo-tag")} />
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Button ui={ui} variant="secondary" label={tc(locale, "c.meal.photo-again")} onPress={takePhoto} />
+            <Button ui={ui} variant="ghost" label={tc(locale, "c.meal.photo-remove")} onPress={() => setPhoto(null)} />
+          </View>
+        </View>
+      ) : (
+        <Button ui={ui} variant="secondary" label={tc(locale, "c.meal.photo")} onPress={takePhoto} />
+      )}
+      {photoProblem && <Txt ui={ui} tone="danger">{tc(locale, "c.meal.photo-problem")}</Txt>}
+
+      {!child && <Chip ui={ui} role="checkbox" label={tc(locale, "c.meal.salt")} on={salt} onPress={() => setSalt((v) => !v)} />}
+
+      <View style={[row(ui), styles.actions]}>
+        <View style={{ flex: 1 }}>
+          <Button ui={ui} label={tc(locale, "c.save")} onPress={() => save(slot)} busy={busy} disabled={!ready} />
+        </View>
+        <Button ui={ui} variant="ghost" label={tc(locale, "c.meal.close")} onPress={() => setOpen(null)} />
+      </View>
+    </View>
+  );
+
   return (
-    <ZonePage ctx={ctx} title="c.meal.title" ready={!!foods.data} failed={foods.failed} onRetry={foods.reload}>
+    <ZonePage ctx={ctx} title="c.meal.title" ready={!!recent.data} failed={recent.failed} onRetry={recent.reload}>
       {notice === "sent" && (
         <Card>
           <Txt ui={ui} variant="label" accessibilityRole="alert">{tc(locale, "c.saved")}</Txt>
@@ -121,110 +175,78 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
         </Card>
       )}
       {notice === "removed" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.meal.removed")}</Txt>}
-      {stepped && <Txt ui={ui} variant="small" tone="muted">{tc(locale, "c.meal.step", { n: step })}</Txt>}
 
-      {at(1) && (
-        <>
-          <Txt ui={ui} variant="label">{tc(locale, "c.meal.slot")}</Txt>
-          <Wrap ui={ui}>
-            {slots.map((s) => <Chip key={s} ui={ui} label={tc(locale, `c.meal.${s}`)} on={slot === s} onPress={() => setSlot(s)} />)}
-          </Wrap>
-          {!young && (
-            <>
-              <Txt ui={ui} variant="label">{tc(locale, "c.meal.eaten-at")}</Txt>
-              <Wrap ui={ui}>
-                {[...HOURS_AGO, YESTERDAY].map((h) => (
-                  <Chip key={h} ui={ui} label={h === YESTERDAY ? tc(locale, "c.meal.yesterday") : h ? tc(locale, "c.meal.ago", { h }) : tc(locale, "c.meal.now")} on={hoursAgo === h} onPress={() => setHoursAgo(h)} />
-                ))}
-              </Wrap>
-            </>
-          )}
-        </>
-      )}
+      <View style={[row(ui), styles.board]}>
+        {cards.map((s) => {
+          const logged = loggedOn(s);
+          const p = planned.get(s);
+          return (
+            <View key={s} style={[styles.card, open === s && styles.cardOpen, { minWidth: ui.fs(220) }]}>
+              <View style={[row(ui), styles.head]}>
+                <Txt ui={ui} variant="h3" style={{ flex: 1 }}>{tc(locale, `c.meal.${s}`)}</Txt>
+                {p && <Txt ui={ui} variant="small" tone="inkSoft">{tc(locale, "c.meal.planned", { time: p })}</Txt>}
+              </View>
 
-      {at(2) && (
-        <>
-          {stepped && <Txt ui={ui} variant="label">{tc(locale, "c.meal.step-foods")}</Txt>}
-          {!!recent.data?.length && items.length === 0 && (
-            <Card>
-              <Txt ui={ui} variant="h3">{tc(locale, "c.meal.repeat")}</Txt>
-              {/* One line per meal: the date and the foods are the button. Seniors see the latest one only. */}
-              {recent.data.slice(0, stepped ? 1 : 3).map((m) => (
-                <View key={m.entryId} style={{ gap: space.xxs }}>
-                  <Button ui={ui} variant="secondary" label={`${formatDate(m.eatenAt, locale)} · ${m.items.map(label).join(", ")}`} onPress={() => repeat(m)} />
+              {logged.map((m) => (
+                <View key={m.entryId} style={[row(ui), styles.logged]}>
+                  <View style={{ flex: 1, gap: space.xxs }}>
+                    <Txt ui={ui} variant="label">{tc(locale, "c.meal.noted-at", { time: clockOf(m.eatenAt) })}</Txt>
+                    {m.items.length > 0 && <Txt ui={ui}>{written(m)}</Txt>}
+                    {m.photoRef && <Tag ui={ui} text={tc(locale, "c.meal.photo-tag")} />}
+                  </View>
                   {/* Two taps: nothing is removed by accident. Not offered to children. */}
                   {!child && (
                     <Button
                       ui={ui}
                       variant="ghost"
-                      label={tc(locale, removing === m.entryId ? "c.meal.cancel-confirm" : "c.meal.cancel")}
-                      accessibilityHint={`${formatDate(m.eatenAt, locale)} · ${m.items.map(label).join(", ")}`}
+                      label={tc(locale, removing === m.entryId ? "c.meal.cancel-confirm" : "c.meal.remove")}
                       onPress={() => (removing === m.entryId ? remove(m.entryId) : setRemoving(m.entryId))}
                     />
                   )}
                 </View>
               ))}
-            </Card>
-          )}
 
-          {!child && <TextField ui={ui} label={tc(locale, "c.meal.search")} value={query} onChangeText={setQuery} maxLength={80} />}
-          {!child && q === "" && (
-            <>
-              <Txt ui={ui} variant="label">{tc(locale, "c.meal.groups")}</Txt>
-              <Wrap ui={ui}>
-                {shelves.map((g) => <Chip key={g} ui={ui} label={tc(locale, `c.meal.group.${g}` as ZoneCStringKey)} on={shelf === g} onPress={() => setShelf(g)} />)}
-              </Wrap>
-            </>
-          )}
-          <Wrap ui={ui}>
-            {matches.map((f) => (
-              <Chip key={f.id} ui={ui} role="button" label={`+ ${pick(f.name, locale)}`} on={false} onPress={() => add({ foodId: f.id, measure: f.measures[0]!, count: 1 })} />
-            ))}
-          </Wrap>
-          {q !== "" && (
-            <>
-              {matches.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.meal.no-match")}</Txt>}
-              <Button ui={ui} variant="secondary" label={`${tc(locale, "c.meal.add-text")} : ${query.trim()}`} onPress={() => add({ freeText: query.trim() })} />
-            </>
-          )}
-          {stepped && items.length > 0 && <Txt ui={ui} variant="label">{`${tc(locale, "c.meal.mine")} : ${items.map(label).join(", ")}`}</Txt>}
-        </>
-      )}
-
-      {at(3) && items.length > 0 && (
-        <Card>
-          <Txt ui={ui} variant="h3">{tc(locale, "c.meal.mine")}</Txt>
-          {items.map((item, i) => (
-            <View key={i} style={{ gap: space.xs }}>
-              <Txt ui={ui} variant="label">{"freeText" in item ? `« ${item.freeText} »` : `${label(item)} · ${locale === "fr" ? String(item.count).replace(".", ",") : item.count} ${tc(locale, `c.measure.${item.measure}`)}`}</Txt>
-              <Wrap ui={ui}>
-                {!("freeText" in item) && !child && (byId.get(item.foodId)?.measures ?? []).length > 1 &&
-                  byId.get(item.foodId)!.measures.map((m) => (
-                    <Chip key={m} ui={ui} label={tc(locale, `c.measure.${m}`)} on={item.measure === m} onPress={() => change(i, { ...item, measure: m })} />
-                  ))}
-                {!("freeText" in item) && (
-                  <>
-                    <Chip ui={ui} role="button" label={tc(locale, "c.meal.less")} on={false} onPress={() => change(i, { ...item, count: Math.max(0.5, item.count - 0.5) })} />
-                    <Chip ui={ui} role="button" label={tc(locale, "c.meal.more")} on={false} onPress={() => change(i, { ...item, count: Math.min(20, item.count + 0.5) })} />
-                  </>
-                )}
-                <Chip ui={ui} role="button" label={tc(locale, "c.meal.remove")} on={false} onPress={() => change(i, null)} />
-              </Wrap>
+              {open === s ? (
+                editor(s)
+              ) : (
+                <Button ui={ui} variant={logged.length ? "secondary" : "primary"} label={tc(locale, logged.length ? "c.meal.note-more" : "c.meal.note")} onPress={() => start(s)} />
+              )}
             </View>
+          );
+        })}
+      </View>
+
+      {others.length > 0 && (
+        <Wrap ui={ui}>
+          {others.map((s) => (
+            <Chip
+              key={s}
+              ui={ui}
+              role="button"
+              label={`+ ${tc(locale, `c.meal.${s}`)}`}
+              on={false}
+              onPress={() => {
+                setExtra((list) => [...list, s]);
+                start(s);
+              }}
+            />
           ))}
-          {!child && (
-            <>
-              <Chip ui={ui} role="checkbox" label={tc(locale, "c.meal.shared")} on={shared} onPress={() => setShared((v) => !v)} />
-              <Chip ui={ui} role="checkbox" label={tc(locale, "c.meal.salt")} on={salt} onPress={() => setSalt((v) => !v)} />
-            </>
-          )}
-          <Button ui={ui} label={tc(locale, "c.save")} onPress={save} busy={busy} disabled={items.length > 20} />
-        </Card>
+        </Wrap>
       )}
 
-      {stepped && step < 3 && <Button ui={ui} label={tc(locale, "c.next")} onPress={() => setStep(step + 1)} disabled={step === 2 && items.length === 0} />}
-      {stepped && step > 1 && <Button ui={ui} variant="secondary" label={tc(locale, "c.back")} onPress={() => setStep(step - 1)} />}
       {notice === "error" && <ErrorCard ui={ui} />}
     </ZonePage>
   );
 }
+
+const styles = StyleSheet.create({
+  board: { flexWrap: "wrap", gap: space.md },
+  card: { flexGrow: 1, flexBasis: 0, gap: space.sm, padding: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, backgroundColor: color.surface },
+  cardOpen: { flexBasis: "100%", borderColor: color.primary },
+  head: { alignItems: "baseline", gap: space.sm },
+  logged: { alignItems: "center", gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
+  editor: { gap: space.md },
+  photoRow: { alignItems: "center", gap: space.md },
+  photo: { borderRadius: radius.card, backgroundColor: color.line },
+  actions: { alignItems: "center", gap: space.sm },
+});

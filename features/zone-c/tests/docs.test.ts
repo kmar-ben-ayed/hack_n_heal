@@ -7,7 +7,7 @@ import type { ModuleId, PatientId } from "@hk/contracts";
 import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { patients } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
-import type { FoodList, Goal, MealInput, Nutrient } from "../contracts.js";
+import type { FoodList, Goal, MealInput, Nutrient, ReviewData } from "../contracts.js";
 import { foodLists, LIST_SIZE } from "../domain/lists.js";
 import { totalsOf } from "../domain/totals.js";
 import { createZoneCRouter, loadNutritionContent } from "../server/index.js";
@@ -71,15 +71,15 @@ describe("the doctor's diet advice as Tunisian foods", () => {
 });
 
 describe("dated activity and meals", () => {
-  it("takes an activity or a meal from today or yesterday, not earlier", async () => {
+  it("takes an activity from today or yesterday, a meal from today only", async () => {
     const { call } = await setup();
     const activity = (doneAt: string) => call("patient", "POST", "/activity", { doneAt, kind: "walk", minutes: 20 });
     expect((await activity("2026-12-01T17:00:00.000Z")).statusCode).toBe(201);
     expect((await activity("2026-11-30T17:00:00.000Z")).statusCode).toBe(400);
     const meal = (eatenAt: string) => call("patient", "POST", "/meals", { eatenAt, slot: "dinner", items: [{ freeText: "soupe" }], sharedPlate: false, saltAddedAtTable: false });
-    // Yesterday starts at midnight, Tunisian time (23:00 UTC the day before).
-    expect((await meal("2026-11-30T23:30:00.000Z")).statusCode).toBe(201);
-    expect((await meal("2026-11-30T22:30:00.000Z")).statusCode).toBe(400);
+    // Today starts at midnight, Tunisian time (23:00 UTC the day before).
+    expect((await meal("2026-12-01T23:30:00.000Z")).statusCode).toBe(201);
+    expect((await meal("2026-12-01T22:30:00.000Z")).statusCode).toBe(400);
   });
 });
 
@@ -98,5 +98,30 @@ describe("worked case data/test-cases/zone-c-meal-day.yaml", () => {
       expect(t.nutrients[n].low).toBeCloseTo(e[n].low, 1);
       expect(t.nutrients[n].high).toBeCloseTo(e[n].high, 1);
     }
+  });
+});
+
+describe("a meal as a photo", () => {
+  // The smallest JPEG header the server accepts, padded: enough for the byte check.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array(40).fill(0)]).toString("base64");
+  const meal = (over: object) => ({ eatenAt: "2026-12-02T11:00:00.000Z", slot: "lunch", items: [], sharedPlate: false, saltAddedAtTable: false, ...over });
+
+  it("takes a photo, then a meal that names it, and shows it to the doctor", async () => {
+    const { call } = await setup();
+    const sent = await call("patient", "POST", "/meal-photos", { mime: "image/jpeg", dataBase64: jpeg });
+    expect(sent.statusCode).toBe(201);
+    const { photoId } = sent.json<{ photoId: string }>();
+    expect((await call("patient", "POST", "/meals", meal({ photoRef: photoId }))).statusCode).toBe(201);
+    const r = (await call("doctor", "GET", `/patients/${patientId}/review?from=2026-12-01T23:00:00.000Z&to=2026-12-02T22:59:59.000Z`)).json<ReviewData>();
+    expect(r.meals[0]).toMatchObject({ photoId, foods: [], carbsComplete: false });
+    expect((await call("doctor", "GET", `/patients/${patientId}/meal-photos/${photoId}`)).json()).toEqual({ mime: "image/jpeg", dataBase64: jpeg });
+  });
+
+  it("refuses an empty meal, a photo that is not one, and a photo id that is not the patient's", async () => {
+    const { call } = await setup();
+    expect((await call("patient", "POST", "/meals", meal({}))).statusCode).toBe(400);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, ...Array(40).fill(0)]).toString("base64");
+    expect((await call("patient", "POST", "/meal-photos", { mime: "image/jpeg", dataBase64: png })).statusCode).toBe(400);
+    expect((await call("patient", "POST", "/meals", meal({ photoRef: "00000000-0000-4000-8000-0000000000aa" }))).statusCode).toBe(400);
   });
 });

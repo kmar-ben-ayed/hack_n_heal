@@ -113,17 +113,31 @@ export const MealItem = z.union([
 ]);
 export type MealItem = z.infer<typeof MealItem>;
 
-export const MealInput = z.object({
+/** A photo of a meal, compressed on the phone. Under the API's 1 MB request limit once in base64. */
+export const PHOTO_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
+export const PHOTO_MAX_BYTES = 600_000;
+export const MealPhoto = z.object({
+  mime: z.enum(PHOTO_MIME),
+  dataBase64: z.string().min(16).max(Math.ceil(PHOTO_MAX_BYTES / 3) * 4 + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+});
+export type MealPhoto = z.infer<typeof MealPhoto>;
+
+const MealFields = z.object({
   eatenAt: z.string().datetime(),
   slot: MealSlot,
-  items: z.array(MealItem).min(1).max(20),
+  items: z.array(MealItem).max(20),
   /** Eaten from the family plate: the portion is the patient's own estimate. */
   sharedPlate: z.boolean(),
   saltAddedAtTable: z.boolean(),
+  /** The journal entry of the meal's photo (c.meal-photo), if the patient took one. */
+  photoRef: z.string().uuid().nullable().optional(),
 });
+/** A meal is written, photographed, or both. */
+const hasContent = (m: { items: unknown[]; photoRef?: string | null }) => m.items.length > 0 || !!m.photoRef;
+export const MealInput = MealFields.refine(hasContent, "a meal needs a text or a photo");
 export type MealInput = z.infer<typeof MealInput>;
-/** photoRef and verification are reserved for the later photo check. No AI today. */
-export const Meal = MealInput.extend({ photoRef: z.null(), verification: z.literal("unverified") });
+/** No one reads the photo for the patient: the doctor looks at it. No AI. */
+export const Meal = MealFields.extend({ photoRef: z.string().uuid().nullable(), verification: z.literal("unverified") }).refine(hasContent, "a meal needs a text or a photo");
 export type Meal = z.infer<typeof Meal>;
 
 export const ActivityKind = z.enum(["walk", "housework", "sport", "other"]);
@@ -151,6 +165,7 @@ export type MealCancel = z.infer<typeof MealCancel>;
 export const EntryTypes = {
   "c.meal": Meal,
   "c.meal-cancel": MealCancel,
+  "c.meal-photo": MealPhoto,
   "c.activity": ActivityInput,
   "c.checklist-tick": ChecklistTick,
   "c.hygiene": HygieneTick,
@@ -265,6 +280,8 @@ export interface ReviewMeal {
   slot: MealSlot;
   sharedPlate: boolean;
   foods: string[];
+  /** The meal photo to show on request (c.meal-photo entry), or null. */
+  photoId: string | null;
   carbs: Range;
   /** False when a food of the meal has no carb value: the range is then too low. */
   carbsComplete: boolean;
