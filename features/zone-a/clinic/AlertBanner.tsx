@@ -49,8 +49,9 @@ function Banner({ patient, api }: ClinicPageProps) {
   return (
     <>
       {open.map((a) => (
-        <div key={a.id} className="card" role="alert" style={{ border: `2px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
-          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}>
+        <div key={a.id} className="card" role="alert" style={{ display: "flex", gap: 16, alignItems: "flex-start", padding: "14px 18px", borderLeft: `4px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, borderColor: (COLORS[a.level] ?? COLORS[1]!).border, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 17 }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
             {LEVEL[a.level] ?? `Niveau ${a.level}`}
           </h2>
@@ -86,18 +87,19 @@ function Banner({ patient, api }: ClinicPageProps) {
                 })}
               </dl>
               <p className="muted" style={{ margin: "4px 0" }}>
-                Niveau décidé par core/safety selon le cahier de surveillance PR. Aucun message n'a été montré au patient : c'est à vous de le contacter.
+                Selon le cahier PR. Aucun message montré au patient : à vous de le contacter.
               </p>
             </>
           ) : (
             <>
               <p style={{ margin: "4px 0" }}><strong>{a.excerpt}</strong></p>
               <p className="muted" style={{ margin: "4px 0" }}>
-                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} Niveau décidé par core/safety {GUIDE_RULES.has(a.ruleId) ? "selon le cahier de surveillance PR" : "à partir de votre seuil"}.
+                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} {GUIDE_RULES.has(a.ruleId) ? "Selon le cahier PR." : "Selon votre seuil."}
               </p>
             </>
           )}
-          <button className="btn btn-sm" onClick={() => ack(a)}>J'ai pris en charge</button>
+          </div>
+          <button className="btn btn-sm" style={{ flex: "none" }} onClick={() => ack(a)}>J'ai pris en charge</button>
         </div>
       ))}
       {done.length > 0 && (

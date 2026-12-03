@@ -67,7 +67,7 @@ export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: Zone
   return (
     <details>
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric)).length} défini(s))</summary>
-      <p className="muted">Aucune alerte tant qu'aucun seuil n'est fixé. Le niveau est appliqué par core/safety et le patient voit le message fixe du niveau.</p>
+      <p className="muted">Aucune alerte tant qu'aucun seuil n'est fixé.</p>
       {metrics.map((m) => {
         const r = rows[m] ?? emptyRow;
         const rule = rules.find((x) => x.metric === m);

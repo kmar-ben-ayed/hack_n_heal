@@ -247,6 +247,39 @@ legend + * { margin-top: 6px; }
 .identity { display: flex; gap: var(--s-md); align-items: center; flex-wrap: wrap; margin-bottom: var(--s-lg); }
 .identity h1 { font-size: 32px; }
 .identity .meta { display: flex; gap: 6px var(--s-xs); flex-wrap: wrap; align-items: center; margin-top: var(--s-xs); color: var(--c-muted); }
+
+/* ---------- Patient page: one section open at a time ----------------------------------- */
+.ptabs { display: flex; gap: var(--s-xxs); border-bottom: 1px solid var(--c-line); margin-bottom: var(--s-lg); overflow-x: auto; scrollbar-width: none; }
+.ptabs::-webkit-scrollbar { display: none; }
+.ptab {
+  display: inline-flex; align-items: center; gap: var(--s-xs); flex: none;
+  min-height: var(--touch-desktop); padding: 0 var(--s-md); margin-bottom: -1px;
+  font: inherit; font-weight: 500; color: var(--c-ink-soft); background: none; cursor: pointer;
+  border: 0; border-bottom: 2px solid transparent; border-radius: var(--r-control) var(--r-control) 0 0;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.ptab:hover { color: var(--c-ink); background: var(--c-surface-sunken); }
+.ptab[aria-current="page"] { color: var(--c-primary); border-bottom-color: var(--c-primary); font-weight: 600; }
+.ptab-end { margin-left: auto; }
+.settings-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-md); align-items: start; }
+.settings-grid > .card + .card { margin-top: 0; }
+.subnav-grid { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--s-lg); align-items: start; }
+.subnav { position: sticky; top: var(--s-lg); display: flex; flex-direction: column; gap: 2px; padding: var(--s-xs); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-card); }
+.subnav-item {
+  display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 var(--s-sm);
+  font: inherit; font-size: 15px; color: var(--c-ink-soft); text-align: left; cursor: pointer;
+  border: 0; border-radius: var(--r-control); background: none; transition: background-color 150ms ease, color 150ms ease;
+}
+.subnav-item:hover { background: var(--c-surface-sunken); color: var(--c-ink); }
+.subnav-item[aria-current="page"] { background: var(--c-primary-soft); color: var(--c-primary); font-weight: 600; }
+.zone-page { min-width: 0; }
+.zone-page > * + * { margin-top: var(--s-md); }
+@media (max-width: 1023px) {
+  .settings-grid, .subnav-grid { grid-template-columns: 1fr; }
+  .subnav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .subnav-item { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .ptab, .subnav-item { transition: none; } }
 .dot-sep::before { content: "·"; margin-right: var(--s-xs); color: var(--c-line-strong); }
 .zone-block + .zone-block { margin-top: var(--s-lg); padding-top: var(--s-lg); border-top: 1px solid var(--c-line); }
 .zone-head { display: flex; align-items: baseline; gap: var(--s-sm); margin-bottom: var(--s-xxs); }

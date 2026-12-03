@@ -146,10 +146,7 @@ function Workspace(props: ClinicPageProps) {
   return (
     <section className="za-ws" aria-labelledby="za-title">
       <style>{CSS}</style>
-      <header className="za-head">
-        <span className="za-eyebrow">Zone A</span>
-        <h2 id="za-title">Suivi clinique et symptômes</h2>
-      </header>
+      <h2 id="za-title" className="sr-only">Suivi clinique et symptômes</h2>
       {/* Open alerts stay above the menu: an alert is never hidden behind a section. */}
       <AlertBanner {...props} />
       <div className="za-grid">
@@ -209,12 +206,13 @@ export const workspaceFor = (module: (typeof WORKSPACE_MODULES)[number]) =>
 
 /** Layout only; every colour, radius and spacing step is a design token (CSS variables from @hk/ui). */
 const CSS = `
-.za-ws { margin-top: var(--s-xl); }
+.za-ws { margin-top: 0; }
 .za-head { margin-bottom: var(--s-md); }
 .za-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-primary); }
 .za-eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--c-primary); border-radius: 2px; }
 .za-head h2 { margin-top: 4px; }
-.za-grid { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--s-lg); align-items: start; margin-top: var(--s-md); }
+.za-grid { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--s-lg); align-items: start; }
+.za-ws > .card { margin-bottom: var(--s-md); }
 .za-nav { position: sticky; top: var(--s-lg); display: flex; flex-direction: column; gap: 2px; padding: var(--s-xs); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-card); }
 .za-nav-item { display: flex; align-items: center; gap: var(--s-sm); width: 100%; min-height: 52px; padding: 8px var(--s-sm); border: 0; border-radius: var(--r-control); background: none; font: inherit; color: var(--c-ink-soft); text-align: left; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .za-nav-item:hover { background: var(--c-surface-sunken); color: var(--c-ink); }
@@ -239,6 +237,9 @@ const CSS = `
 .za-body details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .za-body details[open] > summary { margin-bottom: var(--s-xs); }
 .za-body table { margin-top: var(--s-xs); }
+.za-body table td:first-child, .za-body table th:first-child { min-width: 180px; }
+.za-body table th { white-space: normal; }
+.za-body table td, .za-body table th { padding: 8px 10px; }
 .za-body label { margin-right: 6px; }
 .za-body > .card:first-child, .za-sub .card:first-child { margin-top: 0; }
 .za-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s-md); }
