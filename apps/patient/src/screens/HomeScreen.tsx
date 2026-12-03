@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import type { PatientWithModules } from "@hk/contracts";
+import type { CareTeam, PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
-import { Button, Card, Page, SimLabel, Tag, Txt, patientUi } from "@hk/ui/native";
+import { Button, Card, ListenButton, Page, SimLabel, Tag, Txt, patientUi } from "@hk/ui/native";
 import { homeSections } from "../lib/home";
 import { zones } from "../zones";
 import { EmergencyButton, EmergencySheet } from "../components/EmergencySheet";
@@ -22,10 +22,16 @@ export function HomeScreen({
   ctx,
   onOpen,
   onLogout,
+  loadCareTeam,
+  onPrivacy,
 }: {
   ctx: PatientWithModules;
   onOpen: (path: string) => void;
   onLogout: () => void;
+  /** The doctor's numbers for the emergency sheet. */
+  loadCareTeam?: () => Promise<CareTeam>;
+  /** Relatives who see the follow-up, and the doctor's reads of the record (task K6). */
+  onPrivacy?: () => void;
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
@@ -47,6 +53,15 @@ export function HomeScreen({
           <Txt ui={ui} variant="h1">{`${L("home.greeting")} ${firstName}`}</Txt>
           <Txt ui={ui} tone="muted">{today(locale)}</Txt>
         </View>
+        <ListenButton
+          ui={ui}
+          lines={[
+            `${L("home.greeting")} ${firstName}`,
+            today(locale),
+            L("home.today"),
+            ...(ready.length === 0 ? [L("home.today-empty")] : ready.slice(0, ui.showPictograms ? 1 : 3).map((m) => MODULE_LABELS[locale][m.moduleId])),
+          ]}
+        />
 
         <Card tone="primary" style={{ gap: space.sm }}>
           <Txt ui={ui} variant="h2" tone="onPrimary">{L("home.today")}</Txt>
@@ -114,11 +129,12 @@ export function HomeScreen({
           </View>
         )}
 
-        <View style={{ marginTop: space.lg }}>
+        <View style={{ marginTop: space.lg, gap: space.xs }}>
+          {onPrivacy && <Button ui={ui} variant="secondary" label={L("privacy.open")} onPress={onPrivacy} />}
           <Button ui={ui} variant="ghost" label={L("common.logout")} onPress={onLogout} />
         </View>
       </Page>
-      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} />
+      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} loadCareTeam={loadCareTeam} />
     </>
   );
 }

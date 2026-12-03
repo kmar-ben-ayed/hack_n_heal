@@ -1,7 +1,9 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import type { PatientId, PatientWithModules } from "@hk/contracts";
+import type { AlertCandidate, PatientId, PatientWithModules, ThresholdRule } from "@hk/contracts";
 import type { Db } from "@hk/db";
 import { createPostgresJournal, type JournalStore } from "@hk/journal";
+import { raiseAlert, type RaisedAlert, type RaiseAlertOptions } from "./alerts.js";
+import { actionOf, logAccess } from "./access.js";
 import { getPatientForDoctor, getPatientWithModules } from "./patients.js";
 import { resolveSession, type Role, type Session } from "./sessions.js";
 
@@ -36,8 +38,14 @@ export interface ZoneServices {
   requireDoctor: ReturnType<typeof requireRole>;
   /** After requirePatient: the calling patient, with the modules their doctor switched on. */
   currentPatient(req: FastifyRequest): Promise<PatientWithModules | null>;
-  /** After requireDoctor: the patient if the calling doctor follows them, otherwise null. */
+  /** After requireDoctor: the patient if the calling doctor follows them, otherwise null. Adds an access-log row. */
   patientForCurrentDoctor(req: FastifyRequest, patientId: string): Promise<PatientWithModules | null>;
+  /**
+   * Raises an alert the doctor sees in the clinic (core.alerts). The zone gives the observation and the
+   * doctor's rule; core/safety decides the level (missing value = higher level, level 0 = nothing stored).
+   * Returns the decision so the zone can show the patient the fixed message of that level.
+   */
+  raiseAlert(candidate: AlertCandidate, rule: ThresholdRule, opts?: RaiseAlertOptions): Promise<RaisedAlert>;
 }
 
 /** A zone's `apiRouter`: given the services, returns the Fastify plugin mounted at /<zone-id>. */
@@ -56,7 +64,11 @@ export function createZoneServices(db: Db): ZoneServices {
     async patientForCurrentDoctor(req, patientId) {
       if (req.session?.role !== "doctor") return null;
       if (!/^[0-9a-f-]{36}$/i.test(patientId)) return null;
-      return getPatientForDoctor(db, req.session.subjectId, patientId);
+      const p = await getPatientForDoctor(db, req.session.subjectId, patientId);
+      // Every doctor read of a patient's record is logged; the patient sees it (task K6).
+      if (p) await logAccess(db, req.session.subjectId, p.patient.id, actionOf(req));
+      return p;
     },
+    raiseAlert: (candidate, rule, opts) => raiseAlert(db, candidate, rule, opts),
   };
 }

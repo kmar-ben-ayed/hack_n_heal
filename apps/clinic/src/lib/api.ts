@@ -2,8 +2,13 @@
 import type {
   ActivationCodeResponse,
   CreatePatientRequest,
+  CoreAlert,
   CreatePatientResponse,
+  DoctorProfile,
+  JournalEntry,
   ModuleId,
+  PatientSummaryResponse,
+  PatientAlertSummary,
   PatientWithModules,
   SessionResponse,
 } from "@hk/contracts";
@@ -54,5 +59,16 @@ export const api = {
     call<CreatePatientResponse>("/core/patients", { method: "POST", body: JSON.stringify(req) }),
   setModules: (id: string, enabledModules: ModuleId[]) =>
     call<PatientWithModules>(`/core/patients/${id}/modules`, { method: "PUT", body: JSON.stringify({ enabledModules }) }),
+  /** Open alerts per patient (any zone), for the patient list. */
+  alertSummaries: () => call<PatientAlertSummary[]>("/core/alerts"),
+  patientAlerts: (id: string) => call<CoreAlert[]>(`/core/patients/${id}/alerts`),
+  markAlertSeen: (id: string, alertId: string) => call<CoreAlert>(`/core/patients/${id}/alerts/${alertId}/seen`, { method: "PUT" }),
+  doctorProfile: () => call<DoctorProfile>("/core/doctor/profile"),
+  updateDoctorProfile: (body: { phone: string | null; secretaryPhone: string | null }) =>
+    call<DoctorProfile>("/core/doctor/profile", { method: "PUT", body: JSON.stringify(body) }),
+  /** Before the consultation: every zone's lines for the period. */
+  patientSummary: (id: string, from: string, to: string) =>
+    call<PatientSummaryResponse>(`/core/patients/${id}/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  entries: (id: string, ids: readonly string[]) => call<JournalEntry[]>(`/core/patients/${id}/entries?ids=${ids.join(",")}`),
   newCode: (id: string) => call<ActivationCodeResponse>(`/core/patients/${id}/activation-code`, { method: "POST" }),
 };

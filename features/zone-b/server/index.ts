@@ -2,6 +2,7 @@ import type { ZoneManifest } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { baseManifest } from "../base.js";
 import { adherenceSummary, createZoneBRouter } from "./routes.js";
+import { sideEffectSummary } from "./sideEffects.js";
 
 /**
  * Zone B's API, mounted at /zone-b by apps/api. Server-only entry (`@hk/zone-b/server`): never
@@ -17,7 +18,9 @@ export const apiRouter: ZoneApiRouter = (services) => {
 export const manifest: ZoneManifest = {
   ...baseManifest,
   apiRouter,
-  getSummaryItems: async (patientId, period) => (journal ? adherenceSummary(journal, patientId, period) : []),
+  getSummaryItems: async (patientId, period) =>
+    journal ? [...(await adherenceSummary(journal, patientId, period)), ...(await sideEffectSummary(journal, patientId, period))] : [],
 };
 
-export { createZoneBRouter, adherenceSummary, planVersions, recordEntries, type ZoneBRouterOptions } from "./routes.js";
+export { createZoneBRouter, adherenceSummary, checkMissedDoses, summaryTextFr, missedThreshold, planVersions, recordEntries, type ZoneBRouterOptions } from "./routes.js";
+export { sideEffectSummary } from "./sideEffects.js";

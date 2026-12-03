@@ -30,6 +30,7 @@ export const ModuleId = z.enum([
   "b.emergency-card", // optional
   "b.sick-day-plan", // optional
   "b.prescription-photo", // fallback
+  "b.insulin", // the doctor's insulin rule shown beside carbs and glucose (task B3); never a computed dose
   // Zone C: lifestyle and nutrition (PDF p.6)
   "c.doctor-goals",
   "c.nutrition-checklist",
@@ -68,3 +69,21 @@ export const PatientModules = z.object({
   enabled: z.array(ModuleId),
 });
 export type PatientModules = z.infer<typeof PatientModules>;
+
+/** A phone number as typed by the doctor: digits, spaces, an optional leading +. */
+export const PhoneNumber = z.string().trim().regex(/^\+?[0-9][0-9 ]{5,19}$/, "phone number");
+
+/** The doctor's practice numbers (task K7), shown on the patient's emergency sheet after SAMU 190. */
+export const DoctorProfile = z.object({
+  displayName: z.string(),
+  phone: PhoneNumber.nullable(),
+  secretaryPhone: PhoneNumber.nullable(),
+});
+export type DoctorProfile = z.infer<typeof DoctorProfile>;
+
+export const UpdateDoctorProfileRequest = z.object({ phone: PhoneNumber.nullable(), secretaryPhone: PhoneNumber.nullable() });
+export type UpdateDoctorProfileRequest = z.infer<typeof UpdateDoctorProfileRequest>;
+
+/** What the patient's emergency sheet shows after SAMU 190: their doctor's numbers, null when not filled in. */
+export const CareTeam = z.object({ doctorName: z.string(), doctorPhone: z.string().nullable(), secretaryPhone: z.string().nullable() });
+export type CareTeam = z.infer<typeof CareTeam>;

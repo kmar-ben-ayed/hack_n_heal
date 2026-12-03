@@ -60,6 +60,12 @@ importers:
       '@hk/db':
         specifier: workspace:*
         version: link:../../core/db
+      '@hk/journal':
+        specifier: workspace:*
+        version: link:../../core/journal
+      '@hk/summary':
+        specifier: workspace:*
+        version: link:../../core/summary
       '@hk/zone-a':
         specifier: workspace:*
         version: link:../../features/zone-a
@@ -69,9 +75,15 @@ importers:
       '@hk/zone-c':
         specifier: workspace:*
         version: link:../../features/zone-c
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
       fastify:
         specifier: ^5.2.0
         version: 5.12.8
+      yaml:
+        specifier: ^2.6.1
+        version: 2.9.1
     devDependencies:
       '@electric-sql/pglite':
         specifier: ^0.2.15
@@ -140,6 +152,9 @@ importers:
       '@hk/ui':
         specifier: workspace:*
         version: link:../../core/ui
+      '@hk/voice':
+        specifier: workspace:*
+        version: link:../../core/voice
       '@hk/zone-a':
         specifier: workspace:*
         version: link:../../features/zone-a
@@ -161,6 +176,9 @@ importers:
       expo-secure-store:
         specifier: ~14.2.4
         version: 14.2.4(expo@53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))
+      expo-speech:
+        specifier: ~13.1.7
+        version: 13.1.7(expo@53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))
       expo-status-bar:
         specifier: ~2.2.3
         version: 2.2.3(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
@@ -192,6 +210,9 @@ importers:
       '@hk/journal':
         specifier: workspace:*
         version: link:../journal
+      '@hk/safety':
+        specifier: workspace:*
+        version: link:../safety
       drizzle-orm:
         specifier: ^0.38.3
         version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.14)(postgres@3.4.10)(react@19.0.0)
@@ -262,6 +283,9 @@ importers:
       '@hk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@hk/voice':
+        specifier: workspace:*
+        version: link:../voice
     devDependencies:
       '@types/react':
         specifier: ~19.0.10
@@ -388,6 +412,9 @@ importers:
       react-native:
         specifier: 0.79.7
         version: 0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)
+      yaml:
+        specifier: ^2.6.1
+        version: 2.9.1
 
   features/zone-c:
     dependencies:
@@ -3256,6 +3283,11 @@ packages:
 
   expo-secure-store@14.2.4:
     resolution: {integrity: sha512-ePaz4fnTitJJZjAiybaVYGfLWWyaEtepZC+vs9ZBMhQMfG5HUotIcVsDaSo3FnwpHmgwsLVPY2qFeryI6AtULw==}
+    peerDependencies:
+      expo: '*'
+
+  expo-speech@13.1.7:
+    resolution: {integrity: sha512-RMMgK6IIPQD9uLhmY2Q9v+2j3wmTGqB/qZ7sdy5//5TLCzFwAq1vlpy5A2psVsctoWVxUO4EmlaNai0ahQmKRg==}
     peerDependencies:
       expo: '*'
 
@@ -7884,6 +7916,10 @@ snapshots:
       invariant: 2.2.4
 
   expo-secure-store@14.2.4(expo@53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)):
+    dependencies:
+      expo: 53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
+
+  expo-speech@13.1.7(expo@53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)):
     dependencies:
       expo: 53.0.27(@babel/core@7.29.16)(@expo/metro-runtime@5.0.5(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.7(@babel/core@7.29.16)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
 

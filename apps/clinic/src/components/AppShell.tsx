@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./Icon";
 const NAV: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
   { href: "/patients", label: "Mes patients", icon: "users", match: (p) => p === "/patients" || (p.startsWith("/patients/") && p !== "/patients/new") },
   { href: "/patients/new", label: "Nouveau patient", icon: "userPlus", match: (p) => p === "/patients/new" },
+  { href: "/profile", label: "Mon cabinet", icon: "phone", match: (p) => p === "/profile" },
 ];
 
 /** Sidebar on desktop, top bar on tablet and phone. The login page has its own full-screen layout. */

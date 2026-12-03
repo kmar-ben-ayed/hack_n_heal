@@ -13,6 +13,7 @@
     "@hk/contracts": "workspace:*",
     "@hk/db": "workspace:*",
     "@hk/journal": "workspace:*",
+    "@hk/safety": "workspace:*",
     "drizzle-orm": "^0.38.3",
     "fastify": "^5.2.0",
     "zod": "^3.24.1"

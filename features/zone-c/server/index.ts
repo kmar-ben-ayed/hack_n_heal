@@ -28,3 +28,4 @@ export const manifest: ZoneManifest = {
 
 export { createZoneCRouter, type ZoneCRouterOptions } from "./routes.js";
 export { loadNutritionContent, type NutritionContent } from "./content.js";
+export { summaryTextFr } from "../domain/summary.js";

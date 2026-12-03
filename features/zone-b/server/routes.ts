@@ -1,10 +1,16 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z, ZodError } from "zod";
-import { SummaryItem, type ModuleId, type PatientId, type PatientWithModules, type SummaryPeriod } from "@hk/contracts";
-import type { ZoneApiRouter } from "@hk/auth";
+import { SummaryItem, ThresholdRule, type EntryId, type ModuleId, type PatientId, type PatientWithModules, type SummaryPeriod } from "@hk/contracts";
+import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
 import { makeEntry, type JournalStore } from "@hk/journal";
-import { DoseRecord, PrescriptionSet, type AdherenceResponse, type DayResponse, type PlanResponse, type UpcomingResponse } from "../contracts.js";
-import { addDays, adherence, dayOf, dosesOn, isPlanned, latestRecords, type PlanVersion, type RecordEntry } from "../domain/schedule.js";
+import { DoseRecord, PrescriptionSet, type AdherenceResponse, type DayResponse, type DontStopResponse, type Medication, type MissedStatus, type PlanResponse, type TaperResponse, type UpcomingResponse } from "../contracts.js";
+import { cardRoutes } from "./card.js";
+import { injectionRoutes } from "./injection.js";
+import { insulinRoutes } from "./insulin.js";
+import { photoRoutes } from "./photo.js";
+import { sickDayRoutes } from "./sickday.js";
+import { sideEffectRoutes } from "./sideEffects.js";
+import { addDays, adherence, dayOf, dosesOn, isPlanned, latestRecords, missedCount, planFor, taperView, type PlanVersion, type RecordEntry } from "../domain/schedule.js";
 
 export interface ZoneBRouterOptions {
   now?: () => Date;
@@ -56,6 +62,56 @@ export async function adherenceSummary(journal: JournalStore, patientId: Patient
   });
 }
 
+/** The doctor's missed-dose rule as a core/safety threshold: `count` or more missed gives the doctor's level. */
+export function missedThreshold(m: Medication): ThresholdRule | null {
+  if (!m.missedRule) return null;
+  const { count, level } = m.missedRule;
+  return ThresholdRule.parse({ id: `b.missed.${m.id}`, metric: "missed-doses", bands: [{ above: count - 1, level }], levelIfMissing: level, setBy: "doctor" });
+}
+
+/**
+ * Checks every missed-dose rule of the current plan (task B2) and raises an alert through core for each rule
+ * that is met (one per drug and day; a later check that day can only raise it). No rule, no alert.
+ * Runs after each answer, when the patient opens today's doses and when the doctor opens the adherence page.
+ */
+export async function checkMissedDoses(s: Pick<ZoneServices, "journal" | "raiseAlert">, patientId: PatientId, now: Date): Promise<MissedStatus[]> {
+  const versions = await planVersions(s.journal, patientId);
+  const today = dayOf(now.toISOString());
+  const plan = planFor(versions, today);
+  if (!plan) return [];
+  const records = latestRecords(await recordEntries(s.journal, patientId));
+  const out: MissedStatus[] = [];
+  for (const m of plan.medications) {
+    const rule = missedThreshold(m);
+    if (!rule || !m.missedRule) continue;
+    const { missed, notTakenEntryIds } = missedCount(versions, records, m.id, m.missedRule, now);
+    const { decision } = await s.raiseAlert(
+      { zone: "zone-b", patientId, ruleId: rule.id, observation: { metric: rule.metric, value: missed }, sourceEntryIds: [plan.entryId, ...notTakenEntryIds] as EntryId[] },
+      rule,
+      {
+        dedupeKey: `${m.id}|${today}`,
+        excerpt: `${m.name} : ${missed} prise${missed > 1 ? "s" : ""} non prise${missed > 1 ? "s" : ""} ou sans réponse sur ${m.missedRule.windowDays} jour${m.missedRule.windowDays > 1 ? "s" : ""} (votre règle : ${m.missedRule.count})`,
+        at: now,
+      },
+    );
+    if (decision.level > 0) out.push({ medicationId: m.id, name: m.name, missed, rule: m.missedRule, level: decision.level as 1 | 2 | 3, messageKey: decision.messageKey });
+  }
+  return out;
+}
+
+/** Zone B's summary lines in French, for the clinic's before-consultation page. */
+export function summaryTextFr(item: SummaryItem): string {
+  const p = item.params;
+  switch (item.messageKey) {
+    case "b.summary.side-effect":
+      return `${p.name} : « ${p.effect} » signalé ${p.count} fois en 7 jours.`;
+    case "b.summary.adherence":
+      return `${p.name} : ${p.taken} prise(s) notée(s) prise(s), ${p.notTaken} pas prise(s), ${p.unrecorded} sans réponse, sur ${p.planned} prévue(s) dans la période.`;
+    default:
+      return item.messageKey;
+  }
+}
+
 const DaysQuery = z.object({ days: z.coerce.number().int().min(1).max(90).default(28) });
 
 export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter {
@@ -101,6 +157,12 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       const [versions, records] = await Promise.all([planVersions(journal, patientId), recordEntries(journal, patientId)]);
       return { day: d, doses: dosesOn(versions, latestRecords(records), d) };
     }
+    /** Every taper in the plan that applies today, with its steps and the coming days. */
+    async function tapers(patientId: PatientId): Promise<TaperResponse> {
+      const today = dayOf(now().toISOString());
+      const p = planFor(await planVersions(journal, patientId), today);
+      return { day: today, tapers: (p?.medications ?? []).filter((m) => m.taper).map((m) => taperView(m, today)) };
+    }
     async function history(patientId: PatientId, days: number): Promise<AdherenceResponse> {
       const today = dayOf(now().toISOString());
       const from = addDays(today, -(days - 1));
@@ -123,7 +185,8 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       const today = dayOf(now().toISOString());
       const d = z.object({ day: z.string().optional() }).parse(req.query).day ?? today;
       if (d > today || d < addDays(today, -RECORD_DAYS_BACK)) return reply.code(400).send({ error: "invalid-request", detail: "outside the days that can be recorded" });
-      return day(ctx.patient.id, d);
+      const res = await day(ctx.patient.id, d);
+      return d === today ? { ...res, safety: await checkMissedDoses(s, ctx.patient.id, now()) } : res;
     });
 
     /** "Taken" or "not taken" for a planned intake of today or the last two days. */
@@ -136,7 +199,8 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       if (d > today || d < addDays(today, -RECORD_DAYS_BACK)) return reply.code(400).send({ error: "invalid-request", detail: "outside the days that can be recorded" });
       if (!isPlanned(await planVersions(journal, ctx.patient.id), input)) return reply.code(400).send({ error: "invalid-request", detail: "not a planned intake" });
       await journal.append(makeEntry({ patientId: ctx.patient.id, zone: "zone-b", type: "b.dose", payload: input, source: "patient" }, now));
-      return reply.code(201).send(await day(ctx.patient.id, d));
+      const safety = await checkMissedDoses(s, ctx.patient.id, now());
+      return reply.code(201).send({ ...(await day(ctx.patient.id, d)), safety });
     });
 
     /** The next seven days, today first: in-app reminders (no phone notification). */
@@ -152,6 +216,22 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
         return { day: d, doses: dosesOn(versions, latest, d) };
       });
       return { days } satisfies UpcomingResponse;
+    });
+
+    /** The taper calendar: the doctor's steps and the dose of each coming day (task B1). */
+    app.get("/taper", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "b.taper-calendar");
+      return ctx && tapers(ctx.patient.id);
+    });
+
+    /** "Don't stop on your own": each drug of the plan with the doctor's explanation, if written (task B2). */
+    app.get("/dont-stop", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "b.dont-stop");
+      if (!ctx) return;
+      const { medications } = await plan(ctx.patient.id);
+      return {
+        medications: medications.map((m) => ({ medicationId: m.id, name: m.name, dose: m.dose, note: m.dontStop ?? null, taper: !!m.taper })),
+      } satisfies DontStopResponse;
     });
 
     app.get("/history", patientOnly, async (req, reply) => {
@@ -174,10 +254,26 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       return plan(ctx.patient.id);
     });
 
+    app.get("/patients/:id/taper", doctorOnly, async (req, reply) => {
+      const ctx = await followed(req, reply);
+      return ctx && tapers(ctx.patient.id);
+    });
+
     app.get("/patients/:id/adherence", doctorOnly, async (req, reply) => {
       const ctx = await followed(req, reply);
       if (!ctx) return;
+      await checkMissedDoses(s, ctx.patient.id, now());
       return history(ctx.patient.id, DaysQuery.parse(req.query).days);
     });
+
+    // Task B3: the doctor's insulin rule beside glucose and meals; never a computed dose.
+    const helpers = { now, patientWith, followed };
+    insulinRoutes(app, s, helpers);
+    // Tasks B4, B6, B7, B8 (simulated reading), B9.
+    sideEffectRoutes(app, s, helpers);
+    cardRoutes(app, s, helpers);
+    sickDayRoutes(app, s, helpers);
+    photoRoutes(app, s, helpers);
+    injectionRoutes(app, s, helpers);
   };
 }

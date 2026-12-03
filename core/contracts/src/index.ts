@@ -6,6 +6,7 @@ export * from "./ids.js";
 export * from "./journal.js";
 export * from "./summary.js";
 export * from "./alerts.js";
+export * from "./privacy.js";
 export * from "./manifest.js";
 export * from "./patient.js";
 export * from "./context.js";

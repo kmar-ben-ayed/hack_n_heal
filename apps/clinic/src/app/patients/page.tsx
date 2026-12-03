@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PatientWithModules } from "@hk/contracts";
+import type { PatientAlertSummary, PatientWithModules } from "@hk/contracts";
 import { api } from "@/lib/api";
 import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
 import { Icon } from "@/components/Icon";
 import { ClipboardArt, EmptyState, ErrorState } from "@/components/States";
 import { AccountBadge } from "@/components/AccountBadge";
+import { AlertBadge } from "@/components/AlertBadge";
 
 type Filter = "all" | "active" | "pending";
 const FILTERS: { id: Filter; label: string; test: (p: PatientWithModules) => boolean }[] = [
@@ -23,13 +24,22 @@ export default function Patients() {
   const ready = useDoctor();
   const [rows, setRows] = useState<PatientWithModules[] | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Open alerts by patient id. Null while loading or if they could not be read (the list still shows). */
+  const [alerts, setAlerts] = useState<Map<string, PatientAlertSummary> | null>(null);
+  const [alertsFailed, setAlertsFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
   const load = useCallback(() => {
     setFailed(false);
     setRows(null);
+    setAlerts(null);
+    setAlertsFailed(false);
     api.listPatients().then(setRows).catch(() => setFailed(true));
+    api
+      .alertSummaries()
+      .then((list) => setAlerts(new Map(list.map((a) => [a.patientId, a]))))
+      .catch(() => setAlertsFailed(true));
   }, []);
   useEffect(() => {
     if (ready) load();
@@ -41,8 +51,13 @@ export default function Patients() {
     const test = FILTERS.find((f) => f.id === filter)!.test;
     return rows
       .filter((r) => test(r) && (!q || fold(r.patient.displayName).includes(q)))
-      .sort((a, b) => a.patient.displayName.localeCompare(b.patient.displayName, "fr"));
-  }, [rows, query, filter]);
+      // Highest open alert level first, then by name.
+      .sort(
+        (a, b) =>
+          (alerts?.get(b.patient.id)?.highestOpenLevel ?? 0) - (alerts?.get(a.patient.id)?.highestOpenLevel ?? 0) ||
+          a.patient.displayName.localeCompare(b.patient.displayName, "fr"),
+      );
+  }, [rows, query, filter, alerts]);
 
   if (!ready) return null;
   const pending = rows?.filter((r) => !r.hasAccount).length ?? 0;
@@ -104,6 +119,7 @@ export default function Patients() {
                   <th scope="col">Patient</th>
                   <th scope="col">Profil déclaré</th>
                   <th scope="col">Tranche d'âge</th>
+                  <th scope="col">Alertes</th>
                   <th scope="col">Compte</th>
                   <th scope="col"><span className="sr-only">Ouvrir</span></th>
                 </tr>
@@ -115,6 +131,7 @@ export default function Patients() {
                         <td><span className="skeleton" style={{ width: 160 }} /><span className="skeleton" style={{ width: 70, marginTop: 8 }} /></td>
                         <td><span className="skeleton" style={{ width: 140 }} /></td>
                         <td><span className="skeleton" style={{ width: 60 }} /></td>
+                        <td><span className="skeleton" style={{ width: 90 }} /></td>
                         <td><span className="skeleton" style={{ width: 110 }} /></td>
                         <td />
                       </tr>
@@ -131,6 +148,9 @@ export default function Patients() {
                           </div>
                         </td>
                         <td data-col="age" className="nowrap">{AGE_LABELS[patient.ageBand]}</td>
+                        <td data-col="alerts" className="nowrap">
+                          <AlertCell summary={alerts?.get(patient.id)} loading={alerts === null && !alertsFailed} failed={alertsFailed} />
+                        </td>
                         <td data-col="status"><AccountBadge active={!!hasAccount} /></td>
                         <td className="chev"><Icon name="chevronRight" /></td>
                       </tr>
@@ -152,4 +172,12 @@ export default function Patients() {
       )}
     </>
   );
+}
+
+/** Open alerts of one patient. A failed read says so: it never looks like "no alert". */
+function AlertCell({ summary, loading, failed }: { summary?: PatientAlertSummary; loading: boolean; failed: boolean }) {
+  if (failed) return <span className="muted small">Alertes indisponibles</span>;
+  if (loading) return <span className="skeleton" style={{ width: 90 }} />;
+  if (!summary?.highestOpenLevel) return <span className="muted small">Aucune nouvelle</span>;
+  return <AlertBadge level={summary.highestOpenLevel} count={summary.openCount} />;
 }

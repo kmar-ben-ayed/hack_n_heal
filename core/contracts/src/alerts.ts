@@ -54,3 +54,32 @@ export const ThresholdRule = z.object({
   setBy: z.enum(["doctor", "reviewed-default"]),
 });
 export type ThresholdRule = z.infer<typeof ThresholdRule>;
+
+/**
+ * An alert stored by core (task K1), raised by any zone through `ZoneServices.raiseAlert`.
+ * Level 0 is never stored. The doctor marks it as seen; a higher level for the same event opens it again.
+ */
+export const CoreAlert = z.object({
+  id: z.string().uuid(),
+  patientId: PatientId,
+  zone: ZoneId,
+  ruleId: z.string(),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  messageKey: z.string(),
+  /** Short factual text from the zone, in the doctor's language (what was observed, never a diagnosis). */
+  excerpt: z.string().nullable(),
+  sourceEntryIds: z.array(EntryId),
+  createdAt: z.string().datetime(),
+  seenAt: z.string().datetime().nullable(),
+});
+export type CoreAlert = z.infer<typeof CoreAlert>;
+
+/** One row per patient for the clinic's patient list: alerts the doctor has not marked as seen yet. */
+export const PatientAlertSummary = z.object({
+  patientId: PatientId,
+  openCount: z.number().int().min(0),
+  /** Highest level among the open alerts, null when there are none. */
+  highestOpenLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
+  latestOpenAt: z.string().datetime().nullable(),
+});
+export type PatientAlertSummary = z.infer<typeof PatientAlertSummary>;
