@@ -1,4 +1,4 @@
-import { QuestionnaireTemplate, type TemplateId } from "../contracts.js";
+import { QuestionnaireTemplate, type StaticTemplateId } from "../contracts.js";
 import { JOINTS_28 } from "../ra.js";
 
 /**
@@ -288,7 +288,7 @@ const raFlare = QuestionnaireTemplate.parse({
   closingQuestions: [{ id: "ra-note", topic: "autres", text: { fr: "Une remarque pour votre médecin ?" }, answer: { type: "text", maxLength: 500 } }],
 });
 
-export const TEMPLATES: Record<TemplateId, QuestionnaireTemplate> = {
+export const TEMPLATES: Record<StaticTemplateId, QuestionnaireTemplate> = {
   "ra-weekly": raWeekly,
   "ra-haq": raHaq,
   "ra-flare": raFlare,

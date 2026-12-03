@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { QuestionnaireTemplate, TemplateId } from "../contracts.js";
+import { QuestionnaireTemplate, StaticTemplateId } from "../contracts.js";
+import { loadClinicalContent } from "../server/content.js";
+import { weeklyQuestionnaires } from "../server/weekly.js";
 import { TEMPLATES } from "../server/templates.js";
 import { findBannedPhrases, loadBannedPhrases } from "../server/wording.js";
 
@@ -13,13 +15,18 @@ const texts = (t: QuestionnaireTemplate) =>
 
 describe("questionnaire templates", () => {
   it("defines every template id", () => {
-    expect(Object.keys(TEMPLATES).sort()).toEqual([...TemplateId.options].sort());
+    expect(Object.keys(TEMPLATES).sort()).toEqual([...StaticTemplateId.options].sort());
   });
 
-  it.each(TemplateId.options)("%s is valid and free of banned phrases", (id) => {
+  it.each(StaticTemplateId.options)("%s is valid and free of banned phrases", (id) => {
     const t = TEMPLATES[id];
     expect(QuestionnaireTemplate.safeParse(t).success).toBe(true);
     expect(texts(t).flatMap((s) => findBannedPhrases(s, banned))).toEqual([]);
+  });
+
+  it.each(weeklyQuestionnaires(loadClinicalContent()).map((w) => [w.id, w] as const))("%s (from data) is valid and free of banned phrases", (_id, w) => {
+    expect(QuestionnaireTemplate.safeParse(w.template).success).toBe(true);
+    expect(texts(w.template).flatMap((s) => findBannedPhrases(s, banned))).toEqual([]);
   });
 
   it("the symptom report covers the history-taking backbone", () => {

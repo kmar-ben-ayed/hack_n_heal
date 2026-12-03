@@ -198,6 +198,13 @@ scores:
     data_fr: "EVA Fatigue (0–10) et impact sur les activités quotidiennes."
     thresholds_fr: "0 = aucune fatigue ; 10 = épuisement majeur."
     role_fr: "Suivi mensuel / trimestriel de la qualité de vie (la fatigue étant le symptôme le plus invalidant au quotidien dans le LES)."
+    compute:
+      method: mean
+      inputs:
+        - { label_fr: "EVA fatigue", question: lupus-eva-fatigue }
+        - { label_fr: "impact sur les activités quotidiennes : pas dans le questionnaire hebdomadaire" }
+      bands:
+        - { label_fr: "0 = aucune fatigue ; 10 = épuisement majeur (cahier)" }
 
 # Section 7 : éléments volontairement exclus du périmètre applicatif.
 excluded:
@@ -213,3 +220,20 @@ excluded:
   - id: theorique
     title_fr: "Contenu purement théorique"
     text_fr: "Physiopathologie détaillée, immunogénétique et diagnostics différentiels des autres connectivites."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-lupus.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: les-poussee-renale, status: detected, any: [{ question: lupus-urines, equals: true }, { question: lupus-tension-haut, at_least: 160 }, { question: lupus-tension-bas, at_least: 100 }] }
+  - { situation: les-poussee-renale, status: to-check, any: [{ question: lupus-oedemes, equals: true }] }
+  - { situation: les-neuro-lupus-avc, status: detected, any: [{ question: lupus-rf-neuro, equals: true }] }
+  - { situation: les-embolie-thrombose-hemorragie, status: detected, any: [{ question: lupus-rf-jambe, equals: true }] }
+  - { situation: les-embolie-thrombose-hemorragie, status: to-check, any: [{ question: lupus-rf-thorax, equals: true }] }
+  - { situation: les-cytopenie-hemorragie, status: detected, any: [{ question: lupus-rf-saignements, equals: true }, { lab: plaquettes, below: 50 }] }
+  - { situation: les-infection-severe, status: to-check, any: [{ question: lupus-fievre, equals: true }] }
+  - { situation: les-tuberculose-opportuniste, status: to-check, any: [{ question: lupus-fievre, equals: true }] }
+  - { situation: les-poussee-cutaneo-articulaire, status: to-check, any: [{ question: lupus-eruption, equals: true }, { question: lupus-aphtes, equals: true }, { question: lupus-articulations-gonflees, equals: true }, { question: lupus-rf-thorax, equals: true }] }
+  - { situation: les-inobservance, status: detected, any: [{ question: lupus-doses, equals: false }] }
+  - { situation: les-soleil, status: detected, any: [{ question: lupus-photoprotection, equals: false }] }
+  - { situation: les-infection-intercurrente, status: to-check, any: [{ question: lupus-fievre, equals: true }] }

@@ -131,7 +131,18 @@
     "a.labs.scan.too-large": "Document trop lourd (8 Mo au plus).",
     "a.labs.scan.unsupported": "Format non accepté : PDF, JPEG, PNG ou WebP.",
     "a.labs.scan.too-many": "Trop de documents envoyés pour l'instant. Réessayez dans une heure ou recopiez les valeurs.",
-    "a.labs.scan.error": "La lecture n'a pas abouti. Réessayez ou recopiez les valeurs à la main."
+    "a.labs.scan.error": "La lecture n'a pas abouti. Réessayez ou recopiez les valeurs à la main.",
+    "a.photo.take": "Prendre ou choisir une photo",
+    "a.photo.use": "Envoyer cette photo",
+    "a.photo.again": "Choisir une autre photo",
+    "a.photo.attached": "Photo jointe",
+    "a.photo.too-large": "Photo trop lourde : essayez une autre photo.",
+    "a.photo.unsupported": "Ce fichier n'est pas une photo.",
+    "a.photo.failed": "La photo n'a pas pu être envoyée. Réessayez ou passez.",
+    "a.photo.note": "Facultatif. La photo est envoyée à votre médecin seulement.",
+    "a.weekly.open": "Questionnaire de la semaine",
+    "a.weekly.back": "Revenir au point du jour",
+    "a.weekly.title": "Questionnaire hebdomadaire"
   },
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -264,7 +275,18 @@
     "a.labs.scan.too-large": "الوثيقة كبيرة جدًا (8 ميغابايت كحد أقصى).",
     "a.labs.scan.unsupported": "صيغة غير مقبولة: PDF أو JPEG أو PNG أو WebP.",
     "a.labs.scan.too-many": "أرسلت وثائق كثيرة حاليًا. أعد المحاولة بعد ساعة أو انسخ القيم.",
-    "a.labs.scan.error": "لم تنجح القراءة. أعد المحاولة أو انسخ القيم يدويًا."
+    "a.labs.scan.error": "لم تنجح القراءة. أعد المحاولة أو انسخ القيم يدويًا.",
+    "a.photo.take": "التقاط صورة أو اختيارها",
+    "a.photo.use": "إرسال هذه الصورة",
+    "a.photo.again": "اختيار صورة أخرى",
+    "a.photo.attached": "صورة مرفقة",
+    "a.photo.too-large": "الصورة كبيرة جدًا: جرّب صورة أخرى.",
+    "a.photo.unsupported": "هذا الملف ليس صورة.",
+    "a.photo.failed": "تعذّر إرسال الصورة. أعد المحاولة أو تخطَّ السؤال.",
+    "a.photo.note": "اختياري. تُرسل الصورة إلى طبيبك فقط.",
+    "a.weekly.open": "استبيان الأسبوع",
+    "a.weekly.back": "العودة إلى حالة اليوم",
+    "a.weekly.title": "الاستبيان الأسبوعي"
   },
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
@@ -397,6 +419,17 @@
     "a.labs.scan.too-large": "الورقة ثقيلة برشا (8 ميغا على الأكثر).",
     "a.labs.scan.unsupported": "الصيغة موش مقبولة: PDF ولا JPEG ولا PNG ولا WebP.",
     "a.labs.scan.too-many": "بعثت برشا وراق توا. عاود بعد ساعة ولا اكتب القيم بيدك.",
-    "a.labs.scan.error": "القراية ما نجحتش. عاود ولا اكتب القيم بيدك."
+    "a.labs.scan.error": "القراية ما نجحتش. عاود ولا اكتب القيم بيدك.",
+    "a.photo.take": "صوّر ولا اختار تصويرة",
+    "a.photo.use": "ابعث هالتصويرة",
+    "a.photo.again": "اختار تصويرة أخرى",
+    "a.photo.attached": "تصويرة مبعوثة",
+    "a.photo.too-large": "التصويرة تقيلة برشا: جرّب تصويرة أخرى.",
+    "a.photo.unsupported": "هالملف موش تصويرة.",
+    "a.photo.failed": "التصويرة ما تبعثتش. عاود جرّب ولا فوّت.",
+    "a.photo.note": "موش لازم. التصويرة تمشي كان لطبيبك.",
+    "a.weekly.open": "أسئلة الجمعة",
+    "a.weekly.back": "ارجع لحالة اليوم",
+    "a.weekly.title": "استبيان الجمعة"
   }
 }

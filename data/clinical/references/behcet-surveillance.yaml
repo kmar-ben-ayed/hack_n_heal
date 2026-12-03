@@ -191,6 +191,13 @@ scores:
     data_fr: "EVA Fatigue (0–10) et impact des poussées (notamment aphtose et vision) sur le quotidien."
     thresholds_fr: "0 = aucun impact ; 10 = impact majeur."
     role_fr: "Suivi mensuel / trimestriel du retentissement fonctionnel et psychologique."
+    compute:
+      method: mean
+      inputs:
+        - { label_fr: "EVA fatigue", question: mb-eva-fatigue }
+        - { label_fr: "impact des poussées sur le quotidien : pas dans le questionnaire hebdomadaire" }
+      bands:
+        - { label_fr: "0 = aucun impact ; 10 = impact majeur (cahier)" }
 
 # Section 7 : éléments volontairement exclus du périmètre applicatif.
 excluded:
@@ -203,3 +210,19 @@ excluded:
   - id: theorique
     title_fr: "Contenu purement théorique"
     text_fr: "Physiopathologie détaillée (voies Th1/Th17, ICAM-1, activation des neutrophiles) et diagnostics différentiels (maladie de Crohn, sarcoïdose)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-behcet.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: mb-anevrisme-pulmonaire, status: to-check, any: [{ question: mb-rf-poumon-vaisseaux, equals: true }] }
+  - { situation: mb-poussee-oculaire, status: detected, any: [{ question: mb-rf-oeil, equals: true }] }
+  - { situation: mb-neuro-behcet-tvc, status: detected, any: [{ question: mb-rf-neuro, equals: true }] }
+  - { situation: mb-urgence-vasculaire-digestive, status: detected, any: [{ question: mb-rf-digestif, equals: true }] }
+  - { situation: mb-urgence-vasculaire-digestive, status: to-check, any: [{ question: mb-rf-poumon-vaisseaux, equals: true }] }
+  - { situation: mb-infection-severe, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-fievre-prolongee, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-poussee-muco-cutanee-articulaire, status: detected, any: [{ question: mb-aphtes-alimentation, equals: true }] }
+  - { situation: mb-poussee-muco-cutanee-articulaire, status: to-check, any: [{ question: mb-aphtes-genitaux-peau, equals: true }, { question: mb-grosse-articulation, equals: true }] }
+  - { situation: mb-infection-orl-dentaire, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-inobservance, status: detected, any: [{ question: mb-doses, equals: false }] }

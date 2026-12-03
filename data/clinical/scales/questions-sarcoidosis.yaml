@@ -1,7 +1,12 @@
 id: questions-sarcoidosis
-source: "Cahier de surveillance — Sarcoïdose, étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le questionnaire FAS complet (1 fois par mois) et la photo optionnelle des lésions de la peau ne sont pas encore dans l'application."
+source: "Cahier de surveillance — Sarcoïdose, étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le questionnaire FAS complet (1 fois par mois) n'est pas encore dans l'application ; la photo optionnelle des lésions de la peau est la question sarco-photo (envoyée au médecin seulement)."
 languages: [fr]
 profile: sarcoidosis
+weekly:
+  version: 1
+  module: a.daily-checkin
+  title: { fr: "Questionnaire de la semaine", ar: "استبيان الأسبوع", ar-TN: "أسئلة هالجمعة" }
+  title_doctor_fr: "Questionnaire hebdomadaire sarcoïdose"
 questions:
   # Module 1 : activité globale et fatigue (FAS / EVA)
   - id: sarco-eva-globale
@@ -25,12 +30,18 @@ questions:
     topic: signes-associes
     text_fr: "Avez-vous de nouvelles lésions de la peau (nodules violacés, boules douloureuses sur les jambes), un gonflement des joues ou des ganglions, ou des douleurs articulaires ?"
     answer: { type: yes-no }
+  - id: sarco-photo
+    ask_if: { question: sarco-peau-ganglions, equals: true }
+    topic: signes-associes
+    text_fr: "Si vous le souhaitez, prenez une photo de ces lésions de la peau pour votre médecin (facultatif)."
+    answer: { type: photo }
   # Module 3 : observance et prévention de l'hypercalcémie
   - id: sarco-doses
     topic: facteurs-declenchants
     text_fr: "Avez-vous pris tous vos traitements (corticoïdes, méthotrexate, collyres...) cette semaine ?"
     answer: { type: yes-no }
   - id: sarco-motif
+    ask_if: { question: sarco-doses, equals: false }
     topic: facteurs-declenchants
     text_fr: "Pourquoi un traitement n'a-t-il pas été pris ?"
     answer:

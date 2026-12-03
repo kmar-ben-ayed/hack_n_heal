@@ -2,6 +2,11 @@ id: questions-spondyloarthritis
 source: "Cahier de surveillance — Spondyloarthrites (SpA), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes ; base BASDAI / ASDAS)."
 languages: [fr]
 profile: spondyloarthritis
+weekly:
+  version: 1
+  module: a.daily-checkin
+  title: { fr: "Questionnaire de la semaine", ar: "استبيان الأسبوع", ar-TN: "أسئلة هالجمعة" }
+  title_doctor_fr: "Questionnaire hebdomadaire spondyloarthrite"
 questions:
   # Module 1 : activité globale et rachis (base BASDAI / ASDAS)
   - id: spa-eva-globale
@@ -44,6 +49,7 @@ questions:
     text_fr: "Avez-vous pris vos traitements (AINS, traitement de fond ou biothérapie) cette semaine ?"
     answer: { type: yes-no }
   - id: spa-motif
+    ask_if: { question: spa-doses, equals: false }
     topic: facteurs-declenchants
     text_fr: "Pourquoi un traitement n'a-t-il pas été pris ?"
     answer:

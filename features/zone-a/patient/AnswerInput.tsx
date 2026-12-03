@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Locale } from "@hk/contracts";
 import type { AgeTheme } from "@hk/ui";
 import { BodyArea, isValidAnswer, type AnswerSpec, type AnswerValue } from "../contracts.js";
@@ -7,6 +7,7 @@ import { pick, ta } from "../i18n/index.js";
 import { DURATION_UNITS, toMinutes, type DurationUnit } from "./flow.js";
 import { JOINTS_28 } from "../ra.js";
 import { JointPicker } from "./JointPicker.js";
+import { pickPhoto } from "./pickPhoto.js";
 
 interface Props {
   spec: AnswerSpec;
@@ -14,10 +15,12 @@ interface Props {
   theme: AgeTheme;
   rtl: boolean;
   onAnswer: (value: AnswerValue) => void;
+  /** Sends a photo to zone A and returns its id (photo answers only). */
+  uploadPhoto?: (photo: { mime: string; dataBase64: string }) => Promise<string>;
 }
 
 /** One input per answer type. Calls onAnswer once the patient confirms a valid answer. */
-export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
+export function AnswerInput({ spec, locale, theme, rtl, onAnswer, uploadPhoto }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [unit, setUnit] = useState<DurationUnit>("minutes");
@@ -117,7 +120,55 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
           {next(text.trim() ? text.trim() : null)}
         </View>
       );
+    case "photo":
+      return <PhotoAnswer locale={locale} theme={theme} rtl={rtl} onAnswer={onAnswer} upload={uploadPhoto} />;
   }
+}
+
+/**
+ * Optional photo for the doctor: taken or picked, shrunk on the device, shown back to the patient, sent only
+ * when they confirm. The app never reads or evaluates it.
+ */
+function PhotoAnswer({ locale, theme, rtl, onAnswer, upload }: Omit<Props, "spec" | "uploadPhoto"> & { upload?: Props["uploadPhoto"] }) {
+  const [photo, setPhoto] = useState<{ mime: string; dataBase64: string } | null>(null);
+  const [problem, setProblem] = useState<"a.photo.too-large" | "a.photo.unsupported" | "a.photo.failed" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const font = { fontSize: 18 * theme.fontScale };
+  const touch = { minHeight: theme.minTouch };
+  const dir = rtl ? styles.rtl : undefined;
+  async function choose() {
+    setProblem(null);
+    const r = await pickPhoto();
+    if (r.ok) setPhoto({ mime: r.mime, dataBase64: r.dataBase64 });
+    else if (r.reason !== "canceled") setProblem(r.reason === "too-large" ? "a.photo.too-large" : "a.photo.unsupported");
+  }
+  async function send() {
+    if (!photo || !upload) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      onAnswer(await upload(photo));
+    } catch {
+      setProblem("a.photo.failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={[styles.muted, dir]}>{ta(locale, "a.photo.note")}</Text>
+      {photo && <Image accessibilityIgnoresInvertColors source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={{ width: "100%", height: 260, borderRadius: 8 }} resizeMode="contain" />}
+      <Pressable accessibilityRole="button" onPress={choose} style={[photo ? styles.chip : styles.primary, touch, { justifyContent: "center" }]}>
+        <Text style={[font, !photo && styles.primaryText]}>{ta(locale, photo ? "a.photo.again" : "a.photo.take")}</Text>
+      </Pressable>
+      {photo && (
+        <Pressable accessibilityRole="button" disabled={busy || !upload} onPress={send} style={[styles.primary, touch, (busy || !upload) && styles.disabled]}>
+          <Text style={[font, styles.primaryText]}>{ta(locale, busy ? "a.loading" : "a.photo.use")}</Text>
+        </Pressable>
+      )}
+      {problem && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, problem)}</Text>}
+    </View>
+  );
 }
 
 /**

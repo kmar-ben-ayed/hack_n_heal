@@ -45,10 +45,14 @@ describe("monitoring guides delivered by the med student", () => {
     expect(new Set(passagesFor(content, [profile]).map((p) => p.topic))).toEqual(new Set(["symptomes", "signes-associes", "signes-alerte", "facteurs", "evolution"]));
   });
 
-  it("the analysis panel stays off for these guides: no rules check their answers yet", async () => {
+  it("the analysis panel is on for these guides: their weekly rules come from the data", async () => {
     for (const profile of ["lupus", "behcet", "sjogren", "sarcoidosis", "spondyloarthritis"] as const) {
+      expect(guide(profile).weekly_rules.length).toBeGreaterThan(0);
       const report = await analyze({ banned: [] }, { profiles: [profile], ageBand: "adult" }, content.references!, { since: "2026-11-16T00:00:00.000Z", until: "2026-11-21T00:00:00.000Z", responses: [], glucose: [], questions: [], alerts: [] });
-      expect(report).toMatchObject({ supported: false, items: [] });
+      // No questionnaire on the period: nothing to compare, and every score is "non calculable", never low.
+      expect(report).toMatchObject({ supported: true, items: [], weekly: { date: null } });
+      expect(report.scores.guide).toHaveLength(3);
+      expect(report.scores.guide.every((s) => !s.computable && s.value === null && s.missing.length > 0)).toBe(true);
     }
   });
 });
