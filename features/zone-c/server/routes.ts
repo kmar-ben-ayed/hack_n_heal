@@ -7,25 +7,35 @@ import {
   ActivityInput,
   ChecklistTick,
   DEFAULT_SETTINGS,
+  EnergyInput,
   GoalsSet,
   HygieneTick,
   Meal,
+  MealCancel,
   MealInput,
+  RemindersSet,
+  ReminderTick,
   ReviewResponse,
   Settings,
+  SLOTS,
+  type AlarmsResponse,
   type ChecklistResponse,
+  type EnergyResponse,
   type Goal,
   type HygieneResponse,
   type LastReview,
   type LocalText,
   type MealRecord,
+  type Reminder,
   type ReviewData,
+  type ReviewMeal,
   type TodayResponse,
   type WeatherResponse,
 } from "../contracts.js";
 import { dayOf } from "../domain/day.js";
 import { foodOptions, isKnownItem } from "../domain/foods.js";
-import { inPeriod, mealsIn, reviewLines, summarize } from "../domain/summary.js";
+import { inPeriod, MEAL_TYPES, mealsIn, reviewLines, summarize } from "../domain/summary.js";
+import { energyIn, reviewDays, weekDays } from "../domain/timeline.js";
 import { totalsOf } from "../domain/totals.js";
 import { numbersVisible } from "../domain/visibility.js";
 import { weatherCard } from "../domain/weather.js";
@@ -56,6 +66,8 @@ async function latest<T>(journal: JournalStore, patientId: PatientId, type: stri
 }
 export const goalsOf = async (j: JournalStore, id: PatientId): Promise<Goal[]> => (await latest(j, id, "c.goals-set", GoalsSet))?.value.goals ?? [];
 const settingsOf = async (j: JournalStore, id: PatientId): Promise<Settings> => (await latest(j, id, "c.settings-set", Settings))?.value ?? DEFAULT_SETTINGS;
+const remindersOf = async (j: JournalStore, id: PatientId): Promise<Reminder[]> =>
+  ((await latest(j, id, "c.reminders-set", RemindersSet))?.value.reminders ?? []).sort((a, b) => a.time.localeCompare(b.time));
 async function lastReview(j: JournalStore, id: PatientId): Promise<LastReview | null> {
   const r = await latest(j, id, "c.review-response", ReviewResponse);
   return r && { at: r.at, answer: r.value.answer, message: r.value.message };
@@ -109,6 +121,9 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       return (await visibleTo(ctx)) ? goals : goals.map(({ amount: _amount, unit: _unit, ...g }) => g);
     }
 
+    const mealsOfDay = async (id: PatientId, day: string) =>
+      mealsIn(await journal.list({ patientId: id, types: MEAL_TYPES })).filter((m) => dayOf(m.at) === day);
+
     // ---------------------------------------------------------------- patient
 
     app.get("/foods", patientOnly, async (req, reply) => {
@@ -127,11 +142,29 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       return reply.code(201).send({ entryId: entry.id });
     });
 
+    /** The meals of the day to offer, by the rhythm the doctor set. */
+    app.get("/meal-slots", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.meal-log");
+      if (!ctx) return reply;
+      return { slots: SLOTS[(await settingsOf(journal, ctx.patient.id)).mealRhythm] };
+    });
+
+    /** Takes back a meal logged by mistake. The journal keeps both entries. */
+    app.post("/meals/cancel", patientOnly, async (req, reply) => {
+      const input = MealCancel.parse(req.body);
+      const ctx = await patientWith(req, reply, "c.meal-log");
+      if (!ctx) return reply;
+      const meals = mealsIn(await journal.list({ patientId: ctx.patient.id, types: MEAL_TYPES }));
+      if (!meals.some((m) => m.id === input.entryId)) return badRequest(reply, "not one of the patient's meals");
+      const entry = await append(ctx.patient.id, "c.meal-cancel", input);
+      return reply.code(201).send({ entryId: entry.id });
+    });
+
     /** The patient's latest meals, newest first: used to repeat one in a tap. */
     app.get("/meals", patientOnly, async (req, reply) => {
       const ctx = await patientWith(req, reply, "c.meal-log");
       if (!ctx) return reply;
-      const meals = mealsIn(await journal.list({ patientId: ctx.patient.id, types: ["c.meal"] }));
+      const meals = mealsIn(await journal.list({ patientId: ctx.patient.id, types: MEAL_TYPES }));
       const out: MealRecord[] = meals
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
         .slice(0, 10)
@@ -150,7 +183,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       if (!ctx) return reply;
       const id = ctx.patient.id;
       const day = today();
-      const meals = mealsIn(await journal.list({ patientId: id, types: ["c.meal"] })).filter((m) => dayOf(m.at) === day);
+      const meals = await mealsOfDay(id, day);
       const visible = await visibleTo(ctx);
       const out: TodayResponse = {
         day,
@@ -161,6 +194,64 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
         lastReview: await lastReview(journal, id),
       };
       return out;
+    });
+
+    app.get("/week", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.calories-needs");
+      if (!ctx) return reply;
+      const to = now();
+      const entries = await journal.list({ patientId: ctx.patient.id, types: [...MEAL_TYPES, "c.activity", "c.checklist-tick"] });
+      return weekDays(entries, new Date(to.getTime() - 6 * 86_400_000).toISOString(), to.toISOString());
+    });
+
+    app.get("/alarms", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.alarms");
+      if (!ctx) return reply;
+      const id = ctx.patient.id;
+      const day = today();
+      const done = new Map<string, boolean>();
+      for (const e of await journal.list({ patientId: id, types: ["c.reminder-tick"] })) {
+        const p = ReminderTick.safeParse(e.payload);
+        if (p.success && p.data.day === day) done.set(p.data.reminderId, p.data.done);
+      }
+      const out: AlarmsResponse = {
+        day,
+        reminders: (await remindersOf(journal, id)).map((reminder) => ({ reminder, done: done.get(reminder.id) ?? false })),
+        limits: (await goalsFor(ctx)).filter((g) => g.kind === "max" || g.kind === "min"),
+        totals: (await visibleTo(ctx)) ? totalsOf((await mealsOfDay(id, day)).map((m) => m.meal), content.foods) : null,
+      };
+      return out;
+    });
+
+    app.post("/alarms", patientOnly, async (req, reply) => {
+      const input = ReminderTick.parse(req.body);
+      const ctx = await patientWith(req, reply, "c.alarms");
+      if (!ctx) return reply;
+      if (input.day > today()) return badRequest(reply, "day is in the future");
+      if (!(await remindersOf(journal, ctx.patient.id)).some((r) => r.id === input.reminderId)) return badRequest(reply, "not one of the doctor's reminders");
+      const entry = await append(ctx.patient.id, "c.reminder-tick", input);
+      return reply.code(201).send({ entryId: entry.id });
+    });
+
+    app.get("/energy", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.fatigue-tips");
+      if (!ctx) return reply;
+      const entries = await journal.list({ patientId: ctx.patient.id, types: ["c.energy"] });
+      const out: EnergyResponse = {
+        day: today(),
+        recent: energyIn(entries).map((e) => e.value).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7),
+        tips: content.fatigue.filter((t) => !t.profiles || t.profiles.some((p) => ctx.patient.profiles.includes(p))).map((t) => t.text),
+      };
+      return out;
+    });
+
+    app.post("/energy", patientOnly, async (req, reply) => {
+      const input = EnergyInput.parse(req.body);
+      const ctx = await patientWith(req, reply, "c.fatigue-tips");
+      if (!ctx) return reply;
+      if (input.day > today()) return badRequest(reply, "day is in the future");
+      const entry = await append(ctx.patient.id, "c.energy", input);
+      return reply.code(201).send({ entryId: entry.id });
     });
 
     app.get("/checklist", patientOnly, async (req, reply) => {
@@ -289,6 +380,20 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       return input;
     });
 
+    app.get("/patients/:id/reminders", doctorOnly, async (req, reply) => {
+      const ctx = await followed(req, reply);
+      if (!ctx) return reply;
+      return { reminders: await remindersOf(journal, ctx.patient.id) };
+    });
+
+    app.put("/patients/:id/reminders", doctorOnly, async (req, reply) => {
+      const input = RemindersSet.parse(req.body);
+      const ctx = await followed(req, reply);
+      if (!ctx) return reply;
+      await append(ctx.patient.id, "c.reminders-set", input, undefined, "doctor");
+      return input;
+    });
+
     app.get("/patients/:id/review", doctorOnly, async (req, reply) => {
       const period = Period.parse(req.query);
       const ctx = await followed(req, reply);
@@ -296,32 +401,35 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const id = ctx.patient.id;
       const entries = await journal.list({ patientId: id });
       const meals = mealsIn(entries).filter((m) => inPeriod(m.at, period));
+      const reviewMeals: ReviewMeal[] = meals
+        .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+        .map(({ id: entryId, at, meal }) => {
+          const t = totalsOf([meal], content.foods);
+          return {
+            entryId,
+            at,
+            slot: meal.slot,
+            sharedPlate: meal.sharedPlate,
+            foods: meal.items.map((i) => ("freeText" in i ? `« ${i.freeText} »` : `${content.foods.get(i.foodId)?.name.fr ?? i.foodId} × ${i.count}`)),
+            carbs: t.nutrients.carbs,
+            carbsComplete: !t.incomplete.includes("carbs"),
+          };
+        });
+      const glucose = entries
+        .filter((e) => e.type === GLUCOSE_TYPE)
+        .flatMap((e) => {
+          const p = GlucoseReading.safeParse(e.payload);
+          return p.success && p.data.context === "after-meal" && inPeriod(p.data.measuredAt, period)
+            ? [{ entryId: e.id, at: p.data.measuredAt, valueMgDl: p.data.valueMgDl }]
+            : [];
+        });
       const out: ReviewData = {
         ...period,
         mealsLogged: meals.length,
         lines: reviewLines(summarize(entries, await goalsOf(journal, id), period, content.foods), entries),
-        meals: meals
-          .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-          .map(({ id: entryId, at, meal }) => {
-            const t = totalsOf([meal], content.foods);
-            return {
-              entryId,
-              at,
-              slot: meal.slot,
-              sharedPlate: meal.sharedPlate,
-              foods: meal.items.map((i) => ("freeText" in i ? `« ${i.freeText} »` : `${content.foods.get(i.foodId)?.name.fr ?? i.foodId} × ${i.count}`)),
-              carbs: t.nutrients.carbs,
-              carbsComplete: !t.incomplete.includes("carbs"),
-            };
-          }),
-        glucose: entries
-          .filter((e) => e.type === GLUCOSE_TYPE)
-          .flatMap((e) => {
-            const p = GlucoseReading.safeParse(e.payload);
-            return p.success && p.data.context === "after-meal" && inPeriod(p.data.measuredAt, period)
-              ? [{ entryId: e.id, at: p.data.measuredAt, valueMgDl: p.data.valueMgDl }]
-              : [];
-          }),
+        meals: reviewMeals,
+        glucose,
+        days: reviewDays(entries, reviewMeals, glucose, period),
         lastReview: await lastReview(journal, id),
       };
       return out;

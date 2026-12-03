@@ -1,16 +1,44 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
-import type { MealSlot, ReviewAnswer, ReviewData, ReviewResponse } from "../contracts.js";
+import type { EnergyInput, MealSlot, ReviewAnswer, ReviewData, ReviewDay, ReviewResponse } from "../contracts.js";
 import { formatRange } from "../domain/totals.js";
 
 const DAYS = [7, 14, 28];
-const SLOT_FR: Record<MealSlot, string> = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation" };
+const SLOT_FR: Record<MealSlot, string> = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner", suhoor: "S’hour", iftar: "Iftar", snack: "Collation" };
+const ENERGY_FR: Record<EnergyInput["energy"], string> = { low: "peu", medium: "moyenne", high: "beaucoup" };
+const SLEEP_FR: Record<EnergyInput["sleep"], string> = { poor: "mal", fair: "moyennement", well: "bien" };
 const ANSWERS: { answer: Exclude<ReviewAnswer, "message">; label: string }[] = [
   { answer: "no-change", label: "Pas de changement" },
   { answer: "plan-updated", label: "Objectifs mis à jour" },
   { answer: "consult-requested", label: "Demander une consultation" },
 ];
-const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+const hour = (iso: string) => new Date(iso).toLocaleTimeString("fr-TN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Africa/Tunis" });
+
+/** One row per day: what the patient noted, side by side. No comparison, no colour. */
+function DayTable({ days }: { days: ReviewDay[] }) {
+  return (
+    <div className="table-wrap" style={{ overflowX: "auto" }}>
+      <table className="table">
+        <thead><tr><th>Jour</th><th>Repas</th><th>Glycémie</th><th>Activité</th><th>Énergie</th><th>Symptômes</th><th>Objectifs</th></tr></thead>
+        <tbody>
+          {days.map((d) => (
+            <tr key={d.day}>
+              <td className="nowrap">{d.day.split("-").reverse().join("/")}</td>
+              <td>{d.meals.map((m) => <div key={m.entryId}>{hour(m.at)} {SLOT_FR[m.slot]} ({m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"})</div>)}</td>
+              <td>{d.glucose.map((g) => <div key={g.entryId}>{hour(g.at)} : {g.valueMgDl} mg/dL</div>)}</td>
+              <td>{d.activityMinutes > 0 && `${d.activityMinutes} min`}</td>
+              <td>{d.energy && `${ENERGY_FR[d.energy.energy]}, dormi ${SLEEP_FR[d.energy.sleep]}`}</td>
+              <td>{d.symptoms.map((s, i) => <div key={i}>{s.text} {s.value}{s.max !== null && `/${s.max}`}</div>)}</td>
+              <td>{d.goalsAnswered > 0 && `${d.goalsDone} cochés sur ${d.goalsAnswered}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 /** The period's meals and habits with the logging coverage, and the doctor's one-tap answer. Facts only. */
 export function ReviewPanel({ patient, api }: ClinicPageProps) {
@@ -71,6 +99,13 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
             </li>
           ))}
         </ul>
+      )}
+      {data && data.days.length > 0 && (
+        <details>
+          <summary>Jour par jour ({data.days.length})</summary>
+          <p className="small muted">Saisies du patient, côte à côte. Glucides estimés par repas, glycémies après repas. Une case vide veut dire : rien de noté.</p>
+          <DayTable days={data.days} />
+        </details>
       )}
       {data && data.meals.length > 0 && (
         <details>

@@ -121,6 +121,14 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
               {Governorate.options.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </label>
+          <label className="field">
+            <span className="label">Rythme des repas</span>
+            <select className="input" value={settings.mealRhythm} onChange={(e) => saveSettings({ ...settings, mealRhythm: e.target.value as Settings["mealRhythm"] })}>
+              <option value="usual">Habituel</option>
+              <option value="ramadan">Ramadan (iftar, s&apos;hour)</option>
+            </select>
+            <span className="small muted">Change seulement le nom des repas. Ce n&apos;est pas un avis sur le jeûne.</span>
+          </label>
           {(ageBand === "child" || ageBand === "teen") && (
             <label className="row">
               <input type="checkbox" checked={settings.showNumbersToMinor} onChange={(e) => saveSettings({ ...settings, showNumbersToMinor: e.target.checked })} />

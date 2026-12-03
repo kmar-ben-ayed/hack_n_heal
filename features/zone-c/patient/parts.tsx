@@ -98,7 +98,11 @@ export function ReviewCard({ ui, review }: { ui: PatientUi; review: LastReview }
 
 /** Digits stay 0 to 9 in every language (DESIGN.md). */
 export const formatDate = (iso: string, locale: Locale) =>
-  new Date(iso).toLocaleString(locale === "fr" ? "fr-TN" : "ar-TN-u-nu-latn", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(locale === "fr" ? "fr-TN" : "ar-TN-u-nu-latn", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** A calendar day ("2026-12-02") with its weekday. */
+export const formatDay = (day: string, locale: Locale) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString(locale === "fr" ? "fr-TN" : "ar-TN-u-nu-latn", { weekday: "long", day: "2-digit", month: "2-digit" });
 
 const styles = StyleSheet.create({
   // direction is pinned: on the web the page is already dir=rtl, and row-reverse would flip it back.
