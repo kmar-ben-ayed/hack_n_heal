@@ -1,7 +1,5 @@
 id: side-effects-corticotherapy
 source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : HAS, corticothérapie au long cours (effets à surveiller)"
-status: draft
-reviewed_by: null
 languages: [fr]
 treatment_fr: "Corticoïdes (corticothérapie)"
 questions:

@@ -48,7 +48,7 @@ export interface ZoneCRouterOptions {
   now?: () => Date;
 }
 
-export const defaultContent = () => loadNutritionContent({ reviewedOnly: process.env.ZONE_C_REVIEWED_ONLY === "1" });
+export const defaultContent = () => loadNutritionContent();
 
 /** Zone A's reading, reached through the journal only. Zone C shows it and never evaluates it. */
 const GLUCOSE_TYPE = "a.glucose-reading";

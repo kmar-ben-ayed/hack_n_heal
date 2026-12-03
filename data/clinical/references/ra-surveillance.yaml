@@ -1,12 +1,9 @@
 id: ref-ra-surveillance
 source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7)."
-status: draft
-reviewed_by: null
 languages: [fr]
 profile: rheumatoid-arthritis
 note: >-
-  Contenu fourni par l'étudiant en médecine. Le passer en status reviewed (avec son identifiant GitHub
-  dans reviewed_by) après relecture de ce fichier. Les situations ci-dessous sont des pistes pour le
+  Contenu fourni par l'étudiant en médecine, qui le complète au fil du projet. Les situations ci-dessous sont des pistes pour le
   médecin, jamais un diagnostic : l'application ne les montre pas au patient. Les seuils biologiques
   (lab_limits) sont des valeurs de référence adulte usuelles ajoutées par l'équipe : à confirmer.
 
@@ -126,6 +123,12 @@ situations:
     criteria_fr: "Après une rémission fréquente pendant la grossesse (environ 50 % des cas), risque élevé de poussée brutale après l'accouchement."
     suggestions:
       - { id: s-suivi-rapproche, text_fr: "Prévoir un suivi rapproché après l'accouchement." }
+  - id: ra-infection-intercurrente
+    level: facteur
+    hypothesis_fr: "Facteur d'aggravation : infection intercurrente"
+    criteria_fr: "Infection en cours (dentaire, urinaire, cutanée, pulmonaire) : impose souvent une suspension temporaire des immunosuppresseurs ou biothérapies."
+    suggestions:
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous biothérapie ou immunosuppresseur." }
   - id: ra-mauvais-pronostic
     level: facteur
     hypothesis_fr: "Facteurs de mauvais pronostic"

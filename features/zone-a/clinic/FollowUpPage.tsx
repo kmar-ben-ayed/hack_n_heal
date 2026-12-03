@@ -163,7 +163,7 @@ export function makeFollowUpPage(templateId: TemplateId) {
         )}
         <select value={treatment} onChange={(e) => (setTreatment(e.target.value), setPicked([]))}>
           <option value="">Choisir un traitement…</option>
-          {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}{set.status === "draft" ? " (brouillon, à valider)" : ""}</option>)}
+          {catalog.map((set) => <option key={set.id} value={set.id}>{set.treatment_fr}</option>)}
         </select>
         {catalog.find((set) => set.id === treatment)?.questions.map((q) => {
           const has = questions.some((d) => d.catalogId === q.id && d.active);

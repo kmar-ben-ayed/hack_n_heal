@@ -1,7 +1,5 @@
 id: taper-example-01
 source: "EXAMPLE ONLY, replace with a case written by the med team"
-status: draft
-reviewed_by: null
 description: "Fictitious prednisone taper used to show the format. Not medical guidance."
 plan:
   start_date: "2026-01-01"

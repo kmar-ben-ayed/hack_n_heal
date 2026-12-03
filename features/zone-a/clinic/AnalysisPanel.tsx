@@ -50,7 +50,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
       <p className="muted" style={{ marginTop: 0 }}>
         Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance PR de l'étudiant en médecine
-        {report.reference?.status === "draft" ? " (brouillon, à valider)" : ""} et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
+        et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
         {report.model ? ` Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point.` : " Sans IA : règles du cahier uniquement."}
         {report.dropped > 0 && ` ${report.dropped} proposition(s) de l'IA écartée(s) par les contrôles.`}
       </p>

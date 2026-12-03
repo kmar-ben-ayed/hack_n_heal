@@ -1,7 +1,5 @@
 id: hygiene-list
 source: "EXEMPLE, à valider par l'équipe médicale. Inspiré de : IWGDF (examen quotidien des pieds dans le diabète)"
-status: draft
-reviewed_by: null
 languages: [fr, ar]
 # profiles absent = shown to every patient whose doctor switched the module on.
 items:

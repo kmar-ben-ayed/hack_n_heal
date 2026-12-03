@@ -259,3 +259,11 @@ describe("DAS28 module PDF: Sonia's flare (« mes douleurs ont augmenté »)", (
     expect(das28(w, [crp])).toMatchObject({ eva: 60 });
   });
 });
+
+describe("guide section 4B: intercurrent infection", () => {
+  it("an infection in progress is an aggravating factor, besides the infection red flag", () => {
+    const w = weekly("2026-11-20", { ...calm, "ra-rf-fievre": true });
+    expect(detectRa(w, undefined).find((f) => f.situationId === "ra-infection-intercurrente")).toMatchObject({ status: "detected", basis: ["ra.ra-rf-fievre"] });
+    expect(ref.situations.find((s) => s.id === "ra-infection-intercurrente")!.level).toBe("facteur");
+  });
+});

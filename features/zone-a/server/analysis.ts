@@ -276,7 +276,7 @@ export async function analyze(
   const { facts, findings, rapid3, das28: das, haq } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
   const base = {
     supported: !!ref,
-    reference: ref ? { id: ref.id, source: ref.source, status: ref.status } : null,
+    reference: ref ? { id: ref.id, source: ref.source } : null,
     since: input.since,
     scores: { rapid3, das28: das, haq },
     facts: Object.fromEntries(facts),

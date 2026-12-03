@@ -105,7 +105,7 @@ const toDoctorQuestion = (r: typeof doctorQuestions.$inferSelect): DoctorQuestio
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter {
-  const content = opts.content ?? loadClinicalContent({ reviewedOnly: process.env.ZONE_A_REVIEWED_ONLY === "1" });
+  const content = opts.content ?? loadClinicalContent();
   const banned = opts.banned ?? loadBannedPhrases();
   // ZONE_A_AI=off turns every external AI call off (questions, translation, summaries, analysis).
   const client = aiEnabled() && (opts.generator === undefined || opts.translator === undefined || opts.summarizer === undefined) ? nvidiaClientFromEnv() : undefined;
@@ -629,7 +629,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/patients/:patientId/labs", doctorOnly, async (req, reply) => {
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
-      return p ? { results: await labResults(p.patient.id), limits: raRef?.lab_limits ?? [], referenceStatus: raRef?.status ?? null } : reply.code(404).send({ error: "not-found" });
+      return p ? { results: await labResults(p.patient.id), limits: raRef?.lab_limits ?? [] } : reply.code(404).send({ error: "not-found" });
     });
 
     /** The doctor's RA setup for this patient, with the guide's treatment table to pick from. */

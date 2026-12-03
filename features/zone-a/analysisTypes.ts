@@ -22,7 +22,7 @@ export interface AnalysisItem {
 export interface AnalysisReport {
   /** False when there is no monitoring guide for the patient's diseases yet. */
   supported: boolean;
-  reference: { id: string; source: string; status: string } | null;
+  reference: { id: string; source: string } | null;
   since: string;
   scores: {
     rapid3: { score: number; previous: number | null; band: string } | null;

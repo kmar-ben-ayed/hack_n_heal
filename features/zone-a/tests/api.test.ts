@@ -433,8 +433,8 @@ describe("zone A side-effect catalogue", () => {
     const added = await add(["se-mtx-bouche", "se-mtx-fievre"]);
     expect(added.statusCode).toBe(201);
     expect(added.json<DoctorQuestion[]>().map((d) => [d.catalogId, d.question.text.fr])).toEqual([
-      ["se-mtx-bouche", "Avez-vous des aphtes ou des plaies dans la bouche ?"],
-      ["se-mtx-fievre", "Avez-vous eu de la fièvre ou des signes d'infection ?"],
+      ["se-mtx-bouche", "Avez-vous des aphtes dans la bouche ?"],
+      ["se-mtx-fievre", "Avez-vous de la fièvre (plus de 38 °C) ou une infection en cours ?"],
     ]);
     expect((await add(["se-mtx-bouche"])).json()).toEqual([]); // not twice
     expect((await add(["invented"])).statusCode).toBe(400);

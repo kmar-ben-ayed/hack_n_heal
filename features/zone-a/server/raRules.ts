@@ -324,6 +324,8 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
       add("ra-poussee", "to-check", [f("ra-nag"), f("ra-gonflement"), f("ra-articulations"), ...flareBasis], d ? "DAS28 sans hausse de plus de 1,2 ni passage au-dessus de 3,2 (par rapport au questionnaire précédent et à la référence du médecin) ; dérouillage de 60 minutes ou moins ; pas de réapparition des réveils nocturnes" : "dérouillage de 60 minutes ou moins et pas de réapparition des réveils nocturnes ; DAS28 non calculable sans CRP ou VS récente");
 
     // Facteurs
+    // Guide 4B: an ongoing infection (the fever question also asks "ou une infection en cours").
+    if (yes("ra-rf-fievre")) add("ra-infection-intercurrente", "detected", [f("ra-rf-fievre"), ...treatmentBasis]);
     if (yes("ra-secheresse")) add("ra-sjogren", "detected", [f("ra-secheresse")]);
     if (answerOf(latest, "ra-observance") === false) add("ra-inobservance", "detected", [f("ra-observance"), f("ra-motif")]);
     const days = answerOf(latest, "ra-antalgiques-jours");

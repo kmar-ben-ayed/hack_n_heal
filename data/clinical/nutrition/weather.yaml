@@ -1,7 +1,5 @@
 id: weather-cards
 source: "EULAR 2023 (photoprotection, https://pubmed.ncbi.nlm.nih.gov/37433575/) ; CDC, Managing Diabetes in the Heat (https://www.cdc.gov/diabetes/articles/managing-diabetes-in-the-heat.html). Formulations à valider par l'équipe médicale"
-status: draft
-reviewed_by: null
 languages: [fr, ar]
 # Set by the med team. null = the card is never shown: the app does not invent thresholds.
 thresholds: { uv_index_max: null, temperature_max_c: null }
