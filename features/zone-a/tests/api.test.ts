@@ -433,8 +433,8 @@ describe("zone A side-effect catalogue", () => {
     const added = await add(["se-mtx-bouche", "se-mtx-fievre"]);
     expect(added.statusCode).toBe(201);
     expect(added.json<DoctorQuestion[]>().map((d) => [d.catalogId, d.question.text.fr])).toEqual([
-      ["se-mtx-bouche", "Avez-vous des aphtes ou des plaies dans la bouche ?"],
-      ["se-mtx-fievre", "Avez-vous eu de la fièvre ou des signes d'infection ?"],
+      ["se-mtx-bouche", "Avez-vous des aphtes dans la bouche ?"],
+      ["se-mtx-fievre", "Avez-vous de la fièvre (plus de 38 °C) ou une infection en cours ?"],
     ]);
     expect((await add(["se-mtx-bouche"])).json()).toEqual([]); // not twice
     expect((await add(["invented"])).statusCode).toBe(400);
@@ -554,6 +554,31 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     expect(after.facts["surveillance.methotrexate"]).toMatch(/acide folique/);
     expect(after.facts["setup.crp-tocilizumab"]).toMatch(/CRP/);
     expect(after.facts["lab.anomalies"]).toMatch(/Globules blancs 3,1/);
+
+    // « Mes douleurs ont augmenté » (DAS28 module PDF): a hot single joint calls 190; the flare's DAS28 is the latest.
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-flare", version: 1 });
+    const fl = await fillIn(app, patient, "ra-flare");
+    expect(fl.items.map((i) => i.question.id)).toEqual(["ra-nuit-2e-partie", "ra-raideur-minutes", "ra-rf-fievre", "ra-rf-frissons", "ra-rf-monoarthrite", "ra-rf-toux", "ra-nad", "ra-nag", "ra-eva", "ra-note"]);
+    const setF = (qid: string, v: unknown) => (fl.items.find((i) => i.question.id === qid)!.value = v as never);
+    for (const q of ["ra-nuit-2e-partie", "ra-rf-fievre", "ra-rf-frissons", "ra-rf-toux"]) setF(q, false);
+    setF("ra-rf-monoarthrite", true);
+    setF("ra-raideur-minutes", 75);
+    setF("ra-nad", ["poignet-d", "poignet-g", "mcp1-d", "mcp2-d", "mcp1-g", "mcp2-g"]);
+    setF("ra-nag", ["poignet-d", "poignet-g", "mcp2-d", "mcp2-g"]);
+    setF("ra-eva", 65);
+    const sentF = await app.inject({ method: "POST", url: "/zone-a/questionnaires/ra-flare/responses", headers: { authorization: patient }, payload: { ...fl, completedAt: new Date().toISOString(), startedAt: new Date(Date.now() - 60_000).toISOString() } });
+    expect(sentF.json()).toMatchObject({ safety: { level: 3 } });
+    const withFlare = (await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json();
+    expect(withFlare.scores.das28).toMatchObject({ computable: true, source: "ra-flare" });
+    expect(withFlare.items.map((i: { situationId: string }) => i.situationId)).toEqual(expect.arrayContaining(["ra-arthrite-septique", "ra-poussee"]));
+    expect(withFlare.facts["flare.ra-raideur-minutes"]).toMatch(/75/);
+    // The flare alert (PDF step 4): level 2 for the doctor, with the flare card; the patient saw the 190 message only.
+    const alertList = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json();
+    const flareAlert = alertList.find((a: { ruleId: string }) => a.ruleId === "a.ra-flare");
+    expect(flareAlert).toMatchObject({ level: 2, shownToPatient: false });
+    expect(flareAlert.excerpt).toMatch(/^Source : signalement « mes douleurs ont augmenté »/);
+    expect(flareAlert.excerpt).toMatch(/Auto-DAS28-CRP : /);
+    expect(flareAlert.excerpt).toMatch(/Signes d'alerte : déclarés : une articulation brusquement très rouge/);
   });
 });
 

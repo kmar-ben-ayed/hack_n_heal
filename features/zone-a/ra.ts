@@ -85,3 +85,33 @@ export const JOINTS_28: { id: string; label: string }[] = [
   ...SIDES.flatMap(([s, w]) => FINGERS.map((f, i) => ({ id: `mcp${i + 1}-${s}`, label: `${f[0]!.toUpperCase() + f.slice(1)} ${w === "droit" ? "droit" : "gauche"}, base (MCP)` }))),
   ...SIDES.flatMap(([s, w]) => FINGERS.map((f, i) => ({ id: `ipp${i + 1}-${s}`, label: `${f[0]!.toUpperCase() + f.slice(1)} ${w === "droit" ? "droit" : "gauche"}, milieu (IPP)` }))),
 ];
+
+/**
+ * Where each of the 28 joints sits on the joint map (patient picker and clinic map), in % of its panel.
+ * Seen from behind, like the patient looks at their own body and the backs of their hands: the right side
+ * is on the right. Hands are drawn large so each joint stays easy to touch.
+ */
+export type JointPanel = "body" | "main-g" | "main-d";
+const FINGER_X = [85, 66, 50, 35, 20]; // left hand: thumb on the right (towards the body), little finger on the left
+export const JOINT_POSITIONS: Record<string, { panel: JointPanel; x: number; y: number }> = {
+  "epaule-g": { panel: "body", x: 30, y: 22 },
+  "coude-g": { panel: "body", x: 22, y: 40 },
+  "poignet-g": { panel: "body", x: 16, y: 56 },
+  "genou-g": { panel: "body", x: 40, y: 78 },
+  "epaule-d": { panel: "body", x: 70, y: 22 },
+  "coude-d": { panel: "body", x: 78, y: 40 },
+  "poignet-d": { panel: "body", x: 84, y: 56 },
+  "genou-d": { panel: "body", x: 60, y: 78 },
+  ...Object.fromEntries(
+    (["g", "d"] as const).flatMap((s) =>
+      FINGER_X.flatMap((fx, i) => {
+        const x = s === "g" ? fx : 100 - fx;
+        const thumb = i === 0;
+        return [
+          [`mcp${i + 1}-${s}`, { panel: `main-${s}` as JointPanel, x, y: thumb ? 74 : 60 }],
+          [`ipp${i + 1}-${s}`, { panel: `main-${s}` as JointPanel, x, y: thumb ? 52 : 32 }],
+        ];
+      }),
+    ),
+  ),
+};

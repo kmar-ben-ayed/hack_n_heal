@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ZoneApi } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { subscribeLive } from "../liveShared.js";
+import { Das28Curve } from "./Das28Curve.js";
+import { JointMap } from "./JointMap.js";
 
 const COLORS = {
   rouge: { border: "#b42318", bg: "#fdecea", label: "Rouge · urgence immédiate (selon le cahier)" },
@@ -9,6 +11,12 @@ const COLORS = {
   facteur: { border: "#8250df", bg: "#f5f0ff", label: "Facteur d'aggravation" },
   vert: { border: "#1a7f37", bg: "#eefbf1", label: "Vert · suivi standard" },
 } as const;
+const num = (n: number) => String(n).replace(".", ",");
+/** "↑ +2,66" from the earlier score to the new one. */
+const change = (now: number, before: number) => {
+  const d = Math.round((now - before) * 100) / 100;
+  return d === 0 ? "=" : `${d > 0 ? "↑ +" : "↓ −"}${num(Math.abs(d))}`;
+};
 const STATUS = { detected: "critère du cahier rempli par les réponses", "to-check": "piste à vérifier" } as const;
 const ORIGIN = { rule: "règle du cahier", ai: "proposé par l'IA", "rule+ai": "règle du cahier, expliqué par l'IA" } as const;
 
@@ -44,7 +52,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
       <p className="muted" style={{ marginTop: 0 }}>
         Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance PR de l'étudiant en médecine
-        {report.reference?.status === "draft" ? " (brouillon, à valider)" : ""} et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
+        et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
         {report.model ? ` Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point.` : " Sans IA : règles du cahier uniquement."}
         {report.dropped > 0 && ` ${report.dropped} proposition(s) de l'IA écartée(s) par les contrôles.`}
       </p>
@@ -61,10 +69,14 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         {" · "}
         {report.scores.das28.computable ? (
           <>
-            DAS28-{report.scores.das28.kind.toUpperCase()} {String(report.scores.das28.value).replace(".", ",")} ({report.scores.das28.band})
-            {report.scores.das28.previous !== null && `, précédent ${String(report.scores.das28.previous).replace(".", ",")}`}
-            {report.scores.das28.reference !== null && `, référence ${String(report.scores.das28.reference).replace(".", ",")}`}{" "}
-            <span className="muted">· approximation (articulations comptées par le patient)</span>
+            <strong>Auto-DAS28-{report.scores.das28.kind.toUpperCase()} {num(report.scores.das28.value)}</strong> ({report.scores.das28.band})
+            {report.scores.das28.previous !== null && `, précédent ${num(report.scores.das28.previous)} (${change(report.scores.das28.value, report.scores.das28.previous)})`}
+            {report.scores.das28.reference !== null && `, référence du médecin ${num(report.scores.das28.reference)} (${change(report.scores.das28.value, report.scores.das28.reference)})`}{" "}
+            <span className="muted">
+              · auto-évalué : articulations comptées par le patient, à confirmer à l'examen ·{" "}
+              {report.scores.das28.source === "ra-flare" ? "« mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du{" "}
+              {new Date(report.scores.das28.date).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })}
+            </span>
           </>
         ) : (
           <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
@@ -79,6 +91,8 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           <span className="muted">HAQ : pas encore rempli</span>
         )}
       </p>
+      <Das28Curve series={report.scores.das28Series} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
+      <JointMap joints={report.scores.joints} />
 
       {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
       {[...report.items.filter((it) => it.level === "rouge" || it.level === "orange"), ...(showOthers ? report.items.filter((it) => it.level !== "rouge" && it.level !== "orange") : [])].map((it) => {

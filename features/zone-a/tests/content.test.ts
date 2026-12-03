@@ -23,11 +23,6 @@ describe("clinical content in data/clinical", () => {
     expect(new Set(both.map((p) => p.profile))).toEqual(new Set(["lupus", "corticotherapy"]));
     expect(passagesFor(content, ["lupus"], ["signes-alerte"]).every((p) => p.topic === "signes-alerte")).toBe(true);
   });
-
-  it("drops drafts in the demo build", () => {
-    // Every sample is a draft today, so the reviewed-only build has no content yet.
-    expect(loadClinicalContent({ reviewedOnly: true })).toEqual({ passages: [], examples: [], sideEffects: [], references: [] });
-  });
 });
 
 describe("loadClinicalContent errors", () => {
@@ -38,7 +33,7 @@ describe("loadClinicalContent errors", () => {
     return root;
   };
   const passage = (id: string, extra = "") =>
-    `id: ${id}\nsource: "test source"\nstatus: draft\nreviewed_by: null\nprofile: lupus\ntopic: symptomes\ntext_fr: "Un texte de test assez long."\n${extra}`;
+    `id: ${id}\nsource: "test source"\nprofile: lupus\ntopic: symptomes\ntext_fr: "Un texte de test assez long."\n${extra}`;
 
   it("names the file that is invalid", () => {
     const root = tempRoot();

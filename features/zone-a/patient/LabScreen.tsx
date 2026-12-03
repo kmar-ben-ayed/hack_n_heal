@@ -24,7 +24,7 @@ type ScanNotice = Exclude<LabScanResult["status"], "ok"> | "unsupported" | "too-
  * the document is shown with the line it comes from, and the patient checks it before saving.
  * The app records the values for the doctor; it does not say whether they are good or bad.
  */
-export function LabScreen({ ctx, api }: PatientScreenProps) {
+export function LabForm({ ctx, api }: PatientScreenProps) {
   const { locale, ageBand } = ctx.patient;
   const theme = AGE_THEMES[ageBand];
   const rtl = isRtl(locale);
@@ -102,7 +102,7 @@ export function LabScreen({ ctx, api }: PatientScreenProps) {
   const when = (d: number) => (d === 0 ? ta(locale, "a.labs.today") : ta(locale, "a.labs.days-ago").replace("{d}", String(d)));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
+    <View style={{ gap: 8 }}>
       <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.labs.title")}</Text>
       <Text style={[styles.muted, dir]}>{ta(locale, "a.labs.intro")}</Text>
 
@@ -166,6 +166,15 @@ export function LabScreen({ ctx, api }: PatientScreenProps) {
           </Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** The lab screen on its own (module a.lab-scan); the flare flow shows the same form after its questions. */
+export function LabScreen(props: PatientScreenProps) {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <LabForm {...props} />
     </ScrollView>
   );
 }

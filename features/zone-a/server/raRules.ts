@@ -1,6 +1,6 @@
 import { ThresholdRule } from "@hk/contracts";
 import type { AnswerValue, ClinicalReference } from "../contracts.js";
-import { LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
+import { JOINTS_28, LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
 import type { SummaryEntry } from "./aiSummary.js";
 
 /**
@@ -40,6 +40,9 @@ export function answerOf(entry: SummaryEntry | undefined, questionId: string): A
   return entry?.response.items.find((i) => i.question.origin === "static" && i.question.id === questionId)?.value;
 }
 
+/** Questionnaires with the joint counts and the global assessment (DAS28): weekly and "mes douleurs ont augmenté". */
+export const JOINT_TEMPLATES = ["ra-weekly", "ra-flare"] as const;
+
 /** The latest weekly questionnaire in the period, and the one before it (any date). */
 export function latestWeekly(responses: readonly SummaryEntry[], since: string): { latest?: SummaryEntry; previous?: SummaryEntry } {
   const all = byTemplate(responses, "ra-weekly");
@@ -47,6 +50,18 @@ export function latestWeekly(responses: readonly SummaryEntry[], since: string):
   const previous = latest ? all[all.indexOf(latest) + 1] : undefined;
   return { latest, previous };
 }
+
+/** The latest "mes douleurs ont augmenté" report in the period, and the joint assessment (weekly or flare) before it. */
+export function latestFlare(responses: readonly SummaryEntry[], since: string): { flare?: SummaryEntry; before?: SummaryEntry } {
+  const flare = byTemplate(responses, "ra-flare").find((r) => r.submittedAt >= since);
+  if (!flare) return {};
+  const all = jointEntries(responses);
+  return { flare, before: all[all.indexOf(flare) + 1] };
+}
+
+/** Weekly and flare questionnaires, newest first. */
+export const jointEntries = (responses: readonly SummaryEntry[]) =>
+  responses.filter((r) => (JOINT_TEMPLATES as readonly string[]).includes(r.response.templateId)).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 
 // ------------------------------------------------------------------ red flags (guide section 5)
 
@@ -123,6 +138,17 @@ export function rapid3Simplified(entry: SummaryEntry | undefined): { score: numb
 }
 export const rapid3Band = (score: number) => (score <= 3 ? "rémission selon le seuil du cahier (≤ 3)" : score > 12 ? "élevé selon le seuil du cahier (> 12)" : "entre les deux seuils du cahier (3 et 12)");
 
+/**
+ * Patient global assessment on 0-100 (EVA): asked on 0-100 in the flare questionnaire ("ra-eva"), on 0-10
+ * in the weekly one ("ra-globale", x 10, so by steps of 10).
+ */
+export function evaOf(entry: SummaryEntry | undefined): number | null {
+  const eva = answerOf(entry, "ra-eva");
+  if (typeof eva === "number") return eva;
+  const global = answerOf(entry, "ra-globale");
+  return typeof global === "number" ? global * 10 : null;
+}
+
 /** Number of joints ticked among the 28 (null when the question was not asked or skipped). */
 export function jointCount(entry: SummaryEntry | undefined, questionId: "ra-nad" | "ra-nag"): number | null {
   const v = answerOf(entry, questionId);
@@ -148,18 +174,17 @@ export interface Das28 {
 }
 
 /**
- * DAS28 (guide section 3) from the weekly joint counts, the patient's global assessment (EVA 0-100 =
- * global /10 x 10) and a CRP (or VS) of the 30 days before. CRP first, VS otherwise.
+ * DAS28 (guide section 3, and the DAS28 module PDF) from the joint counts of a weekly or flare questionnaire,
+ * the patient's global assessment (EVA 0-100, see evaOf) and a CRP (or VS) of the 30 days before. CRP first, VS otherwise.
  * DAS28-CRP = 0.56 sqrt(NAD) + 0.28 sqrt(NAG) + 0.36 ln(CRP + 1) + 0.014 EVA + 0.96 (formula of the guide)
  * DAS28-VS  = 0.56 sqrt(NAD) + 0.28 sqrt(NAG) + 0.70 ln(VS) + 0.014 EVA (standard formula, not in the guide)
- * APPROXIMATION: joints are counted by the patient, not examined by the doctor.
+ * APPROXIMATION: joints are counted by the patient, not examined by the doctor ("auto-DAS28").
  */
 export function das28(entry: SummaryEntry | undefined, labs: readonly LabResult[]): Das28 | null {
   const nad = jointCount(entry, "ra-nad");
   const nag = jointCount(entry, "ra-nag");
-  const global = answerOf(entry, "ra-globale");
-  if (!entry || nad === null || nag === null || typeof global !== "number") return null;
-  const eva = global * 10;
+  const eva = evaOf(entry);
+  if (!entry || nad === null || nag === null || eva === null) return null;
   const base = 0.56 * Math.sqrt(nad) + 0.28 * Math.sqrt(nag) + 0.014 * eva;
   const crp = labNear(labs, "crp", entry.submittedAt);
   const round = (x: number) => Math.round(x * 100) / 100;
@@ -167,6 +192,14 @@ export function das28(entry: SummaryEntry | undefined, labs: readonly LabResult[
   const vs = labNear(labs, "vs", entry.submittedAt);
   if (vs && vs.value > 0) return { value: round(base + 0.7 * Math.log(vs.value)), kind: "vs", nad, nag, eva, marker: vs.value, sampledOn: vs.sampledOn };
   return null;
+}
+/**
+ * The guide's flare criterion on the DAS28: a rise of more than 1.2 points, or crossing above 3.2.
+ * Checked against the previous questionnaire AND the doctor's reference: either one is enough (the DAS28
+ * module PDF compares with the doctor's reference; which one the alert should use is for the med student).
+ */
+export function das28Crossing(value: number, against: number | null): boolean {
+  return against !== null && (value - against > 1.2 || (value > 3.2 && against <= 3.2));
 }
 export const das28Band = (v: number) =>
   v < 2.6 ? "rémission selon le cahier (< 2,6)" : v <= 3.2 ? "activité faible selon le cahier (2,6 à 3,2)" : v <= 5.1 ? "activité modérée selon le cahier (3,2 à 5,1)" : "activité forte selon le cahier (> 5,1)";
@@ -235,6 +268,9 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     out.push({ situationId, status, basis, entryIds, ...(missing_fr ? { missing_fr } : {}) });
   const yes = (id: string) => answerOf(latest, id) === true;
   const treatmentBasis = setup?.treatments.length ? ["setup.traitements"] : [];
+  // Facts of a flare report are "flare.<question>", of a weekly questionnaire "ra.<question>".
+  const isFlare = latest?.response.templateId === "ra-flare";
+  const f = (q: string) => `${isFlare ? "flare" : "ra"}.${q}`;
 
   if (latest) {
     const t = answerOf(latest, "ra-temperature");
@@ -243,58 +279,69 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     const infiltration = recentInfiltration(latest, setup, now);
 
     // Rouge
-    if (yes("ra-rf-monoarthrite")) add("ra-arthrite-septique", "detected", ["ra.ra-rf-monoarthrite", "ra.ra-rf-fievre", ...(infiltration ? ["ra.ra-infiltration", "setup.infiltration"] : [])]);
-    if (yes("ra-rf-nuque")) add("ra-compression-cervicale", "detected", ["ra.ra-rf-nuque"]);
+    if (yes("ra-rf-monoarthrite")) add("ra-arthrite-septique", "detected", [f("ra-rf-monoarthrite"), f("ra-rf-fievre"), ...(infiltration ? [f("ra-infiltration"), "setup.infiltration"] : [])]);
+    if (yes("ra-rf-nuque")) add("ra-compression-cervicale", "detected", [f("ra-rf-nuque")]);
     if (yes("ra-rf-toux"))
-      add("ra-pneumopathie-mtx", fever ? "detected" : "to-check", ["ra.ra-rf-toux", "ra.ra-rf-fievre", "ra.ra-temperature", ...treatmentBasis], fever ? undefined : "pas de fièvre déclarée");
+      add("ra-pneumopathie-mtx", fever ? "detected" : "to-check", [f("ra-rf-toux"), f("ra-rf-fievre"), f("ra-temperature"), ...treatmentBasis], fever ? undefined : "pas de fièvre déclarée");
     const severe = (temp !== null && temp > 38.5) || (fever && yes("ra-rf-frissons")) || (yes("ra-rf-toux-longue") && yes("ra-rf-frissons"));
-    if (severe) add("ra-infection-severe", "detected", ["ra.ra-rf-fievre", "ra.ra-temperature", "ra.ra-rf-frissons", "ra.ra-rf-toux-longue", ...treatmentBasis]);
+    if (severe) add("ra-infection-severe", "detected", [f("ra-rf-fievre"), f("ra-temperature"), f("ra-rf-frissons"), f("ra-rf-toux-longue"), ...treatmentBasis]);
     else if (fever || yes("ra-rf-frissons") || yes("ra-rf-toux-longue"))
       add(
         "ra-infection-severe",
         "to-check",
-        ["ra.ra-rf-fievre", "ra.ra-temperature", "ra.ra-rf-frissons", "ra.ra-rf-toux-longue", ...treatmentBasis],
+        [f("ra-rf-fievre"), f("ra-temperature"), f("ra-rf-frissons"), f("ra-rf-toux-longue"), ...treatmentBasis],
         temp === null ? "température exacte non renseignée (> 38,5 °C dans le cahier)" : `température déclarée ${String(temp).replace(".", ",")} °C, pas au-dessus de 38,5 °C ; frissons ou altération de l'état général non associés`,
       );
     if (infiltration) {
       const signs = yes("ra-rf-monoarthrite") || fever;
-      add("ra-post-infiltration", signs ? "detected" : "to-check", ["ra.ra-infiltration", "setup.infiltration", "ra.ra-rf-monoarthrite", "ra.ra-rf-fievre"], signs ? undefined : "fenêtre de surveillance en cours, aucune douleur aiguë localisée ni fièvre déclarée");
+      add("ra-post-infiltration", signs ? "detected" : "to-check", [f("ra-infiltration"), "setup.infiltration", f("ra-rf-monoarthrite"), f("ra-rf-fievre")], signs ? undefined : "fenêtre de surveillance en cours, aucune douleur aiguë localisée ni fièvre déclarée");
     }
 
     // Orange
-    if (yes("ra-rf-oeil")) add("ra-oeil", "detected", ["ra.ra-rf-oeil"]);
-    if (yes("ra-rf-doigt")) add("ra-rupture-tendineuse", "detected", ["ra.ra-rf-doigt"]);
-    if (yes("ra-rf-ulcere") || yes("ra-rf-fourmillements")) add("ra-vascularite", "detected", ["ra.ra-rf-ulcere", "ra.ra-rf-fourmillements"]);
-    if (yes("ra-peau")) add("ra-cutane", "detected", ["ra.ra-peau", ...(onTreatment(setup, "jak") ? ["setup.traitements"] : [])]);
+    if (yes("ra-rf-oeil")) add("ra-oeil", "detected", [f("ra-rf-oeil")]);
+    if (yes("ra-rf-doigt")) add("ra-rupture-tendineuse", "detected", [f("ra-rf-doigt")]);
+    if (yes("ra-rf-ulcere") || yes("ra-rf-fourmillements")) add("ra-vascularite", "detected", [f("ra-rf-ulcere"), f("ra-rf-fourmillements")]);
+    if (yes("ra-peau")) add("ra-cutane", "detected", [f("ra-peau"), ...(onTreatment(setup, "jak") ? ["setup.traitements"] : [])]);
 
-    const nights = answerOf(latest, "ra-nuits");
-    const nightsBefore = answerOf(previous, "ra-nuits");
-    const reappear = typeof nights === "number" && nights > 0 && nightsBefore === 0;
+    // Night waking: a number of nights (weekly) or "in the second half of the night" (flare report).
+    const wakes = (e: SummaryEntry | undefined): boolean | null => {
+      const n = answerOf(e, "ra-nuits");
+      if (typeof n === "number") return n > 0;
+      const late = answerOf(e, "ra-nuit-2e-partie");
+      return typeof late === "boolean" ? late : null;
+    };
+    const reappear = wakes(latest) === true && wakes(previous) === false;
+    const minutes = answerOf(latest, "ra-raideur-minutes");
+    const longStiffness = answerOf(latest, "ra-derouillage") === "plus-60" || (typeof minutes === "number" && minutes > 60);
     const d = das28(latest, labs);
-    const dRef = das28(previous, labs)?.value ?? setup?.das28Reference ?? null;
-    const dasFlare = !!d && dRef !== null && (d.value - dRef > 1.2 || (d.value > 3.2 && dRef <= 3.2));
+    const dPrev = das28(previous, labs)?.value ?? null;
+    const dRef = setup?.das28Reference ?? null;
+    const dasFlare = !!d && (das28Crossing(d.value, dPrev) || das28Crossing(d.value, dRef));
     const swollen = (jointCount(latest, "ra-nag") ?? 0) > 0 || yes("ra-gonflement");
-    if (answerOf(latest, "ra-derouillage") === "plus-60" || reappear || dasFlare) add("ra-poussee", "detected", ["ra.ra-derouillage", "ra.ra-nuits", ...(d ? ["score.das28"] : [])]);
+    const flareBasis = [f("ra-derouillage"), f("ra-raideur-minutes"), f("ra-nuits"), f("ra-nuit-2e-partie"), ...(d ? ["score.das28"] : [])];
+    if (longStiffness || reappear || dasFlare) add("ra-poussee", "detected", flareBasis);
     else if (swollen)
-      add("ra-poussee", "to-check", ["ra.ra-nag", "ra.ra-gonflement", "ra.ra-articulations", ...(d ? ["score.das28"] : [])], d ? "DAS28 sans hausse de plus de 1,2 ni passage au-dessus de 3,2 ; dérouillage de 60 minutes ou moins ; pas de réapparition des réveils nocturnes" : "dérouillage de 60 minutes ou moins et pas de réapparition des réveils nocturnes ; DAS28 non calculable sans CRP ou VS récente");
+      add("ra-poussee", "to-check", [f("ra-nag"), f("ra-gonflement"), f("ra-articulations"), ...flareBasis], d ? "DAS28 sans hausse de plus de 1,2 ni passage au-dessus de 3,2 (par rapport au questionnaire précédent et à la référence du médecin) ; dérouillage de 60 minutes ou moins ; pas de réapparition des réveils nocturnes" : "dérouillage de 60 minutes ou moins et pas de réapparition des réveils nocturnes ; DAS28 non calculable sans CRP ou VS récente");
 
     // Facteurs
-    if (yes("ra-secheresse")) add("ra-sjogren", "detected", ["ra.ra-secheresse"]);
-    if (answerOf(latest, "ra-observance") === false) add("ra-inobservance", "detected", ["ra.ra-observance", "ra.ra-motif"]);
+    // Guide 4B: an ongoing infection (the fever question also asks "ou une infection en cours").
+    if (yes("ra-rf-fievre")) add("ra-infection-intercurrente", "detected", [f("ra-rf-fievre"), ...treatmentBasis]);
+    if (yes("ra-secheresse")) add("ra-sjogren", "detected", [f("ra-secheresse")]);
+    if (answerOf(latest, "ra-observance") === false) add("ra-inobservance", "detected", [f("ra-observance"), f("ra-motif")]);
     const days = answerOf(latest, "ra-antalgiques-jours");
     const daysBefore = answerOf(previous, "ra-antalgiques-jours");
-    if (yes("ra-conso")) add("ra-consommation", "detected", ["ra.ra-conso", "ra.ra-antalgiques-jours"]);
+    if (yes("ra-conso")) add("ra-consommation", "detected", [f("ra-conso"), f("ra-antalgiques-jours")]);
     else if (typeof days === "number" && typeof daysBefore === "number" && days > daysBefore)
-      add("ra-consommation", "to-check", ["ra.ra-antalgiques-jours"], "le patient ne déclare pas avoir eu besoin de davantage de traitements symptomatiques");
+      add("ra-consommation", "to-check", [f("ra-antalgiques-jours")], "le patient ne déclare pas avoir eu besoin de davantage de traitements symptomatiques");
   }
 
   // Labs (section 1B): anomalies of the latest result -> drug toxicity; mouth ulcers or rash -> to check.
   const lab = latestLab(labs);
   const anomalies = lab && daysBetween(lab.sampledOn, now) <= 90 ? labAnomalies(lab, ctx?.limits ?? []) : [];
   const fx = Array.isArray(answerOf(latest, "ra-effets")) ? (answerOf(latest, "ra-effets") as string[]) : [];
-  if (anomalies.length) add("ra-toxicite", "detected", ["lab.anomalies", ...treatmentBasis, ...(fx.length ? ["ra.ra-effets"] : [])], undefined, [...ids, lab!.entryId]);
+  if (anomalies.length) add("ra-toxicite", "detected", ["lab.anomalies", ...treatmentBasis, ...(fx.length ? [f("ra-effets")] : [])], undefined, [...ids, lab!.entryId]);
   else if (fx.includes("aphtes") || fx.includes("eruption"))
-    add("ra-toxicite", "to-check", ["ra.ra-effets", ...treatmentBasis, ...(lab ? ["lab.dernier"] : [])], lab ? "sévérité des aphtes et étendue de l'éruption non connues ; dernier bilan saisi sans valeur hors des limites du référentiel" : "sévérité des aphtes et étendue de l'éruption non connues ; pas de bilan saisi");
+    add("ra-toxicite", "to-check", [f("ra-effets"), ...treatmentBasis, ...(lab ? ["lab.dernier"] : [])], lab ? "sévérité des aphtes et étendue de l'éruption non connues ; dernier bilan saisi sans valeur hors des limites du référentiel" : "sévérité des aphtes et étendue de l'éruption non connues ; pas de bilan saisi");
 
   // Setup (sections 1A, 2 and 4): factors the doctor declared.
   if (setup) {
@@ -308,6 +355,142 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     }
   }
 
-  if (latest && !out.length && fx.length === 1 && fx[0] === "nausees") add("ra-suivi-standard", "detected", ["ra.ra-effets"]);
+  if (latest && !out.length && fx.length === 1 && fx[0] === "nausees") add("ra-suivi-standard", "detected", [f("ra-effets")]);
   return out;
 }
+
+/** Findings of several questionnaires (weekly and flare report) as one list: "detected" wins, facts are joined. */
+export function mergeFindings(...lists: RaFinding[][]): RaFinding[] {
+  const out = new Map<string, RaFinding>();
+  for (const f of lists.flat()) {
+    const cur = out.get(f.situationId);
+    if (!cur) {
+      out.set(f.situationId, { ...f, basis: [...f.basis], entryIds: [...f.entryIds] });
+      continue;
+    }
+    const winner = cur.status === "detected" || f.status !== "detected" ? cur : f;
+    out.set(f.situationId, {
+      ...winner,
+      basis: [...new Set([...cur.basis, ...f.basis])],
+      entryIds: [...new Set([...cur.entryIds, ...f.entryIds])],
+      ...(winner.status === "detected" ? { missing_fr: undefined } : {}),
+    });
+  }
+  return [...out.values()].map((f) => (f.missing_fr === undefined ? (({ missing_fr: _, ...rest }) => rest)(f) : f));
+}
+
+// ------------------------------------------------------------------ flare alert (DAS28 module PDF, step 4)
+
+/**
+ * core/safety rule for a flare the guide's criteria detect ("ra-poussee", orange: consultation within
+ * 48 to 72 h). Level 2 for the doctor; the patient is not shown a message for it (the doctor calls).
+ */
+export const RA_FLARE_RULE = ThresholdRule.parse({
+  id: "a.ra-flare",
+  metric: "a.ra-flare",
+  bands: [{ above: 0.5, level: 2 }],
+  levelIfMissing: 2,
+  setBy: "reviewed-default",
+});
+
+const fmt = (n: number) => String(n).replace(".", ",");
+const dayFr = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Africa/Tunis" });
+const change = (now: number, before: number) => {
+  const d = Math.round((now - before) * 100) / 100;
+  return d === 0 ? "=" : `${d > 0 ? "↑ +" : "↓ −"}${fmt(Math.abs(d))}`;
+};
+const JOINT_LABEL = new Map(JOINTS_28.map((j) => [j.id, j.label]));
+const joints = (entry: SummaryEntry, q: "ra-nad" | "ra-nag") => {
+  const v = answerOf(entry, q);
+  if (!Array.isArray(v)) return "non renseigné";
+  const ids = v.filter((j) => j !== "aucune");
+  return ids.length ? `${ids.length} (${ids.map((j) => JOINT_LABEL.get(j) ?? j).join(", ")})` : "0";
+};
+const DEROUILLAGE: Record<string, string> = { aucun: "aucun", "moins-30": "moins de 30 minutes", "30-60": "30 à 60 minutes", "plus-60": "plus de 60 minutes" };
+const MOTIF: Record<string, string> = { oubli: "oubli", rupture: "rupture de stock", "effet-secondaire": "effet secondaire", infection: "infection" };
+
+/** One line of the flare card: a label and the facts, as the patient entered them. */
+export interface FlareLine {
+  label: string;
+  text: string;
+}
+
+/**
+ * The flare card of the DAS28 module PDF (step 4) when the guide's flare criteria are met by `entry` (a weekly
+ * or "mes douleurs ont augmenté" report): auto-DAS28 and its changes, the pain pattern, the score details,
+ * the warning signs answered, the latest lab, adherence and side effects from the latest weekly report, and
+ * the guide's suggestions. Facts only, as entered; null when the criteria are not met.
+ */
+export function flareCard(entry: SummaryEntry, before: SummaryEntry | undefined, responses: readonly SummaryEntry[], ctx: RaContext, reference: ClinicalReference | null): FlareLine[] | null {
+  const found = detectRa(entry, before, ctx).find((f) => f.situationId === "ra-poussee");
+  if (found?.status !== "detected") return null;
+  const lines: FlareLine[] = [];
+  const isFlare = entry.response.templateId === "ra-flare";
+  lines.push({ label: "Source", text: `${isFlare ? "signalement « mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du ${dayFr(entry.submittedAt)}, auto-évalué : articulations comptées par le patient, à confirmer à l'examen` });
+
+  const d = das28(entry, ctx.labs);
+  const prev = before ? das28(before, ctx.labs) : null;
+  const ref = ctx.setup?.das28Reference;
+  lines.push({
+    label: `Auto-DAS28${d ? `-${d.kind.toUpperCase()}` : ""}`,
+    text: d
+      ? [`${fmt(d.value)}, ${das28Band(d.value)}`, ref !== undefined ? `référence du médecin ${fmt(ref)} (${change(d.value, ref)})` : "pas de DAS28 de référence saisi", prev ? `précédent ${fmt(prev.value)} (${change(d.value, prev.value)})` : null].filter(Boolean).join(" ; ")
+      : "non calculable : pas de CRP ni de VS saisie dans les 30 jours précédant le questionnaire",
+  });
+
+  const sem: string[] = [];
+  const late = answerOf(entry, "ra-nuit-2e-partie");
+  if (typeof late === "boolean") sem.push(`réveil par la douleur en deuxième partie de nuit : ${late ? "oui" : "non"}`);
+  const nights = answerOf(entry, "ra-nuits");
+  if (typeof nights === "number") sem.push(`${nights} nuit(s) avec réveil par la douleur cette semaine`);
+  const minutes = answerOf(entry, "ra-raideur-minutes");
+  if (typeof minutes === "number") sem.push(`raideur des mains au réveil : ${minutes} min`);
+  const der = answerOf(entry, "ra-derouillage");
+  if (typeof der === "string") sem.push(`dérouillage matinal : ${DEROUILLAGE[der] ?? der}`);
+  lines.push({ label: "Sémiologie", text: sem.length ? sem.join(" ; ") : "non renseignée" });
+
+  const eva = evaOf(entry);
+  lines.push({
+    label: "Détail du score",
+    text: [`NAD ${joints(entry, "ra-nad")}`, `NAG ${joints(entry, "ra-nag")}`, eva !== null ? `EVA ${eva}/100${isFlare ? "" : " (évaluation sur 10 × 10)"}` : "EVA non renseignée", d ? `${d.kind === "crp" ? "CRP" : "VS"} ${fmt(d.marker)} ${d.kind === "crp" ? "mg/L" : "mm/h"} (prélevée le ${dayFr(d.sampledOn)})` : null]
+      .filter(Boolean)
+      .join(" ; "),
+  });
+
+  const asked = Object.keys(RED_FLAG_LABELS).filter((id) => answerOf(entry, id) !== undefined && answerOf(entry, id) !== null);
+  const yesFlags = redFlagsYes(entry);
+  const lab = latestLab(ctx.labs);
+  const anomalies = lab ? labAnomalies(lab, ctx.limits) : [];
+  lines.push({
+    label: "Signes d'alerte",
+    text: [
+      yesFlags.length ? `déclarés : ${yesFlags.map((id) => RED_FLAG_LABELS[id]).join(", ")}` : asked.length ? `aucun déclaré parmi les ${asked.length} questions posées (${asked.map((id) => RED_FLAG_LABELS[id]).join(", ")})` : "non demandés dans ce questionnaire",
+      lab
+        ? `dernier bilan du ${dayFr(lab.sampledOn)} : ${anomalies.length ? `hors des limites du référentiel : ${anomalies.map((a) => `${LAB_FIELDS[a.field].label} ${fmt(a.value)} ${a.unit}`).join(", ")}` : "aucune valeur hors des limites du référentiel"}`
+        : "pas de bilan saisi",
+    ].join(" ; "),
+  });
+
+  const weekly = byTemplate(responses, "ra-weekly").find((r) => r.submittedAt <= entry.submittedAt);
+  const obs = answerOf(weekly, "ra-observance");
+  const motif = answerOf(weekly, "ra-motif");
+  const fx = answerOf(weekly, "ra-effets");
+  const fxList = Array.isArray(fx) ? fx.filter((x) => x !== "aucun") : [];
+  lines.push({
+    label: "Observance",
+    text: weekly
+      ? [
+          obs === true ? "toutes les doses de traitement de fond prises" : obs === false ? `doses manquées${typeof motif === "string" ? ` (motif : ${MOTIF[motif] ?? motif})` : ""}` : "non renseignée",
+          Array.isArray(fx) ? (fxList.length ? `effets ressentis : ${fxList.join(", ")}` : "aucun effet ressenti déclaré") : null,
+        ]
+          .filter(Boolean)
+          .join(" ; ") + ` (questionnaire hebdomadaire du ${dayFr(weekly.submittedAt)})`
+      : "pas de questionnaire hebdomadaire rempli",
+  });
+
+  const situation = reference?.situations.find((x) => x.id === "ra-poussee");
+  if (situation) lines.push({ label: "Suggestions du cahier", text: situation.suggestions.map((x) => x.text_fr.replace(/\.$/, "")).join(" ; ") });
+  return lines;
+}
+
+export const flareExcerpt = (lines: readonly FlareLine[]) => lines.map((l) => `${l.label} : ${l.text}`).join("\n");

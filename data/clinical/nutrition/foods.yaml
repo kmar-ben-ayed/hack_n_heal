@@ -1,7 +1,5 @@
 id: nutrition-foods
 source: "Valeurs pour 100 g : Anses, table Ciqual 2020 (CC BY 4.0), https://doi.org/10.5281/zenodo.4770600. Poids des mesures ménagères : EXEMPLE, à valider par l'équipe médicale"
-status: draft
-reviewed_by: null
 languages: [fr, ar]
 # null = value missing in Ciqual (never counted as zero). "< x" in Ciqual is stored as x, traces as 0.
 # kcalComputed: energy missing in Ciqual, computed with the EU 1169/2011 factors (4/4/9/2 for carbs/protein/fat/fibre).

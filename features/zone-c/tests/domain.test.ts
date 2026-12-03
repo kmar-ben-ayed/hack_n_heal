@@ -155,11 +155,9 @@ describe("summary", () => {
 });
 
 describe("content and strings", () => {
-  it("the nutrition files load, and drafts stay out of a reviewed-only build", () => {
+  it("the nutrition files load", () => {
     expect(loadNutritionContent().foods.size).toBe(61);
     expect(foodOptions(loadNutritionContent().foods)[0]!.id).toBe("brik-egg");
-    const demo = loadNutritionContent({ reviewedOnly: true });
-    expect(demo.foods.size + demo.tips.length + demo.hygiene.length).toBe(0);
   });
   it("Arabic has every French string", () => {
     expect(Object.keys(strings.ar).sort()).toEqual(Object.keys(strings.fr).sort());

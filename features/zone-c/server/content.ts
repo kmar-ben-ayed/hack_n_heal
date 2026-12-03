@@ -24,25 +24,18 @@ export interface NutritionContent {
   fatigue: z.infer<typeof FatigueFile>["tips"];
 }
 
-/**
- * Reads and validates data/clinical/nutrition. With `reviewedOnly` (demo build), a file the med
- * student has not marked `reviewed` counts as empty.
- */
-export function loadNutritionContent({ root = NUTRITION_ROOT, reviewedOnly = false } = {}): NutritionContent {
+/** Reads and validates data/clinical/nutrition. */
+export function loadNutritionContent({ root = NUTRITION_ROOT } = {}): NutritionContent {
   const read = <T>(file: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, empty: T): T => {
     const doc: unknown = parse(readFileSync(join(root, file), "utf8"));
-    const { status } = z.object({ status: z.enum(["draft", "reviewed"]) }).parse(doc);
-    if (reviewedOnly && status !== "reviewed") return empty;
     const r = schema.safeParse(doc);
     if (!r.success) throw new Error(`${file}: ${r.error.message}`);
     return r.data;
   };
   const foodFile = read("foods.yaml", FoodFile, { foods: [] });
   const dishFile = read("dishes.yaml", DishFile, { uncertainty_pct: { food: 0, dish: 0 }, dishes: [] });
-  // Uncertainty and recipes come from dishes.yaml: foods without it would look more precise than they are.
-  const usable = !reviewedOnly || (foodFile.foods.length > 0 && dishFile.dishes.length > 0);
   return {
-    foods: usable ? buildFoodTable(foodFile, dishFile) : new Map(),
+    foods: buildFoodTable(foodFile, dishFile),
     weather: read("weather.yaml", WeatherFile, { thresholds: { uv_index_max: null, temperature_max_c: null }, cards: { uv: [], heat: [] } }),
     hygiene: read("hygiene.yaml", HygieneFile, { items: [] }).items,
     tips: read("tips.yaml", TipsFile, { tips: [] }).tips,

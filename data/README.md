@@ -19,6 +19,7 @@ Every file under `clinical/` and `test-cases/` starts with:
 ```yaml
 id: <unique-id>
 source: "<reference or guideline, with link>"
-status: draft        # draft | reviewed (only reviewed items reach the demo build)
-reviewed_by: null    # GitHub username of the med student, set on approval
 ```
+
+The med student provides the content and keeps adding to it; the team encodes each delivery as it
+comes (decision 0002). There is no review status: what is in this folder is what the apps use.

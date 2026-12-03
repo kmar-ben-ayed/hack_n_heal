@@ -50,7 +50,6 @@ Simulated: demo patients and their entries are synthetic. Every file in `data/cl
 - Calories are never shown alone. Children and teens get no amounts (removed by the server) unless the doctor allows it.
 - Glucose (`a.glucose-reading`) is read from the journal and only displayed. Alerts stay with zone A and `core/safety`.
 - A weather card needs the doctor switch, a governorate and a threshold in `weather.yaml` (empty until the med team sets it).
-- Set `ZONE_C_REVIEWED_ONLY=1` for a demo with reviewed content only: files still in `draft` then count as empty.
 - Reminders and limits (`c.alarms`) show the doctor's words beside what was logged. They send no phone notification and never compare the two.
 - Energy tips (`c.fatigue-tips`) never depend on what the patient answered.
 - The Ramadan meal rhythm is set by the doctor and only renames meals. It says nothing about fasting.

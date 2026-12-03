@@ -5,6 +5,8 @@ import type { AgeTheme } from "@hk/ui";
 import { BodyArea, isValidAnswer, type AnswerSpec, type AnswerValue } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
 import { DURATION_UNITS, toMinutes, type DurationUnit } from "./flow.js";
+import { JOINTS_28 } from "../ra.js";
+import { JointPicker } from "./JointPicker.js";
 
 interface Props {
   spec: AnswerSpec;
@@ -42,6 +44,8 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
 
   switch (spec.type) {
     case "scale": {
+      // Wide scales (EVA 0-100) get a slider; 0-10 keeps one button per value.
+      if (spec.max - spec.min > 10) return <ScaleSlider spec={spec} locale={locale} theme={theme} rtl={rtl} onAnswer={onAnswer} />;
       const values = Array.from({ length: spec.max - spec.min + 1 }, (_, i) => spec.min + i);
       return (
         <View>
@@ -65,6 +69,8 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
     case "single":
       return <View style={[styles.wrap, dir && styles.rowReverse]}>{spec.options.map((o) => chip(o.id, pick(o.label, locale), false, () => onAnswer(o.id)))}</View>;
     case "multi":
+      // The 28 DAS28 joints: a body map instead of 29 chips.
+      if (JOINTS_28.every((j) => spec.options.some((o) => o.id === j.id))) return <JointPicker locale={locale} theme={theme} rtl={rtl} onAnswer={onAnswer} />;
       return (
         <View>
           <View style={[styles.wrap, dir && styles.rowReverse]}>{spec.options.map((o) => chip(o.id, pick(o.label, locale), selected.includes(o.id), () => toggle(o.id)))}</View>
@@ -114,7 +120,71 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer }: Props) {
   }
 }
 
+/**
+ * Slider for a wide scale (EVA 0-100): tap or drag on the bar, or − / + for one point. No value until the
+ * patient touches it, so nothing is pre-selected for them. Works with a screen reader (adjustable).
+ */
+function ScaleSlider({ spec, locale, theme, rtl, onAnswer }: Props & { spec: Extract<AnswerSpec, { type: "scale" }> }) {
+  const [value, setValue] = useState<number | null>(null);
+  const [width, setWidth] = useState(0);
+  const span = spec.max - spec.min;
+  const font = { fontSize: 18 * theme.fontScale };
+  const touch = { minHeight: theme.minTouch };
+  const clamp = (v: number) => Math.min(spec.max, Math.max(spec.min, Math.round(v)));
+  const fromX = (x: number) => {
+    if (width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, x / width));
+    setValue(clamp(spec.min + (rtl ? 1 - ratio : ratio) * span));
+  };
+  const step = (d: number) => setValue((v) => clamp((v ?? Math.round(spec.min + span / 2)) + d));
+  const pct = value === null ? 0 : ((value - spec.min) / span) * 100;
+  const button = (label: string, d: number) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => step(d)} style={[styles.chip, touch, { minWidth: theme.minTouch, alignItems: "center" }]}>
+      <Text style={font}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View>
+      <Text style={[{ fontSize: 32 * theme.fontScale, fontWeight: "700", textAlign: "center" }]}>{value === null ? "–" : value}<Text style={styles.muted}>{` / ${spec.max}`}</Text></Text>
+      <View style={[styles.row, rtl && styles.rowReverse, { marginTop: 8 }]}>
+        {button("−", -1)}
+        <View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityValue={{ min: spec.min, max: spec.max, now: value ?? undefined }}
+          accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+          onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 1 : -1)}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
+          onResponderGrant={(e) => fromX(e.nativeEvent.locationX)}
+          onResponderMove={(e) => fromX(e.nativeEvent.locationX)}
+          style={[styles.grow, { height: Math.max(44, theme.minTouch), justifyContent: "center" }]}
+        >
+          <View pointerEvents="none" style={styles.track}>
+            <View style={[styles.fill, { width: `${pct}%` }, rtl && { alignSelf: "flex-end" }]} />
+          </View>
+          {value !== null && <View pointerEvents="none" style={[styles.thumb, rtl ? { right: `${pct}%` } : { left: `${pct}%` }]} />}
+        </View>
+        {button("+", 1)}
+      </View>
+      <View style={[styles.between, rtl && styles.rowReverse]}>
+        <Text style={styles.muted}>{`${spec.min} · ${pick(spec.minLabel, locale)}`}</Text>
+        <Text style={styles.muted}>{`${pick(spec.maxLabel, locale)} · ${spec.max}`}</Text>
+      </View>
+      <Text style={[styles.muted, rtl && styles.rtl, { marginTop: 6 }]}>{ta(locale, "a.slider.hint")}</Text>
+      <Pressable accessibilityRole="button" disabled={value === null} onPress={() => value !== null && onAnswer(value)} style={[styles.primary, touch, value === null && styles.disabled]}>
+        <Text style={[font, styles.primaryText]}>{ta(locale, "a.next")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export const styles = StyleSheet.create({
+  track: { height: 8, borderRadius: 4, backgroundColor: "#e3e6ec", overflow: "hidden" },
+  fill: { height: 8, backgroundColor: "#1f6feb" },
+  thumb: { position: "absolute", width: 28, height: 28, marginLeft: -14, marginRight: -14, borderRadius: 14, backgroundColor: "#fff", borderWidth: 3, borderColor: "#1f6feb" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   rowReverse: { flexDirection: "row-reverse" },
