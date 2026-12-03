@@ -98,12 +98,14 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       return { medications: last?.medications ?? [], updatedAt: last?.at ?? null };
     }
     async function day(patientId: PatientId, d: string): Promise<DayResponse> {
-      return { day: d, doses: dosesOn(await planVersions(journal, patientId), latestRecords(await recordEntries(journal, patientId)), d) };
+      const [versions, records] = await Promise.all([planVersions(journal, patientId), recordEntries(journal, patientId)]);
+      return { day: d, doses: dosesOn(versions, latestRecords(records), d) };
     }
     async function history(patientId: PatientId, days: number): Promise<AdherenceResponse> {
       const today = dayOf(now().toISOString());
       const from = addDays(today, -(days - 1));
-      const r = adherence(await planVersions(journal, patientId), latestRecords(await recordEntries(journal, patientId)), from, now());
+      const [versions, records] = await Promise.all([planVersions(journal, patientId), recordEntries(journal, patientId)]);
+      const r = adherence(versions, latestRecords(records), from, now());
       return { from, to: today, ...r };
     }
 
@@ -142,8 +144,13 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "b.reminders");
       if (!ctx) return;
       const today = dayOf(now().toISOString());
-      const days: UpcomingResponse["days"] = [];
-      for (let i = 0; i < UPCOMING_DAYS; i++) days.push(await day(ctx.patient.id, addDays(today, i)));
+      // One read of the plan and the answers for the seven days (not one per day).
+      const [versions, records] = await Promise.all([planVersions(journal, ctx.patient.id), recordEntries(journal, ctx.patient.id)]);
+      const latest = latestRecords(records);
+      const days: UpcomingResponse["days"] = Array.from({ length: UPCOMING_DAYS }, (_, i) => {
+        const d = addDays(today, i);
+        return { day: d, doses: dosesOn(versions, latest, d) };
+      });
       return { days } satisfies UpcomingResponse;
     });
 
