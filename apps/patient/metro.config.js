@@ -7,6 +7,11 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [workspaceRoot];
+// Never watch build output: the clinic's dev server deletes and rebuilds apps/clinic/.next while it starts,
+// and Metro crashed (ENOENT on a vanished folder) when both servers started together.
+const builds = /[\\/](\.next|\.turbo)[\\/].*/;
+const blocked = config.resolver.blockList;
+config.resolver.blockList = [...(Array.isArray(blocked) ? blocked : blocked ? [blocked] : []), builds];
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, "node_modules"),
   path.resolve(workspaceRoot, "node_modules"),
