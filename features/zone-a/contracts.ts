@@ -370,13 +370,66 @@ export type ReferenceTreatment = z.infer<typeof ReferenceTreatment>;
 export const LabLimit = z.object({ id: Slug, label_fr: z.string(), unit: z.string(), low: z.number().optional(), high: z.number().optional() });
 export type LabLimit = z.infer<typeof LabLimit>;
 
+/**
+ * The RA guide's numbers (sections 3 and 5 of the monitoring guide), kept in the med student's file so he can
+ * change them without touching code. The app only compares answers with them; it never sets them.
+ */
+export const RaThresholds = z
+  .object({
+    /** Fever: temperature strictly above this (°C). */
+    fever_c: z.number().min(37).max(41),
+    /** High fever, an emergency sign: strictly above this (°C). */
+    high_fever_c: z.number().min(37).max(42),
+    /** Long morning stiffness: strictly more than this many minutes. */
+    morning_stiffness_min: z.number().int().min(1).max(600),
+    das28: z.object({
+      remission_below: z.number().positive(),
+      low_max: z.number().positive(),
+      moderate_max: z.number().positive(),
+      /** Flare: a rise of strictly more than this, or crossing above low_max. */
+      flare_rise_above: z.number().positive(),
+    }),
+    rapid3: z.object({ remission_max: z.number().min(0).max(30), high_above: z.number().min(0).max(30) }),
+    /** The HAQ is due again after this many days. */
+    haq_every_days: z.number().int().positive(),
+    /** Long corticoid treatment: strictly more than this many days. */
+    corticoids_long_days: z.number().int().positive(),
+    /** A CRP or ESR counts for the DAS28 if sampled at most this many days before. */
+    lab_recent_days: z.number().int().positive(),
+    /** Lab anomalies count for the analysis if the result is at most this many days old. */
+    lab_anomaly_days: z.number().int().positive(),
+  })
+  .refine((t) => t.das28.remission_below <= t.das28.low_max && t.das28.low_max <= t.das28.moderate_max, "DAS28 bands must go up")
+  .refine((t) => t.rapid3.remission_max <= t.rapid3.high_above, "RAPID3 bands must go up");
+export type RaThresholds = z.infer<typeof RaThresholds>;
+
+/** A paragraph of the guide kept as written: section 1 (doctor setup, patient follow-up) and section 7 (left out). */
+export const GuideParagraph = z.object({ id: Slug, title_fr: z.string().min(2), text_fr: z.string().min(3) });
+export type GuideParagraph = z.infer<typeof GuideParagraph>;
+/** A score retained by the guide (section 3): what it needs, how the guide reads it, its role in the app. */
+export const ReferenceScore = z.object({ id: Slug, name_fr: z.string().min(2), data_fr: z.string().min(3), thresholds_fr: z.string().min(3), role_fr: z.string().min(3) });
+export type ReferenceScore = z.infer<typeof ReferenceScore>;
+
+/** How the guide names each level for the doctor (e.g. the delay for an orange situation). */
+export const ReferenceLevels = z.object({ rouge: z.string(), orange: z.string(), facteur: z.string(), vert: z.string() });
+
 export const ClinicalReference = ClinicalHeader.extend({
   profile: DiseaseProfile,
   note: z.string().optional(),
   situations: z.array(ReferenceSituation).min(1),
   treatments: z.array(ReferenceTreatment).default([]),
   lab_limits: z.array(LabLimit).default([]),
-});
+  thresholds: RaThresholds.optional(),
+  levels: ReferenceLevels.optional(),
+  /** Section 1A: what the doctor sets up at the start. */
+  setup: z.array(GuideParagraph).default([]),
+  /** Section 1B: what the patient follows between visits. */
+  follow_up: z.array(GuideParagraph).default([]),
+  /** Section 3. */
+  scores: z.array(ReferenceScore).default([]),
+  /** Section 7: deliberately outside the app. */
+  excluded: z.array(GuideParagraph).default([]),
+}).refine((r) => r.profile !== "rheumatoid-arthritis" || (r.thresholds && r.levels), "the RA reference needs its thresholds and level names");
 export type ClinicalReference = z.infer<typeof ClinicalReference>;
 
 /** The doctor adds catalogue questions by id; their wording always comes from the catalogue. */

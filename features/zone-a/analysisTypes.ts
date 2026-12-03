@@ -23,6 +23,11 @@ export interface AnalysisReport {
   /** False when there is no monitoring guide for the patient's diseases yet. */
   supported: boolean;
   reference: { id: string; source: string } | null;
+  /** The guide's DAS28 bands and level meanings, as written in the clinical reference file (null without a guide). */
+  guide: {
+    das28Bands: { remission_below: number; low_max: number; moderate_max: number };
+    levels: Record<AnalysisItem["level"], string>;
+  } | null;
   since: string;
   scores: {
     rapid3: { score: number; previous: number | null; band: string } | null;

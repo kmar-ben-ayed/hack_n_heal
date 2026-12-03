@@ -3,7 +3,9 @@ import { connect } from "@hk/db";
 import { buildApp } from "./app.js";
 
 const { db } = await connect();
-const app = await buildApp(db, { logger: true, corsOrigin: process.env.CLINIC_ORIGIN ?? true });
+/** CLINIC_ORIGIN: comma-separated web origins allowed to call the API (clinic and patient web app). Unset: any origin (local dev). */
+const origins = (process.env.CLINIC_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+const app = await buildApp(db, { logger: true, corsOrigin: origins.length ? origins : true });
 
 const { DEMO_DOCTOR_EMAIL, DEMO_DOCTOR_PASSWORD } = process.env;
 if (DEMO_DOCTOR_EMAIL && DEMO_DOCTOR_PASSWORD) {

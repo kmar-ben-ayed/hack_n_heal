@@ -1,0 +1,62 @@
+id: questions-sarcoidosis
+source: "Cahier de surveillance — Sarcoïdose, étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes). Le questionnaire FAS complet (1 fois par mois) et la photo optionnelle des lésions de la peau ne sont pas encore dans l'application."
+languages: [fr]
+profile: sarcoidosis
+questions:
+  # Module 1 : activité globale et fatigue (FAS / EVA)
+  - id: sarco-eva-globale
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'activité globale de votre maladie (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: sarco-eva-fatigue
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été votre fatigue (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: sarco-fievre
+    topic: signes-associes
+    text_fr: "Avez-vous eu de la fièvre (supérieure à 38 °C), des sueurs nocturnes ou une perte de poids involontaire cette semaine ?"
+    answer: { type: yes-no }
+  # Module 2 : symptômes respiratoires, cutanés et généraux
+  - id: sarco-respiratoire
+    topic: signes-associes
+    text_fr: "Avez-vous un essoufflement nouveau ou plus fort à l'effort, ou une toux sèche qui persiste ?"
+    answer: { type: yes-no }
+  - id: sarco-peau-ganglions
+    topic: signes-associes
+    text_fr: "Avez-vous de nouvelles lésions de la peau (nodules violacés, boules douloureuses sur les jambes), un gonflement des joues ou des ganglions, ou des douleurs articulaires ?"
+    answer: { type: yes-no }
+  # Module 3 : observance et prévention de l'hypercalcémie
+  - id: sarco-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris tous vos traitements (corticoïdes, méthotrexate, collyres...) cette semaine ?"
+    answer: { type: yes-no }
+  - id: sarco-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi un traitement n'a-t-il pas été pris ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock" } }
+        - { id: effet-secondaire, label: { fr: "Effet secondaire" } }
+  - id: sarco-soleil-calcium
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous évité l'exposition prolongée au soleil et toute prise de vitamine D ou de calcium non prescrite ?"
+    answer: { type: yes-no }
+  # Module 4 : check-list drapeaux rouges
+  - id: sarco-rf-coeur
+    topic: signes-associes
+    text_fr: "Avez-vous eu un malaise, une perte de connaissance, des palpitations inhabituelles ou la sensation d'un cœur très lent ?"
+    answer: { type: yes-no }
+  - id: sarco-rf-oeil
+    topic: signes-associes
+    text_fr: "Avez-vous eu une baisse de la vue, une vision floue, un œil rouge ou douloureux ?"
+    answer: { type: yes-no }
+  - id: sarco-rf-neuro
+    topic: signes-associes
+    text_fr: "Avez-vous remarqué une asymétrie du visage, une faiblesse d'un membre, ou une soif intense avec des urines très abondantes ?"
+    answer: { type: yes-no }
+  - id: sarco-rf-calcium-rein-poumon
+    topic: signes-associes
+    text_fr: "Avez-vous eu des nausées ou vomissements inhabituels, une douleur aiguë dans le bas du dos ou des crachats de sang ?"
+    answer: { type: yes-no }

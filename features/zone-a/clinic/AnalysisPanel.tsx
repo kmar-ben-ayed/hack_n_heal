@@ -6,11 +6,14 @@ import { Das28Curve } from "./Das28Curve.js";
 import { JointMap } from "./JointMap.js";
 
 const COLORS = {
-  rouge: { border: "#b42318", bg: "#fdecea", label: "Rouge · urgence immédiate (selon le cahier)" },
-  orange: { border: "#bf5600", bg: "#fff1e5", label: "Orange · consultation sous 48 à 72 h (selon le cahier)" },
-  facteur: { border: "#8250df", bg: "#f5f0ff", label: "Facteur d'aggravation" },
-  vert: { border: "#1a7f37", bg: "#eefbf1", label: "Vert · suivi standard" },
+  rouge: { border: "#b42318", bg: "#fdecea", name: "Rouge" },
+  orange: { border: "#bf5600", bg: "#fff1e5", name: "Orange" },
+  facteur: { border: "#8250df", bg: "#f5f0ff", name: "Facteur" },
+  vert: { border: "#1a7f37", bg: "#eefbf1", name: "Vert" },
 } as const;
+/** "Orange · consultation sous 48 à 72 h (selon le cahier)": the meaning comes from the guide file. */
+const levelLabel = (level: keyof typeof COLORS, guide: AnalysisReport["guide"]) =>
+  guide ? `${COLORS[level].name} · ${guide.levels[level]} (selon le cahier)` : COLORS[level].name;
 const num = (n: number) => String(n).replace(".", ",");
 /** "↑ +2,66" from the earlier score to the new one. */
 const change = (now: number, before: number) => {
@@ -91,7 +94,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           <span className="muted">HAQ : pas encore rempli</span>
         )}
       </p>
-      <Das28Curve series={report.scores.das28Series} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
+      <Das28Curve series={report.scores.das28Series} bands={report.guide?.das28Bands ?? null} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
       <JointMap joints={report.scores.joints} />
 
       {report.items.length === 0 && <p className="muted">Aucune situation du cahier évoquée par les réponses de la période.</p>}
@@ -99,7 +102,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         const c = COLORS[it.level];
         return (
           <div key={it.situationId} style={{ borderLeft: `4px solid ${c.border}`, background: c.bg, borderRadius: 6, padding: "8px 12px", margin: "8px 0" }}>
-            <p style={{ margin: 0 }} className="muted">{c.label} · {STATUS[it.status]} · {ORIGIN[it.origin]}</p>
+            <p style={{ margin: 0 }} className="muted">{levelLabel(it.level, report.guide)} · {STATUS[it.status]} · {ORIGIN[it.origin]}</p>
             <p style={{ margin: "4px 0" }}><strong>{it.hypothesis_fr}</strong></p>
             {it.rationale_fr && <p style={{ margin: "4px 0" }}>{it.rationale_fr}</p>}
             {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>Critère du cahier non rempli :</strong> {it.missing_fr}</p>}

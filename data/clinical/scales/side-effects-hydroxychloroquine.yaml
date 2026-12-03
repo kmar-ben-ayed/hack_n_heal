@@ -1,11 +1,11 @@
 id: side-effects-hydroxychloroquine
-source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : HAS, PNDS Lupus systémique (surveillance de l'hydroxychloroquine)"
+source: "Question de la vue : cahiers de surveillance LES et Sjögren de l'étudiant en médecine (section 2 : troubles de la vision des couleurs / baisse visuelle). Questions digestive et cutanée : EXEMPLE fictif inspiré du PNDS Lupus systémique (HAS), à valider par l'étudiant en médecine."
 languages: [fr]
 treatment_fr: "Hydroxychloroquine"
 questions:
   - id: se-hcq-vue
     topic: signes-associes
-    text_fr: "Avez-vous remarqué un changement de votre vue (vision floue, difficulté à lire) ?"
+    text_fr: "Avez-vous remarqué un changement de votre vue (baisse de la vue, vision floue, difficulté à distinguer les couleurs) ?"
     answer: { type: yes-no }
   - id: se-hcq-digestif
     topic: signes-associes

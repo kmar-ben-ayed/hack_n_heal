@@ -6,12 +6,13 @@ const W = 640;
 const H = 200;
 const PAD = { left: 34, right: 12, top: 10, bottom: 26 };
 const Y_MAX = 8;
-/** The guide's DAS28 bands (section 3): remission < 2.6, low 2.6-3.2, moderate 3.2-5.1, high > 5.1. */
-const BANDS = [
-  { from: 0, to: 2.6, fill: "#eef7ee", label: "rémission" },
-  { from: 2.6, to: 3.2, fill: "#f4f8e8", label: "faible" },
-  { from: 3.2, to: 5.1, fill: "#fff6e5", label: "modérée" },
-  { from: 5.1, to: Y_MAX, fill: "#fdecea", label: "forte" },
+type Bands = NonNullable<AnalysisReport["guide"]>["das28Bands"];
+/** The guide's DAS28 bands (section 3), with the limits read from the clinical reference file. */
+const bandsOf = (b: Bands) => [
+  { from: 0, to: b.remission_below, fill: "#eef7ee", label: "rémission" },
+  { from: b.remission_below, to: b.low_max, fill: "#f4f8e8", label: "faible" },
+  { from: b.low_max, to: b.moderate_max, fill: "#fff6e5", label: "modérée" },
+  { from: b.moderate_max, to: Y_MAX, fill: "#fdecea", label: "forte" },
 ];
 const num = (n: number) => String(n).replace(".", ",");
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Tunis" });
@@ -21,8 +22,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2
  * on the guide's bands, with the doctor's reference as a dashed line. Self-assessed: the joints are counted
  * by the patient. Points from a flare report are drawn as squares.
  */
-export function Das28Curve({ series, reference }: { series: readonly Point[]; reference: number | null }) {
+export function Das28Curve({ series, reference, bands }: { series: readonly Point[]; reference: number | null; bands: Bands | null }) {
   if (series.length === 0) return null;
+  const BANDS = bands ? bandsOf(bands) : [];
   const t0 = new Date(series[0]!.date).getTime();
   const t1 = new Date(series[series.length - 1]!.date).getTime();
   const span = Math.max(t1 - t0, 1);
@@ -44,7 +46,7 @@ export function Das28Curve({ series, reference }: { series: readonly Point[]; re
             <text x={W - PAD.right - 4} y={y(b.to) + 11} fontSize={10} textAnchor="end" fill="#5b6573">{b.label}</text>
           </g>
         ))}
-        {[2.6, 3.2, 5.1].map((v) => (
+        {BANDS.slice(1).map((b) => b.from).map((v) => (
           <g key={v}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="#c9d1dc" strokeWidth={1} />
             <text x={PAD.left - 4} y={y(v) + 3} fontSize={10} textAnchor="end" fill="#5b6573">{num(v)}</text>

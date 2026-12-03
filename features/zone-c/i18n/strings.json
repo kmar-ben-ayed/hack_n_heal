@@ -3,6 +3,7 @@
     "c.error": "Connexion impossible. Réessayez.",
     "c.retry": "Réessayer",
     "c.loading": "Chargement…",
+    "c.unit.min": "min",
     "c.save": "Enregistrer",
     "c.saved": "C’est noté.",
     "c.done": "Fait",
@@ -159,6 +160,7 @@
     "c.error": "تعذر الاتصال. حاول مرة أخرى.",
     "c.retry": "أعد المحاولة",
     "c.loading": "جار التحميل…",
+    "c.unit.min": "دقيقة",
     "c.save": "حفظ",
     "c.saved": "تم التسجيل.",
     "c.done": "تم",
@@ -312,6 +314,7 @@
     "c.lists.note": "تقديرات من جدول تركيبة الأغذية (Ciqual). أهدافك يحددها طبيبك."
   },
   "ar-TN": {
+    "c.unit.min": "دقايق",
     "c.goals.title": "أهداف الطبيب متاعي",
     "c.goals.empty": "الطبيب متاعك مازال ما حددش أهداف.",
     "c.meal.title": "الماكلة متاعي",

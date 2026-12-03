@@ -1,0 +1,215 @@
+id: ref-lupus-surveillance
+source: "Cahier de surveillance — Lupus érythémateux systémique (LES), contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7), PDF puis document Word."
+languages: [fr]
+profile: lupus
+note: >-
+  Contenu fourni par l'étudiant en médecine, encodé tel quel. Les situations sont des pistes pour le médecin,
+  jamais un diagnostic : l'application ne les montre pas au patient. Légende du cahier : rouge = examens
+  biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
+  vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
+  utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles
+  automatiques pour le LES : l'aide à l'analyse reste réservée à la PR.
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate (appel médecin immédiat / orientation urgences)"
+  orange: "consultation avancée sous 48 à 72 h"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard (enregistrement dans le dossier)"
+
+# Section 5 (niveaux d'urgence) et section 4 (facteurs).
+situations:
+  # --- Niveau rouge
+  - id: les-poussee-renale
+    level: rouge
+    hypothesis_fr: "Suspicion de poussée rénale aiguë / syndrome néphrotique"
+    criteria_fr: "Œdèmes bilatéraux des membres inférieurs prenant le godet, prise de poids rapide, urines mousseuses ou rouges, poussée hypertensive (TA supérieure ou égale à 160/100 mmHg), élévation brutale de la créatininémie ou protéinurie massive saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: les-neuro-lupus-avc
+    level: rouge
+    hypothesis_fr: "Suspicion de neuro-lupus ou d'AVC (SAPL)"
+    criteria_fr: "Maux de tête violents inhabituels, convulsions, confusion, faiblesse ou engourdissement brutal d'un membre, troubles de la parole ou de la vision."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: les-embolie-thrombose-hemorragie
+    level: rouge
+    hypothesis_fr: "Suspicion d'embolie pulmonaire, de thrombose veineuse (SAPL) ou d'hémorragie alvéolaire"
+    criteria_fr: "Douleur thoracique brutale avec essoufflement aigu, crachats de sang (hémoptysie), ou une seule jambe gonflée, chaude et douloureuse."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: les-infection-severe
+    level: rouge
+    hypothesis_fr: "Infection sévère sous immunosuppresseur / corticoïdes"
+    criteria_fr: "Fièvre supérieure à 38,5 °C, frissons, altération rapide de l'état général, en particulier si CRP très élevée saisie (oriente avant tout vers une infection bactérienne)."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+      - { id: s-crp-infection, text_fr: "Selon le cahier, une CRP très élevée oriente prioritairement vers une infection bactérienne plutôt qu'une poussée lupique isolée." }
+  - id: les-cytopenie-hemorragie
+    level: rouge
+    hypothesis_fr: "Cytopénie sévère ou syndrome hémorragique"
+    criteria_fr: "Saignements inhabituels (gencives, nez), purpura extensif, pâleur brutale avec essoufflement ou ictère, ou thrombopénie inférieure à 50 000/mm3 (urgence majeure si inférieure à 30 000/mm3), neutropénie sévère ou anémie aiguë saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-bilan-nfs, text_fr: "Contrôler la dernière NFS saisie (et le bilan d'hémolyse si prescrit)." }
+  # --- Niveau orange
+  - id: les-tuberculose-opportuniste
+    level: orange
+    hypothesis_fr: "Suspicion de tuberculose ou d'infection opportuniste (contexte tunisien)"
+    criteria_fr: "Toux persistante (supérieure à 2 semaines), sueurs nocturnes, amaigrissement progressif, fièvre prolongée modérée, ou éruption vésiculeuse douloureuse en bande (zona)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+  - id: les-poussee-cutaneo-articulaire
+    level: orange
+    hypothesis_fr: "Poussée cutanéo-articulaire ou sérite modérée"
+    criteria_fr: "Nouvelle éruption faciale ou photosensible étendue, ulcérations buccales multiples, reprise d'arthrites inflammatoires, douleur thoracique positionnelle modérée sans essoufflement aigu, ou hausse du score SLEDAI-2K supérieure ou égale à 4 points."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-observance-aps, text_fr: "Vérifier l'observance de l'antipaludéen de synthèse et des corticoïdes." }
+      - { id: s-photoprotection, text_fr: "Vérifier l'exposition solaire et la photoprotection (écran SPF 50+, vêtements couvrants)." }
+  - id: les-anomalie-biologique
+    level: orange
+    hypothesis_fr: "Anomalie biologique isolée"
+    criteria_fr: "Réascension des anticorps anti-ADN natif, baisse du complément (C3, C4), apparition d'une protéinurie (supérieure ou égale à 0,5 g/24h) ou hématurie modérée, ou anomalie de tolérance médicamenteuse (baisse des globules blancs, élévation des transaminases)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan saisi (NFS, créatinine, protéinurie, anti-ADN natif, C3, C4, transaminases)." }
+  - id: les-grossesse-teratogene
+    level: orange
+    hypothesis_fr: "Découverte de grossesse sous traitement tératogène (ou patiente anti-SSA+)"
+    criteria_fr: "Test de grossesse positif ou retard de règles chez une patiente sous mycophénolate mofétil, méthotrexate, cyclophosphamide ou IEC/ARA2 (adaptation thérapeutique rapide requise), ou début de grossesse nécessitant un suivi obstétrical rapproché."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-traitements-grossesse, text_fr: "Revoir les traitements en cours (mycophénolate mofétil, méthotrexate, cyclophosphamide, IEC/ARA2) et le statut anti-SSA." }
+  # --- Niveau vert
+  - id: les-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Fatigue modérée isolée, phénomène de Raynaud habituel sans plaie ni ulcération digitale, arthralgies mécaniques isolées en fin de journée sans gonflement."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+  # --- Section 4A : facteurs de mauvais pronostic (paramétrés au setup médecin)
+  - id: les-mauvais-pronostic
+    level: facteur
+    hypothesis_fr: "Facteurs de mauvais pronostic"
+    criteria_fr: "Atteinte viscérale grave connue : néphropathie lupique (en particulier classes III et IV), insuffisance rénale, neuro-lupus ou myocardite / insuffisance cardiaque. Âge de début jeune (formes pédiatriques ou sujet jeune) et conditions socio-économiques précaires / difficultés d'accès aux soins. Syndrome des antiphospholipides (SAPL) associé (risque thromboembolique et obstétrical). Taux élevés d'anticorps anti-ADN natif, hypocomplémentémie persistante (C3, C4) ou protéinurie résiduelle. Corticodépendance, antécédent de poussées fréquentes ou athérosclérose précoce / comorbidités cardiovasculaires."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  # --- Section 4B : facteurs déclenchants de poussées (détectés en continu côté patient)
+  - id: les-soleil
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : exposition solaire / UV sans protection"
+    criteria_fr: "Facteur déclenchant majeur en Tunisie (poussées cutanées et systémiques)."
+    suggestions:
+      - { id: s-photoprotection, text_fr: "Vérifier l'exposition solaire et la photoprotection (écran SPF 50+, vêtements couvrants)." }
+  - id: les-inobservance
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : inobservance thérapeutique ou rupture de stock"
+    criteria_fr: "Oubli ou arrêt des antipaludéens de synthèse ou des corticoïdes (première cause de rechute sévère évitable). L'arrêt de l'antipaludéen de synthèse est un facteur majeur de poussée."
+    suggestions:
+      - { id: s-observance-aps, text_fr: "Vérifier l'observance de l'antipaludéen de synthèse et des corticoïdes." }
+      - { id: s-motif-arret, text_fr: "Discuter du motif des doses manquées (oubli, rupture de stock en pharmacie / hôpital, effet secondaire, infection)." }
+  - id: les-hormonal
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : facteurs hormonaux"
+    criteria_fr: "Grossesse non programmée (doit être planifiée après au moins 6 mois de rémission), période post-partum ou post-abortum, prise d'œstrogènes (pilule œstroprogestative, traitement hormonal substitutif, inducteurs de l'ovulation)."
+    suggestions:
+      - { id: s-contraception, text_fr: "Revoir la contraception (progestatifs micro-dosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter) et le projet de grossesse." }
+  - id: les-infection-intercurrente
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : infection intercurrente"
+    criteria_fr: "Infections bactériennes, virales (zona, CMV) ou tuberculose ; tout foyer infectieux doit être rapidement traité pour éviter une poussée."
+    suggestions:
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+  - id: les-tabac
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : tabagisme actif"
+    criteria_fr: "Aggrave les lésions cutanées, majore le risque vasculaire et diminue l'efficacité des antipaludéens de synthèse."
+    suggestions:
+      - { id: s-tabac, text_fr: "Noter le statut tabagique (profil de vigilance) et aborder le sevrage." }
+  # --- Section 2 : alerte de la corticothérapie
+  - id: les-cortico-prolongee
+    level: facteur
+    hypothesis_fr: "Corticothérapie prolongée à dose élevée"
+    criteria_fr: "Dose de corticoïdes prolongée supérieure à 5–7,5 mg/j : risque d'HTA, de diabète et d'ostéoporose."
+    suggestions:
+      - { id: s-risques-cortico, text_fr: "Surveiller tension artérielle, glycémie, poids et risque d'ostéoporose ; rappeler le régime adjuvant." }
+
+# Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
+treatments:
+  - { id: antipaludeen, class_fr: "Traitement de fond universel (APS)", name_fr: "Hydroxychloroquine (Plaquénil® 200 mg) ou Chloroquine (Nivaquine® 100 mg)", route_fr: "Orale (PO) — quotidienne (6,5 mg/kg/j pour Plaquénil® ; 3,5 mg/kg/j pour Nivaquine®)", monitoring_fr: "Observance quotidienne stricte (y compris pendant la grossesse et l'allaitement), troubles de la vision des couleurs / baisse visuelle. Rappel d'examen ophtalmologique au début du traitement puis tous les ans à partir de la 5e année." }
+  - { id: ains, class_fr: "Traitement articulaire (1re intention)", name_fr: "AINS (ex. Ibuprofène)", route_fr: "Orale (PO) — cures courtes", monitoring_fr: "Tolérance digestive (épigastralgies), surveillance rénale (créatinine, œdèmes) et tensionnelle. Vigilance céphalées / raideur (méningite aseptique rare sous ibuprofène)." }
+  - { id: corticoides, class_fr: "Symptomatiques / Poussées", name_fr: "Corticoïdes (Prednisone / Prednisolone) ; bolus IV de Méthylprednisolone en hôpital ; Dermocorticoïdes (local)", route_fr: "Orale (PO) quotidienne, topique (plaques discoïdes) ou bolus IV", monitoring_fr: "Suivi de la dose, prise de poids, tension artérielle, signes d'infection et glycémie. Rappel du régime adjuvant (hypocalorique, hyperprotidique, hypoglucidique et hyposodé). Alerter si dose prolongée supérieure à 5–7,5 mg/j (risque HTA, diabète, ostéoporose)." }
+  - { id: azathioprine, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Azathioprine (Imurel®)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Bilan NFS et transaminases. Tolérance digestive. Compatible avec la grossesse." }
+  - { id: mycophenolate, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Mycophénolate mofétil (CellCept®)", route_fr: "Orale (PO) — quotidienne (néphropathie lupique)", monitoring_fr: "Bilan NFS, créatinine et transaminases. Tolérance digestive (diarrhée, nausées). Contraception obligatoire (fortement tératogène)." }
+  - { id: methotrexate, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Méthotrexate (Ebetrexat®)", route_fr: "PO ou injectable (SC / IM) — 1 fois par semaine", monitoring_fr: "Jour fixe, acide folique systématique. Bilan NFS, transaminases et créatinine. Vigilance toux / dyspnée, aphtes. Contraception obligatoire." }
+  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Cyclophosphamide (Endoxan®)", route_fr: "Intraveineuse (IV) — hôpital de jour (formes graves)", monitoring_fr: "Rappel de perfusion. Bilan NFS (risque de neutropénie) et ECBU. Surveillance d'urines rouges (cystite hémorragique), fièvre. Contraception stricte." }
+  - { id: rituximab, class_fr: "Biothérapie / Formes réfractaires", name_fr: "Rituximab (Mabthera®) (et IgIV en milieu hospitalier si pronostic vital engagé)", route_fr: "Intraveineuse (IV) — hôpital de jour", monitoring_fr: "Rappel de perfusion. Vigilance infectieuse renforcée et dépistage / surveillance de la tuberculose." }
+  - { id: sapl-nephroprotection, class_fr: "Traitements associés (SAPL / Néphropathie)", name_fr: "Aspirine faible dose, Anticoagulants (AVK ou HBPM SC), IEC / ARA2", route_fr: "Orale (PO) ou SC (HBPM)", monitoring_fr: "Signes de saignement (gencives, ecchymoses), observance. Surveillance INR (si AVK), créatinine et kaliémie (si IEC/ARA2). IEC/ARA2 contre-indiqués pendant la grossesse." }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: phenotype
+    title_fr: "Phénotype et statut de la maladie"
+    text_fr: "Atteintes d'organes connues (cutanéo-articulaire, néphropathie lupique avec classe ISN/RPS si biopsiée, atteinte hématologique, sérite, myocardite, neuro-lupus), profil immunologique (AAN, anti-ADN natif, anti-Sm, anti-SSA/SSB, anticorps antiphospholipides), présence d'un SAPL associé, score SLEDAI-2K de référence."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "Antipaludéen de synthèse (Hydroxychloroquine ou Chloroquine), AINS si atteinte articulaire, corticothérapie (dose, objectif de sevrage et régime associé), immunosuppresseurs ou biothérapie (Rituximab), anticoagulation / aspirine si SAPL, néphroprotection (IEC/ARA2), fréquence du bilan biologique et suivi ophtalmologique."
+  - id: vigilance-terrain
+    title_fr: "Profil de vigilance et terrain"
+    text_fr: "Comorbidités (HTA, athérosclérose précoce, ostéoporose, insuffisance rénale), conditions socio-économiques et accès aux soins / médicaments, âge de début, exposition solaire / photoprotection, statut tabagique, statut vaccinal (vaccins anti-pneumococcique et anti-grippal conseillés ; vaccins vivants contre-indiqués sous immunosuppresseurs), contraception (progestatifs micro-dosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter), projet de grossesse, période post-partum ou post-abortum, et vigilance anti-SSA (risque de bloc auriculo-ventriculaire congénital)."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: cutaneo-muqueux-generaux
+    title_fr: "Signes cutanéo-muqueux et généraux"
+    text_fr: "Éruption du visage (vespertilio) ou photosensible, lésions discoïdes, ulcérations buccales ou nasales (douloureuses ou indolores), chute de cheveux inhabituelle (alopécie), livédo ou purpura, phénomène de Raynaud, fièvre inexpliquée, asthénie intense (EVA fatigue 0–10), amaigrissement inexpliqué."
+  - id: articulaires-cardiaques-respiratoires
+    title_fr: "Signes articulaires, cardiaques et respiratoires"
+    text_fr: "Douleurs ou gonflements articulaires d'horaire inflammatoire, raideur matinale, douleurs thoraciques majorées à l'inspiration profonde ou en position allongée (péricardite / pleurésie), essoufflement, palpitations, toux persistante ou crachats sanglants (hémoptysie), éruption vésiculeuse douloureuse en bande (zona)."
+  - id: renal-tensionnel
+    title_fr: "Surveillance rénale et tensionnelle (prioritaire en Tunisie — 39 à 59 % des patients)"
+    text_fr: "Œdèmes des membres inférieurs prenant le godet ou des paupières au réveil, prise de poids rapide supérieure à 2 kg, urines mousseuses ou rosées / rouges, automesure de la tension artérielle (HTA), résultat de bandelette urinaire (BU) à domicile si prescrite."
+  - id: biologie
+    title_fr: "Biologie saisie par le patient"
+    text_fr: "NFS (leucopénie, lymphopénie, thrombopénie, anémie — avec bilan d'hémolyse si prescrit), créatininémie et DFG, protéinurie des 24 heures (PU 24h) et / ou ratio protéinurie-créatininurie (PU/CU), ECBU / HLM (hématurie, leucocyturie aseptique), anticorps anti-ADN natif, complément sérique (C3, C4, CH50), VS et CRP. Note IA : une CRP très élevée oriente prioritairement vers une infection bactérienne plutôt qu'une poussée lupique isolée."
+  - id: observance-photoprotection
+    title_fr: "Observance, hygiène de vie et photoprotection"
+    text_fr: "Prise quotidienne de l'antipaludéen de synthèse (arrêt = facteur majeur de poussée ; signalement en cas de rupture de stock), respect des corticoïdes (et du régime hyposodé / hypoglucidique) et immunosuppresseurs, application d'écran solaire SPF 50+ et port de vêtements couvrants."
+
+# Section 3 : le moteur de calcul se limite à trois outils complémentaires sans redondance.
+scores:
+  - id: sledai-2k
+    name_fr: "SLEDAI-2K (pré-calculé hybride)"
+    data_fr: "Signes cliniques déclarés (éruption, alopécie, ulcères, arthrites, sérite, fièvre) + biologie saisie (anti-ADN, complément C3/C4, protéinurie, hématurie, leucopénie, thrombopénie)."
+    thresholds_fr: "0 : inactif ; 1–5 : faible ; 6–10 : modéré ; 11–19 : élevé ; supérieur ou égal à 20 : très élevé (hausse de 4 points ou plus = poussée)."
+    role_fr: "Score de référence dès qu'un bilan biologique est saisi. Toujours affiché au médecin comme score pré-calculé à confirmer."
+  - id: slaq
+    name_fr: "SLAQ (simplifié)"
+    data_fr: "Auto-questionnaire sur les symptômes lupiques récents + EVA globale d'activité (0–10) + ressenti de poussée."
+    thresholds_fr: "Suivi de la variation longitudinale par rapport au score de base du patient."
+    role_fr: "Suivi régulier 100 % patient sans biologie, idéal pour détecter précocement une poussée entre deux consultations."
+  - id: fatigue
+    name_fr: "Échelle de fatigue (EVA / FACIT simplifié)"
+    data_fr: "EVA Fatigue (0–10) et impact sur les activités quotidiennes."
+    thresholds_fr: "0 = aucune fatigue ; 10 = épuisement majeur."
+    role_fr: "Suivi mensuel / trimestriel de la qualité de vie (la fatigue étant le symptôme le plus invalidant au quotidien dans le LES)."
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: examens-invasifs
+    title_fr: "Examens invasifs et imagerie spécialisée"
+    text_fr: "Ponction-biopsie rénale (PBR), angio-IRM cérébrale, échocardiographie, capillaroscopie, radiographies et explorations fonctionnelles (relèvent uniquement de l'évaluation médicale)."
+  - id: criteres-classification
+    title_fr: "Critères de classification diagnostique"
+    text_fr: "Critères ACR 1997, SLICC 2012 ou EULAR/ACR 2019 (le patient suivi dans l'application a déjà un diagnostic confirmé)."
+  - id: scores-essais
+    title_fr: "Scores complexes réservés aux essais cliniques"
+    text_fr: "BILAG-2004, ECLAM ou index de dommages SLICC/ACR (SDI), remplacés par le trio opérationnel SLEDAI-2K pré-calculé + SLAQ simplifié + suivi de la fatigue."
+  - id: theorique
+    title_fr: "Contenu purement théorique"
+    text_fr: "Physiopathologie détaillée, immunogénétique et diagnostics différentiels des autres connectivites."
