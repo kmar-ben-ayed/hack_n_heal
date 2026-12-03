@@ -1,33 +1,11 @@
 import { useState } from "react";
 import { type PatientScreenProps } from "@hk/ui";
 import { Button, Card, Tag, Txt } from "@hk/ui/native";
-import { ActivityKind, type ActivityInput, type FoodList, type ChecklistResponse, type Goal, type HygieneResponse, type LastReview, type LocalText, type WeatherResponse } from "../contracts.js";
+import { ActivityKind, type ActivityInput, type FoodList, type ChecklistResponse, type GoalsResponse, type HygieneResponse, type LocalText, type WeatherResponse } from "../contracts.js";
 import { atTunisianHour, dayBefore, dayOf } from "../domain/day.js";
 import { formatRange } from "../domain/totals.js";
 import { pick, tc } from "../i18n/index.js";
-import { Chip, ErrorCard, formatDate, ReviewCard, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
-
-/** The doctor's goals, as written. Read-only. */
-export function GoalsScreen({ ctx, api }: PatientScreenProps) {
-  const ui = useUi(ctx);
-  const { data, failed, reload } = useLoad<{ goals: Goal[]; lastReview: LastReview | null }>(api, "/zone-c/goals");
-  return (
-    <ZonePage ctx={ctx} title="c.goals.title" ready={!!data} failed={failed} onRetry={reload}>
-      {data?.lastReview && <ReviewCard ui={ui} review={data.lastReview} />}
-      {data?.goals.length === 0 && <Txt ui={ui} tone="muted">{tc(ui.locale, "c.goals.empty")}</Txt>}
-      {data?.goals.map((g) => (
-        <Card key={g.id}>
-          <Tag ui={ui} text={tc(ui.locale, `c.goals.${g.kind}`)} />
-          <Txt ui={ui} variant="label">{g.text}</Txt>
-          {g.amount !== undefined && g.nutrient && (
-            <Txt ui={ui}>{`${tc(ui.locale, `c.nutrient.${g.nutrient}`)} : ${String(g.amount).replace(".", ",")} ${g.unit} ${tc(ui.locale, "c.goals.per-day")}`}</Txt>
-          )}
-          <Txt ui={ui} variant="small" tone="muted">{tc(ui.locale, "c.from-doctor")}</Txt>
-        </Card>
-      ))}
-    </ZonePage>
-  );
-}
+import { Chip, ErrorCard, formatDate, goalLine, goalTitle, ReviewCard, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
 
 /** One line per doctor's goal, nothing else. */
 export function ChecklistScreen({ ctx, api }: PatientScreenProps) {
@@ -41,7 +19,7 @@ export function ChecklistScreen({ ctx, api }: PatientScreenProps) {
   return (
     <ZonePage ctx={ctx} title="c.checklist.title" ready={!!data} failed={failed} onRetry={reload}>
       <Txt ui={ui} tone="muted">{tc(ui.locale, data?.items.length ? "c.from-doctor" : "c.goals.empty")}</Txt>
-      {data?.items.map(({ goal, done }) => <TickRow key={goal.id} ui={ui} label={goal.text} done={done} onPress={() => tick(goal.id, !done)} />)}
+      {data?.items.map(({ goal, done }) => <TickRow key={goal.id} ui={ui} label={[goalTitle(goal, ui.locale), goalLine(goal, ui.locale)].filter(Boolean).join(" · ")} done={done} onPress={() => tick(goal.id, !done)} />)}
       {error && <ErrorCard ui={ui} />}
     </ZonePage>
   );

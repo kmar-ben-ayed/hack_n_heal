@@ -70,7 +70,9 @@ async function latest<T>(journal: JournalStore, patientId: PatientId, type: stri
   }
   return null;
 }
-export const goalsOf = async (j: JournalStore, id: PatientId): Promise<Goal[]> => (await latest(j, id, "c.goals-set", GoalsSet))?.value.goals ?? [];
+/** The doctor's whole plan: limits, general remarks, meal times. */
+const planOf = async (j: JournalStore, id: PatientId): Promise<GoalsSet> => (await latest(j, id, "c.goals-set", GoalsSet))?.value ?? { goals: [] };
+export const goalsOf = async (j: JournalStore, id: PatientId): Promise<Goal[]> => (await planOf(j, id)).goals;
 const settingsOf = async (j: JournalStore, id: PatientId): Promise<Settings> => (await latest(j, id, "c.settings-set", Settings))?.value ?? DEFAULT_SETTINGS;
 const remindersOf = async (j: JournalStore, id: PatientId): Promise<Reminder[]> =>
   ((await latest(j, id, "c.reminders-set", RemindersSet))?.value.reminders ?? []).sort((a, b) => a.time.localeCompare(b.time));
@@ -184,7 +186,14 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     app.get("/goals", patientOnly, async (req, reply) => {
       const ctx = await patientWith(req, reply, "c.doctor-goals");
       if (!ctx) return reply;
-      return { goals: await goalsFor(ctx), lastReview: await lastReview(journal, ctx.patient.id) };
+      const plan = await latest(journal, ctx.patient.id, "c.goals-set", GoalsSet);
+      return {
+        goals: await goalsFor(ctx),
+        remarks: plan?.value.remarks || null,
+        mealTimes: plan?.value.mealTimes ?? [],
+        updatedAt: plan?.at ?? null,
+        lastReview: await lastReview(journal, ctx.patient.id),
+      };
     });
 
     app.get("/today", patientOnly, async (req, reply) => {
@@ -376,7 +385,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     app.get("/patients/:id/goals", doctorOnly, async (req, reply) => {
       const ctx = await followed(req, reply);
       if (!ctx) return reply;
-      return { goals: await goalsOf(journal, ctx.patient.id) };
+      return planOf(journal, ctx.patient.id);
     });
 
     app.put("/patients/:id/goals", doctorOnly, async (req, reply) => {
