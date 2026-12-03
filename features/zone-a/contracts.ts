@@ -148,7 +148,7 @@ export type Question = z.infer<typeof Question>;
 // Questionnaire templates
 // ---------------------------------------------------------------------------------------------------
 
-export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq"]);
+export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq", "ra-flare"]);
 export type TemplateId = z.infer<typeof TemplateId>;
 
 /** Hard cap on AI questions in one session, whatever a template asks for. */
@@ -305,20 +305,15 @@ export const NemotronOutput = z.discriminatedUnion("done", [
 export type NemotronOutput = z.infer<typeof NemotronOutput>;
 
 // ---------------------------------------------------------------------------------------------------
-// Clinical content files (data/clinical, French, reviewed by the med student)
+// Clinical content files (data/clinical, French, from the med student)
 // ---------------------------------------------------------------------------------------------------
 
 /** Header required on every file in data/clinical (same as data/schemas/clinical-item.schema.json). */
 const ClinicalHeader = z.object({
   id: Slug,
   source: z.string().min(5),
-  status: z.enum(["draft", "reviewed"]),
-  reviewed_by: z.string().min(1).nullable(),
   languages: z.array(Locale).optional(),
 });
-const requireReviewer = (d: { status: string; reviewed_by: string | null }, ctx: z.RefinementCtx) => {
-  if (d.status === "reviewed" && !d.reviewed_by) ctx.addIssue({ code: "custom", message: "reviewed content needs reviewed_by", path: ["reviewed_by"] });
-};
 
 export const PassageTopic = z.enum(["symptomes", "signes-associes", "facteurs", "evolution", "signes-alerte"]);
 export type PassageTopic = z.infer<typeof PassageTopic>;
@@ -328,7 +323,7 @@ export const DiseasePassage = ClinicalHeader.extend({
   profile: DiseaseProfile,
   topic: PassageTopic,
   text_fr: z.string().trim().min(20).max(3000),
-}).superRefine(requireReviewer);
+});
 export type DiseasePassage = z.infer<typeof DiseasePassage>;
 
 /** One example question written by the med student. */
@@ -345,14 +340,14 @@ export type ExampleQuestion = z.infer<typeof ExampleQuestion>;
 export const ExampleQuestionSet = ClinicalHeader.extend({
   profile: DiseaseProfile,
   questions: z.array(ExampleQuestion.omit({ profile: true })).min(1),
-}).superRefine(requireReviewer);
+});
 export type ExampleQuestionSet = z.infer<typeof ExampleQuestionSet>;
 
 /** Side-effect questions for one treatment, reviewed by the med student: data/clinical/scales/side-effects-<treatment>.yaml */
 export const SideEffectSet = ClinicalHeader.extend({
   treatment_fr: z.string().min(2),
   questions: z.array(z.object({ id: Slug, topic: Topic, text_fr: z.string().trim().min(5).max(300), answer: AnswerSpec })).min(1),
-}).superRefine(requireReviewer);
+});
 export type SideEffectSet = z.infer<typeof SideEffectSet>;
 
 /**
@@ -381,7 +376,7 @@ export const ClinicalReference = ClinicalHeader.extend({
   situations: z.array(ReferenceSituation).min(1),
   treatments: z.array(ReferenceTreatment).default([]),
   lab_limits: z.array(LabLimit).default([]),
-}).superRefine(requireReviewer);
+});
 export type ClinicalReference = z.infer<typeof ClinicalReference>;
 
 /** The doctor adds catalogue questions by id; their wording always comes from the catalogue. */

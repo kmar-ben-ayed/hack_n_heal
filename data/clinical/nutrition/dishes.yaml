@@ -1,7 +1,5 @@
 id: nutrition-dishes
 source: "EXEMPLE fictif, à valider par l'équipe médicale : grammages par portion non mesurés. Valeurs des ingrédients : Anses, table Ciqual 2020 (voir foods.yaml)"
-status: draft
-reviewed_by: null
 languages: [fr, ar]
 # Home dishes missing from Ciqual, computed from their ingredients for ONE plate or bowl.
 # uncertainty_pct widens every total into a range; shared_plate is added for a meal eaten from the family plate.

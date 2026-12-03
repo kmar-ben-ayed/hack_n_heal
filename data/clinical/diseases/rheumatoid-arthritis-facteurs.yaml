@@ -1,11 +1,12 @@
 id: rheumatoid-arthritis-facteurs
-source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : HAS, Polyarthrite rhumatoïde (2007)"
-status: draft
-reviewed_by: null
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), étudiant en médecine de l'équipe, sections 1B et 4."
 languages: [fr]
 profile: rheumatoid-arthritis
 topic: facteurs
 text_fr: >-
-  La douleur inflammatoire est souvent plus forte en fin de nuit et au réveil, et s'améliore en bougeant,
-  contrairement à une douleur mécanique qui augmente à l'effort. Le froid, le manque de sommeil et le
-  stress sont souvent cités par les patients comme facteurs aggravants.
+  Facteurs déclenchants d'aggravation suivis côté patient : inobservance du traitement de fond (oublis
+  répétés ou arrêt, rechute fréquente 2 à 3 semaines après l'arrêt du méthotrexate ; motif : oubli,
+  rupture, effet secondaire, infection) ; tabagisme actif ; infections intercurrentes ; période
+  post-partum. Consommation symptomatique : fréquence de prise d'antalgiques, d'AINS et de corticoïdes,
+  à suivre comme indicateur indirect d'activité, avec alerte si les corticoïdes durent plus de 6 mois.
+  Après une infiltration récente, une fenêtre de surveillance de 7 à 14 jours est ouverte.

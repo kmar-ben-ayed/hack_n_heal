@@ -114,16 +114,10 @@ describe("NemotronOutput", () => {
 });
 
 describe("clinical content files", () => {
-  const header = { source: "Exemple, à remplacer", status: "draft", reviewed_by: null };
+  const header = { source: "Exemple, à remplacer" };
   it("parses a disease passage and an example question set", () => {
     expect(DiseasePassage.safeParse({ ...header, id: "lupus-symptomes", profile: "lupus", topic: "symptomes", text_fr: "Texte d'exemple suffisamment long." }).success).toBe(true);
     const set = { ...header, id: "questions-lupus", profile: "lupus", questions: [{ id: "lupus-raideur-matinale", topic: "duree", text_fr: "Combien de temps durent les raideurs le matin ?", answer: { type: "duration" } }] };
     expect(ExampleQuestionSet.safeParse(set).success).toBe(true);
-  });
-
-  it("requires a reviewer once reviewed", () => {
-    const p = { ...header, id: "lupus-symptomes", profile: "lupus", topic: "symptomes", text_fr: "Texte d'exemple suffisamment long.", status: "reviewed" };
-    expect(DiseasePassage.safeParse(p).success).toBe(false);
-    expect(DiseasePassage.safeParse({ ...p, reviewed_by: "med-student" }).success).toBe(true);
   });
 });

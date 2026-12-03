@@ -12,7 +12,7 @@ All data in this project is fictitious (`simulated: true`); nothing here has bee
 | AI summaries or analysis invent or judge | Every point cites the submissions or computed facts it uses; numbers must exist in them; judging words, doses, treatment changes, prescriptions and certainties are refused; rule findings are always shown | `server/aiSummary.ts`, `server/progress.ts`, `server/analysis.ts` |
 | A crisis note goes unnoticed | Deterministic phrase list (fr, ar, Darija): the patient sees 190 at once, a level 3 alert reaches the doctor live; notes are never left to the AI | `safety/crisis.ts` |
 | Alert levels decided by AI | Levels come only from `core/safety` with the doctor's thresholds or the med student's reviewed defaults | `thresholds.ts`, `server/raRules.ts` |
-| Clinical content unchecked | Every file in `data/clinical` carries `source`, `status`, `reviewed_by`; the demo build can keep reviewed content only (`ZONE_A_REVIEWED_ONLY=1`) | `server/content.ts` |
+| Clinical content unchecked | Every file in `data/clinical` comes from the med student and names its `source`; the loader refuses any invalid file (decision 0002: no review status, content delivered and encoded as it comes) | `server/content.ts` |
 
 ## Privacy (law 2004-63, medical secrecy)
 

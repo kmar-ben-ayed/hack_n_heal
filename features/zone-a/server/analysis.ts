@@ -9,13 +9,17 @@ import { COMORBIDITY_FR, LAB_FIELDS, type LabField, type LabResult, type RaSetup
 import {
   das28,
   das28Band,
+  answerOf,
   detectRa,
   HAQ_EVERY_DAYS,
   haqSimplified,
   labAnomalies,
   latestHaq,
   latestLab,
+  jointEntries,
+  latestFlare,
   latestWeekly,
+  mergeFindings,
   onTreatment,
   rapid3Band,
   rapid3Simplified,
@@ -106,7 +110,7 @@ function raFacts(facts: Map<string, string>, ra: RaInput, until: string) {
 }
 
 /** Every fact the analysis may cite, by id: the latest weekly answers, scores, evolution, alerts, notes. */
-export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"] } {
+export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"]; das28Series: AnalysisReport["scores"]["das28Series"]; joints: AnalysisReport["scores"]["joints"] } {
   const facts = new Map<string, string>();
   const { latest, previous } = latestWeekly(input.responses, input.since);
   if (latest) {
@@ -115,6 +119,15 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
       if (i.question.origin !== "static" || i.question.answer.type === "text") continue; // free text stays on our server
       const before = previous?.response.items.find((p) => p.question.origin === "static" && p.question.id === i.question.id);
       facts.set(`ra.${i.question.id}`, `${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")}${before ? ` (semaine précédente : ${showAnswer(before.question, before.value, "fr")})` : ""}`);
+    }
+  }
+  // "Mes douleurs ont augmenté" (flare report): its answers are facts "flare.<question>".
+  const { flare, before: flareBefore } = latestFlare(input.responses, input.since);
+  if (flare) {
+    facts.set("flare.date", `Signalement « mes douleurs ont augmenté » : ${day(flare.submittedAt)}`);
+    for (const i of flare.response.items) {
+      if (i.question.origin !== "static" || i.question.answer.type === "text") continue;
+      facts.set(`flare.${i.question.id}`, `${i.question.text.fr} -> ${showAnswer(i.question, i.value, "fr")}`);
     }
   }
   const r3 = rapid3Simplified(latest);
@@ -127,18 +140,22 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
     );
   const labs = input.ra?.labs ?? [];
   const setup = input.ra?.setup ?? null;
-  const d = das28(latest, labs);
-  const dPrev = das28(previous, labs);
+  // DAS28 of the newest questionnaire with joint counts in the period (weekly or flare report), against the one before.
+  const joints = jointEntries(input.responses);
+  const dasEntry = joints.find((r) => r.submittedAt >= input.since);
+  const d = das28(dasEntry, labs);
+  const dPrev = dasEntry ? das28(joints[joints.indexOf(dasEntry) + 1], labs) : null;
+  const delta = (against: number) => `${d!.value - against >= 0 ? "+" : "−"}${fr(Math.round(Math.abs(d!.value - against) * 100) / 100)}`;
   let das: AnalysisReport["scores"]["das28"];
   if (d) {
-    das = { computable: true, reason: "", value: d.value, kind: d.kind, band: das28Band(d.value), previous: dPrev?.value ?? null, reference: setup?.das28Reference ?? null };
+    das = { computable: true, reason: "", value: d.value, kind: d.kind, band: das28Band(d.value), previous: dPrev?.value ?? null, reference: setup?.das28Reference ?? null, source: dasEntry!.response.templateId === "ra-flare" ? "ra-flare" : "ra-weekly", date: dasEntry!.submittedAt };
     facts.set(
       "score.das28",
-      `DAS28-${d.kind.toUpperCase()} (approximation, articulations comptées par le patient) : ${fr(d.value)}, ${das28Band(d.value)} ; NAD ${d.nad} sur 28, NAG ${d.nag} sur 28, EVA ${d.eva}, ${d.kind === "crp" ? "CRP" : "VS"} ${fr(d.marker)} (prélevée le ${isoDay(d.sampledOn)})${dPrev ? ` ; questionnaire précédent : ${fr(dPrev.value)}` : ""}${setup?.das28Reference !== undefined ? ` ; référence du médecin : ${fr(setup.das28Reference)}` : ""}${d.kind === "crp" && onTreatment(setup, "tocilizumab") ? " ; sous tocilizumab, la CRP est abaissée par le traitement" : ""}`,
+      `Auto-DAS28-${d.kind.toUpperCase()} (auto-évalué : articulations comptées par le patient, approximation) : ${fr(d.value)}, ${das28Band(d.value)} ; ${das.source === "ra-flare" ? "signalement « mes douleurs ont augmenté »" : "questionnaire hebdomadaire"} du ${day(dasEntry!.submittedAt)} ; NAD ${d.nad} sur 28, NAG ${d.nag} sur 28, EVA ${d.eva} sur 100${das.source === "ra-weekly" ? " (évaluation sur 10 multipliée par 10)" : ""}, ${d.kind === "crp" ? "CRP" : "VS"} ${fr(d.marker)} (prélevée le ${isoDay(d.sampledOn)})${dPrev ? ` ; questionnaire précédent : ${fr(dPrev.value)} (${delta(dPrev.value)})` : ""}${setup?.das28Reference !== undefined ? ` ; référence du médecin : ${fr(setup.das28Reference)} (${delta(setup.das28Reference)})` : ""}${d.kind === "crp" && onTreatment(setup, "tocilizumab") ? " ; sous tocilizumab, la CRP est abaissée par le traitement" : ""}`,
     );
   } else {
     const reason =
-      latest && answerOfIds(latest).has("ra-nad")
+      dasEntry && answerOfIds(dasEntry).has("ra-nad")
         ? "pas de CRP ni de VS saisie dans les 30 jours précédant le questionnaire"
         : "nombre d'articulations douloureuses et gonflées sur 28 non saisi (questionnaire hebdomadaire version 2)";
     das = { computable: false, reason };
@@ -156,8 +173,22 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
   if (input.ra) raFacts(facts, input.ra, input.until);
   for (const [id, line] of renderProgress(computeProgress(input))) facts.set(`evo.${id}`, line);
   notePoints(input.responses.filter((r) => r.submittedAt >= input.since)).forEach((n, i) => facts.set(`note.${i + 1}`, n.text_fr));
-  const findings = detectRa(latest, previous, { setup, labs, limits: input.ra?.reference?.lab_limits ?? [], now: input.until });
-  return { facts, findings, rapid3, das28: das, haq };
+  const ctx = { setup, labs, limits: input.ra?.reference?.lab_limits ?? [], now: input.until };
+  const findings = mergeFindings(detectRa(latest, previous, ctx), flare ? detectRa(flare, flareBefore, ctx) : []);
+  const das28Series = joints
+    .flatMap((e) => {
+      const v = das28(e, labs);
+      return v ? [{ date: e.submittedAt, value: v.value, kind: v.kind, source: e.response.templateId === "ra-flare" ? ("ra-flare" as const) : ("ra-weekly" as const) }] : [];
+    })
+    .reverse();
+  const marked = (q: "ra-nad" | "ra-nag") => {
+    const v = dasEntry ? answerOf(dasEntry, q) : undefined;
+    return Array.isArray(v) ? v.filter((j) => j !== "aucune") : [];
+  };
+  const jointsMap = dasEntry
+    ? { date: dasEntry.submittedAt, source: dasEntry.response.templateId === "ra-flare" ? ("ra-flare" as const) : ("ra-weekly" as const), tender: marked("ra-nad"), swollen: marked("ra-nag") }
+    : null;
+  return { facts, findings, rapid3, das28: das, haq, das28Series, joints: jointsMap };
 }
 
 const answerOfIds = (e: SummaryEntry) => new Set(e.response.items.filter((i) => i.value !== null).map((i) => i.question.id));
@@ -211,7 +242,7 @@ export function checkAnalysis(raw: unknown, ref: ClinicalReference, facts: Map<s
     // Fact ids pasted in the text ("(ra.ra-rf-toux)", "[evo...]") are dropped: the basis carries them.
     const text = it.rationale_fr
       .replace(/\s*\[[^\]]*\]/g, "")
-      .replace(/\s*\((?:ra|evo|score|note|setup|lab|surveillance)\.[^)]*\)/g, "")
+      .replace(/\s*\((?:ra|flare|evo|score|note|setup|lab|surveillance)\.[^)]*\)/g, "")
       .replace(/\s+/g, " ")
       .replace(/\s+([.,;:])/g, "$1")
       .trim()
@@ -256,19 +287,19 @@ export async function analyze(
   input: AnalysisInput,
 ): Promise<AnalysisReport> {
   const ref = references.find((r) => patient.profiles.includes(r.profile));
-  const { facts, findings, rapid3, das28: das, haq } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
+  const { facts, findings, rapid3, das28: das, haq, das28Series, joints } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
   const base = {
     supported: !!ref,
-    reference: ref ? { id: ref.id, source: ref.source, status: ref.status } : null,
+    reference: ref ? { id: ref.id, source: ref.source } : null,
     since: input.since,
-    scores: { rapid3, das28: das, haq },
+    scores: { rapid3, das28: das, haq, das28Series, joints },
     facts: Object.fromEntries(facts),
   };
   if (!ref) return { ...base, items: [], model: null, dropped: 0 };
 
   let aiItems: { situationId: string; rationale_fr: string; basis: string[]; suggestionIds: string[] }[] = [];
   let dropped = 0;
-  if (deps.summarizer && (findings.length || facts.has("ra.semaine"))) {
+  if (deps.summarizer && (findings.length || facts.has("ra.semaine") || facts.has("flare.date"))) {
     const user = [
       `Patient : ${patient.profiles.join(", ")}, ${patient.ageBand}${patient.sex ? `, ${patient.sex === "female" ? "femme" : "homme"}` : ""}. Période : depuis le ${day(input.since)}.`,
       "",

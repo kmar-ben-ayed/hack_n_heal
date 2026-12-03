@@ -20,8 +20,6 @@ export interface ClinicalContent {
 
 export interface LoadOptions {
   root?: string;
-  /** Demo build: keep only content the med student marked `reviewed`. */
-  reviewedOnly?: boolean;
 }
 
 const yamlFiles = (dir: string, prefix = "") =>
@@ -37,16 +35,12 @@ function parseFile<T>(file: string, schema: { safeParse(v: unknown): { success: 
 }
 
 /** Reads data/clinical/diseases/*.yaml and data/clinical/scales/questions-*.yaml. Throws on any invalid file. */
-export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT, reviewedOnly = false }: LoadOptions = {}): ClinicalContent {
-  const keep = (status: "draft" | "reviewed") => !reviewedOnly || status === "reviewed";
-
+export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT }: LoadOptions = {}): ClinicalContent {
   const passages = yamlFiles(join(root, "diseases"))
-    .map((f) => parseFile(f, DiseasePassage))
-    .filter((p) => keep(p.status));
+    .map((f) => parseFile(f, DiseasePassage));
 
   const examples = yamlFiles(join(root, "scales"), "questions-")
     .map((f) => parseFile(f, ExampleQuestionSet))
-    .filter((s) => keep(s.status))
     .flatMap((s) => s.questions.map((q) => ExampleQuestion.parse({ ...q, profile: s.profile })));
 
   const seen = new Set<string>();
@@ -55,15 +49,14 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT, reviewedOnly
     seen.add(id);
   }
   const sideEffects = yamlFiles(join(root, "scales"), "side-effects-")
-    .map((f) => parseFile(f, SideEffectSet))
-    .filter((s) => keep(s.status));
+    .map((f) => parseFile(f, SideEffectSet));
   for (const id of sideEffects.flatMap((s) => s.questions.map((q) => q.id))) {
     if (seen.has(id)) throw new Error(`duplicate clinical id: ${id}`);
     seen.add(id);
   }
   let references: ClinicalReference[] = [];
   try {
-    references = yamlFiles(join(root, "references")).map((f) => parseFile(f, ClinicalReference)).filter((r) => keep(r.status));
+    references = yamlFiles(join(root, "references")).map((f) => parseFile(f, ClinicalReference));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }

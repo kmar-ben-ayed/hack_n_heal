@@ -1,23 +1,29 @@
 id: side-effects-methotrexate
-source: "EXEMPLE fictif, à valider par l'étudiant en médecine. Inspiré de : HAS, Polyarthrite rhumatoïde ; EULAR 2022 (surveillance du méthotrexate)"
-status: draft
-reviewed_by: null
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), étudiant en médecine de l'équipe, sections 2, 5 et 6."
 languages: [fr]
 treatment_fr: "Méthotrexate"
 questions:
   - id: se-mtx-nausees
     topic: signes-associes
-    text_fr: "Avez-vous eu des nausées dans les jours qui ont suivi la prise ?"
+    text_fr: "Avez-vous eu des nausées le lendemain de la prise ?"
     answer: { type: yes-no }
   - id: se-mtx-bouche
     topic: signes-associes
-    text_fr: "Avez-vous des aphtes ou des plaies dans la bouche ?"
+    text_fr: "Avez-vous des aphtes dans la bouche ?"
     answer: { type: yes-no }
-  - id: se-mtx-fatigue
-    topic: intensite
-    text_fr: "Sur 10, quelle a été votre fatigue le lendemain de la prise ?"
-    answer: { type: scale, min: 0, max: 10 }
+  - id: se-mtx-toux
+    topic: signes-associes
+    text_fr: "Avez-vous une toux sèche nouvelle ou un essoufflement inhabituel ?"
+    answer: { type: yes-no }
   - id: se-mtx-fievre
     topic: signes-associes
-    text_fr: "Avez-vous eu de la fièvre ou des signes d'infection ?"
+    text_fr: "Avez-vous de la fièvre (plus de 38 °C) ou une infection en cours ?"
+    answer: { type: yes-no }
+  - id: se-mtx-peau
+    topic: signes-associes
+    text_fr: "Avez-vous une éruption sur la peau ?"
+    answer: { type: yes-no }
+  - id: se-mtx-folique
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris votre acide folique cette semaine ?"
     answer: { type: yes-no }

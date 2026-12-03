@@ -1,39 +1,40 @@
 id: questions-rheumatoid-arthritis
-source: "EXEMPLE fictif, à remplacer par les questions de l'étudiant en médecine"
-status: draft
-reviewed_by: null
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire) et module DAS28."
 languages: [fr]
 profile: rheumatoid-arthritis
 questions:
   - id: pr-raideur-matinale
     topic: duree
-    text_fr: "Le matin, combien de temps durent les raideurs ?"
+    text_fr: "Le matin, combien de minutes vous faut-il pour vous dérouiller ?"
     answer: { type: duration }
-  - id: pr-articulations
+  - id: pr-reveils
+    topic: evolution
+    text_fr: "Combien de nuits la douleur vous a-t-elle réveillé cette semaine ?"
+    answer: { type: number, unit: nuits, min: 0, max: 7 }
+  - id: pr-gonflement
     topic: douleur-siege
-    text_fr: "Quelles articulations vous font mal aujourd'hui ?"
-    answer: { type: body-area }
-  - id: pr-deux-cotes
-    topic: douleur-siege
-    text_fr: "La douleur touche-t-elle les deux côtés du corps ?"
+    text_fr: "Avez-vous remarqué une ou plusieurs articulations gonflées cette semaine ?"
     answer: { type: yes-no }
   - id: pr-gestes
     topic: autres
-    text_fr: "Avez-vous eu du mal à faire certains gestes aujourd'hui ?"
-    answer:
-      type: multi
-      options:
-        - { id: s-habiller, label: { fr: "S'habiller" } }
-        - { id: ouvrir, label: { fr: "Ouvrir un bocal ou une bouteille" } }
-        - { id: marcher, label: { fr: "Marcher" } }
-        - { id: ecrire, label: { fr: "Écrire" } }
-        - { id: aucun, label: { fr: "Aucun" } }
-  - id: pr-mouvement
-    topic: evolution
-    text_fr: "La douleur s'améliore-t-elle quand vous bougez ?"
+    text_fr: "Pour vous habiller, ouvrir un bocal ou marcher, comment cela s'est-il passé ?"
     answer:
       type: single
       options:
-        - { id: oui, label: { fr: "Oui" } }
-        - { id: non, label: { fr: "Non" } }
-        - { id: ne-sais-pas, label: { fr: "Je ne sais pas" } }
+        - { id: sans, label: { fr: "Sans difficulté" } }
+        - { id: quelque, label: { fr: "Avec quelque difficulté" } }
+        - { id: tres, label: { fr: "Très difficile ou impossible" } }
+  - id: pr-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris toutes vos doses de traitement de fond cette semaine ?"
+    answer: { type: yes-no }
+  - id: pr-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi une dose n'a-t-elle pas été prise ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock" } }
+        - { id: effet-secondaire, label: { fr: "Effet secondaire" } }
+        - { id: infection, label: { fr: "Infection" } }

@@ -27,6 +27,7 @@ export const SCALE_SHORT: Record<string, string> = {
   "ra-douleur": "douleur articulaire",
   "ra-globale": "évaluation globale",
   "ra-fatigue": "fatigue (hebdo)",
+  "ra-eva": "évaluation globale sur 100 (douleurs augmentées)",
 };
 
 /** Notes shown one by one; the others are counted in one line (crisis wording is always shown). */

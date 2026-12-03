@@ -52,7 +52,7 @@ export interface ZoneCRouterOptions {
 /** Hygiene item -> its French name, for the doctor's lines. */
 export const hygieneNames = (c: NutritionContent) => new Map(c.hygiene.map((h) => [h.id, h.name.fr]));
 
-export const defaultContent = () => loadNutritionContent({ reviewedOnly: process.env.ZONE_C_REVIEWED_ONLY === "1" });
+export const defaultContent = () => loadNutritionContent();
 
 /** Zone A's reading, reached through the journal only. Zone C shows it and never evaluates it. */
 const GLUCOSE_TYPE = "a.glucose-reading";

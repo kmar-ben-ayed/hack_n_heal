@@ -1,7 +1,5 @@
 id: fatigue-tips
 source: "EXEMPLE, à valider par l'équipe médicale. Inspiré de : EULAR 2023, fatigue dans les rhumatismes inflammatoires (https://doi.org/10.1136/ard-2023-224514)"
-status: draft
-reviewed_by: null
 languages: [fr, ar]
 # General wording only: no tip depends on what the patient logged. profiles absent = shown to every patient.
 tips:

@@ -188,9 +188,9 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
 /** Lab results typed by the patient (guide section 1B), with the guide's limits. Live. */
 export function LabsPage({ patient, api }: ClinicPageProps) {
   const pid = patient.patient.id;
-  const [data, setData] = useState<{ results: LabResult[]; limits: Limit[]; referenceStatus: string | null } | null>(null);
+  const [data, setData] = useState<{ results: LabResult[]; limits: Limit[] } | null>(null);
   const load = useCallback(() => {
-    api.get<{ results: LabResult[]; limits: Limit[]; referenceStatus: string | null }>(`/zone-a/patients/${pid}/labs`).then(setData, () => undefined);
+    api.get<{ results: LabResult[]; limits: Limit[] }>(`/zone-a/patients/${pid}/labs`).then(setData, () => undefined);
   }, [api, pid]);
   useEffect(() => {
     load();
@@ -210,7 +210,7 @@ export function LabsPage({ patient, api }: ClinicPageProps) {
       <h3>Bilans biologiques saisis par le patient</h3>
       <p className="muted">
         Valeurs recopiées par le patient depuis son compte rendu. Les valeurs en dehors des limites du référentiel
-        {data.referenceStatus === "draft" ? " (valeurs adulte usuelles ajoutées par l'équipe, à confirmer)" : ""} sont en gras.
+         sont en gras.
       </p>
       {data.results.length === 0 ? (
         <p className="muted">Aucun bilan saisi.</p>

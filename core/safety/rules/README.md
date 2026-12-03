@@ -1,7 +1,7 @@
 # Safety rules (med student review required)
 
 Default threshold rules and the fixed wording for each escalation level live here as YAML.
-Every file needs `source`, `status` and `reviewed_by`. Doctors override thresholds per patient
+Every file needs an `id` and a `source`. Doctors override thresholds per patient
 in the clinic app; these are demo defaults only and are never presented as medical advice.
 
 Escalation ladder (from the ideation PDF):
