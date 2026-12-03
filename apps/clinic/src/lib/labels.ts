@@ -5,6 +5,8 @@ export const PROFILE_LABELS: Record<DiseaseProfile, string> = {
   "rheumatoid-arthritis": "Polyarthrite rhumatoïde",
   behcet: "Maladie de Behçet",
   sjogren: "Syndrome de Sjögren",
+  sarcoidosis: "Sarcoïdose",
+  spondyloarthritis: "Spondyloarthrite",
   "diabetes-t1": "Diabète de type 1",
   "diabetes-t2": "Diabète de type 2",
   corticotherapy: "Corticothérapie (se combine)",
