@@ -384,6 +384,8 @@ export const ExampleQuestionSet = ClinicalHeader.extend({
       /** Doctor's page title. */
       title_doctor_fr: z.string().min(3),
       max_ai_questions: z.number().int().min(0).max(MAX_AI_QUESTIONS).default(0),
+      /** The patient is told it is due when the last one is older than this. */
+      every_days: z.number().int().positive().default(7),
     })
     .optional(),
   questions: z

@@ -57,4 +57,10 @@ export const LAB_DICTIONARY: Record<LabField, LabEntry> = {
     units: { "µmol/l": 1, "umol/l": 1, "pmol/l": 1, "jmol/l": 1, "mg/l": 8.84, "mg/dl": 88.4 },
     byMagnitude: [{ above: 0, factor: 8.84 }],
   },
+  proteinurie: {
+    aliases: ["proteinurie", "proteinurie des 24 heures", "proteinurie des 24h", "proteines urinaires", "proteinurie de 24h"],
+    // A ratio (g/g or g/mmol of creatinine) is another test, and a dipstick gives crosses, not g/24h.
+    exclude: ["creatininurie", "rapport", "ratio", "/creat", "bandelette", "labstix"],
+    units: { "g/24h": 1, "g/24 h": 1, "g/j": 1, "g/24heures": 1, "mg/24h": 0.001, "mg/24 h": 0.001, "mg/j": 0.001 },
+  },
 };

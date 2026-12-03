@@ -1,6 +1,7 @@
 import type { DiseaseProfile, ModuleId } from "@hk/contracts";
 import { QuestionnaireTemplate, WEEKLY_PREFIX, isWeeklyTemplate, type ExampleQuestionSet, type LocalizedText, type TemplateId, type WeeklyTemplateId } from "../contracts.js";
 import { loadClinicalContent, type ClinicalContent } from "./content.js";
+import type { MetricInfo } from "../thresholds.js";
 
 /**
  * Weekly questionnaires built from the med student's files: every data/clinical/scales/questions-<profile>.yaml
@@ -13,7 +14,10 @@ export interface WeeklyQuestionnaire {
   module: ModuleId;
   title: LocalizedText;
   titleDoctorFr: string;
+  everyDays: number;
   template: QuestionnaireTemplate;
+  /** Values the doctor can set alert thresholds on: the questionnaire's 0-10 scales and numbers ("a.<id>.<question>"). */
+  metrics: MetricInfo[];
 }
 
 export const weeklyId = (profile: DiseaseProfile): WeeklyTemplateId => `${WEEKLY_PREFIX}${profile}`;
@@ -35,7 +39,14 @@ export function weeklyOf(set: ExampleQuestionSet): WeeklyQuestionnaire {
     })),
     closingQuestions: [],
   });
-  return { id, profile: set.profile, module: w.module, title: w.title, titleDoctorFr: w.title_doctor_fr, template };
+  const metrics = template.staticQuestions.flatMap((q): MetricInfo[] =>
+    q.answer.type === "scale"
+      ? [{ id: `a.${id}.${q.id}`, label: q.text.fr, unit: `/${q.answer.max}`, min: q.answer.min, max: q.answer.max }]
+      : q.answer.type === "number" && q.answer.min !== undefined && q.answer.max !== undefined
+        ? [{ id: `a.${id}.${q.id}`, label: q.text.fr, unit: ` ${q.answer.unit}`, min: q.answer.min, max: q.answer.max }]
+        : [],
+  );
+  return { id, profile: set.profile, module: w.module, title: w.title, titleDoctorFr: w.title_doctor_fr, everyDays: w.every_days, template, metrics };
 }
 
 export const weeklyQuestionnaires = (content: ClinicalContent): WeeklyQuestionnaire[] => (content.weekly ?? []).map(weeklyOf);

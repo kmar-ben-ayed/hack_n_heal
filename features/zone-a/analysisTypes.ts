@@ -82,6 +82,9 @@ export interface AnalysisReport {
   };
   /** The weekly questionnaire the analysis reads (all guides but RA's): its title and last date. */
   weekly: { title_fr: string; date: string | null } | null;
+  /** The guide this report uses, and every guide of the patient's diseases the doctor can switch to. */
+  profile: string | null;
+  guides: { profile: string; title_fr: string }[];
   facts: Record<string, string>;
   items: AnalysisItem[];
   model: string | null;

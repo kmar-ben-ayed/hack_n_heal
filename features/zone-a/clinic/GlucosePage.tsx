@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import { CONTEXT_FR, describeReadingFr, GlucoseContext, type GlucoseReading } from "../glucose.js";
 import { ThresholdsEditor } from "./ThresholdsEditor.js";
+import { staticMetric, type ThresholdMetric } from "../thresholds.js";
+
+const GLUCOSE_METRICS = (["a.glucose.after-meal", "a.glucose.fasting", "a.glucose.before-meal", "a.glucose.bedtime", "a.glucose.night"] as ThresholdMetric[]).map(staticMetric);
 import { subscribeLive } from "../liveShared.js";
 
 const DAYS = 14;
@@ -96,7 +99,7 @@ export function GlucosePage({ patient, api }: ClinicPageProps) {
           </details>
         </>
       )}
-      <ThresholdsEditor api={api} patientId={pid} metrics={["a.glucose.after-meal", "a.glucose.fasting", "a.glucose.before-meal", "a.glucose.bedtime", "a.glucose.night"]} />
+      <ThresholdsEditor api={api} patientId={pid} metrics={GLUCOSE_METRICS} />
       <p className="muted">Valeurs saisies par le patient depuis son lecteur. Aucune zone « normale » n'est affichée : les seuils sont ceux que vous fixez.</p>
     </div>
   );

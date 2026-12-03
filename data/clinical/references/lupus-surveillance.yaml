@@ -234,6 +234,7 @@ weekly_rules:
   - { situation: les-infection-severe, status: to-check, any: [{ question: lupus-fievre, equals: true }] }
   - { situation: les-tuberculose-opportuniste, status: to-check, any: [{ question: lupus-fievre, equals: true }] }
   - { situation: les-poussee-cutaneo-articulaire, status: to-check, any: [{ question: lupus-eruption, equals: true }, { question: lupus-aphtes, equals: true }, { question: lupus-articulations-gonflees, equals: true }, { question: lupus-rf-thorax, equals: true }] }
+  - { situation: les-anomalie-biologique, status: detected, any: [{ lab: proteinurie, at_least: 0.5 }] }
   - { situation: les-inobservance, status: detected, any: [{ question: lupus-doses, equals: false }] }
   - { situation: les-soleil, status: detected, any: [{ question: lupus-photoprotection, equals: false }] }
   - { situation: les-infection-intercurrente, status: to-check, any: [{ question: lupus-fievre, equals: true }] }

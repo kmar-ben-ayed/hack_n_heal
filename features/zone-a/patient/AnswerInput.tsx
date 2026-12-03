@@ -7,7 +7,7 @@ import { pick, ta } from "../i18n/index.js";
 import { DURATION_UNITS, toMinutes, type DurationUnit } from "./flow.js";
 import { JOINTS_28 } from "../ra.js";
 import { JointPicker } from "./JointPicker.js";
-import { pickPhoto } from "./pickPhoto.js";
+import { pickPhoto, type PhotoSource } from "./pickPhoto.js";
 
 interface Props {
   spec: AnswerSpec;
@@ -131,16 +131,16 @@ export function AnswerInput({ spec, locale, theme, rtl, onAnswer, uploadPhoto }:
  */
 function PhotoAnswer({ locale, theme, rtl, onAnswer, upload }: Omit<Props, "spec" | "uploadPhoto"> & { upload?: Props["uploadPhoto"] }) {
   const [photo, setPhoto] = useState<{ mime: string; dataBase64: string } | null>(null);
-  const [problem, setProblem] = useState<"a.photo.too-large" | "a.photo.unsupported" | "a.photo.failed" | null>(null);
+  const [problem, setProblem] = useState<"a.photo.too-large" | "a.photo.unsupported" | "a.photo.failed" | "a.photo.denied" | null>(null);
   const [busy, setBusy] = useState(false);
   const font = { fontSize: 18 * theme.fontScale };
   const touch = { minHeight: theme.minTouch };
   const dir = rtl ? styles.rtl : undefined;
-  async function choose() {
+  async function choose(source: PhotoSource) {
     setProblem(null);
-    const r = await pickPhoto();
+    const r = await pickPhoto(source);
     if (r.ok) setPhoto({ mime: r.mime, dataBase64: r.dataBase64 });
-    else if (r.reason !== "canceled") setProblem(r.reason === "too-large" ? "a.photo.too-large" : "a.photo.unsupported");
+    else if (r.reason !== "canceled") setProblem(r.reason === "too-large" ? "a.photo.too-large" : r.reason === "denied" ? "a.photo.denied" : "a.photo.unsupported");
   }
   async function send() {
     if (!photo || !upload) return;
@@ -158,9 +158,13 @@ function PhotoAnswer({ locale, theme, rtl, onAnswer, upload }: Omit<Props, "spec
     <View style={{ gap: 10 }}>
       <Text style={[styles.muted, dir]}>{ta(locale, "a.photo.note")}</Text>
       {photo && <Image accessibilityIgnoresInvertColors source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={{ width: "100%", height: 260, borderRadius: 8 }} resizeMode="contain" />}
-      <Pressable accessibilityRole="button" onPress={choose} style={[photo ? styles.chip : styles.primary, touch, { justifyContent: "center" }]}>
-        <Text style={[font, !photo && styles.primaryText]}>{ta(locale, photo ? "a.photo.again" : "a.photo.take")}</Text>
-      </Pressable>
+      <View style={[styles.wrap, rtl && styles.rowReverse]}>
+        {(["camera", "library"] as const).map((source) => (
+          <Pressable key={source} accessibilityRole="button" onPress={() => choose(source)} style={[photo ? styles.chip : styles.primary, touch, { justifyContent: "center", flexGrow: 1 }]}>
+            <Text style={[font, !photo && styles.primaryText]}>{ta(locale, source === "camera" ? "a.photo.camera" : "a.photo.library")}</Text>
+          </Pressable>
+        ))}
+      </View>
       {photo && (
         <Pressable accessibilityRole="button" disabled={busy || !upload} onPress={send} style={[styles.primary, touch, (busy || !upload) && styles.disabled]}>
           <Text style={[font, styles.primaryText]}>{ta(locale, busy ? "a.loading" : "a.photo.use")}</Text>

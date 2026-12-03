@@ -67,19 +67,33 @@ export type AnalysisInput = ProgressInput & { questions: readonly PatientQuestio
 /** RA has its rules in code (raRules.ts); the other guides need `weekly_rules` in their file. */
 export const hasRules = (ref: ClinicalReference) => ref.profile === "rheumatoid-arthritis" || ref.weekly_rules.length > 0;
 
+export interface GuideChoice {
+  reference: ClinicalReference;
+  weekly?: WeeklyAnalysis;
+  profile: string;
+  title_fr: string;
+}
+
 /**
- * The guide the analysis uses for this patient: RA's when the patient has RA, otherwise the first guide of the
- * patient's diseases that has weekly rules and a weekly questionnaire.
+ * Every guide the analysis can use for this patient: RA's (rules in code) when the patient has RA, then each guide
+ * of the patient's diseases that has weekly rules and a weekly questionnaire in the data.
  */
-export function analysisGuide(profiles: readonly string[], references: readonly ClinicalReference[], weekly: readonly { id: string; profile: string; titleDoctorFr: string }[]): { reference: ClinicalReference; weekly?: WeeklyAnalysis } | undefined {
+export function analysisGuides(profiles: readonly string[], references: readonly ClinicalReference[], weekly: readonly { id: string; profile: string; titleDoctorFr: string }[]): GuideChoice[] {
   const mine = references.filter((r) => profiles.includes(r.profile) && hasRules(r));
+  const out: GuideChoice[] = [];
   const ra = mine.find((r) => r.profile === "rheumatoid-arthritis");
-  if (ra) return { reference: ra };
+  if (ra) out.push({ reference: ra, profile: ra.profile, title_fr: "Polyarthrite rhumatoïde (PR)" });
   for (const reference of mine) {
     const w = weekly.find((x) => x.profile === reference.profile);
-    if (w) return { reference, weekly: { reference, templateId: w.id, title_fr: w.titleDoctorFr } };
+    if (w && reference !== ra) out.push({ reference, profile: reference.profile, title_fr: w.titleDoctorFr, weekly: { reference, templateId: w.id, title_fr: w.titleDoctorFr } });
   }
-  return undefined;
+  return out;
+}
+
+/** The guide asked for (by profile), or the first one: RA's when the patient has RA. */
+export function analysisGuide(profiles: readonly string[], references: readonly ClinicalReference[], weekly: readonly { id: string; profile: string; titleDoctorFr: string }[], prefer?: string): GuideChoice | undefined {
+  const all = analysisGuides(profiles, references, weekly);
+  return all.find((g) => g.profile === prefer) ?? all[0];
 }
 
 const SEROLOGY = { seropositive: "séropositive", seronegative: "séronégative", unknown: "sérologie non renseignée" } as const;
@@ -353,6 +367,8 @@ export async function analyze(
     since: input.since,
     scores: { rapid3, das28: das, haq, das28Series, joints, guide: guideScores },
     weekly: weekly ? { title_fr: weekly.title_fr, date: weeklyDate } : null,
+    profile: ref?.profile ?? null,
+    guides: analysisGuides(patient.profiles, references, defaultWeekly()).map((g) => ({ profile: g.profile, title_fr: g.title_fr })),
     facts: Object.fromEntries(facts),
   };
   if (!ref) return { ...base, items: [], model: null, dropped: 0 };

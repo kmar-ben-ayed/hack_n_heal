@@ -41,7 +41,8 @@ describe("reading a lab report", () => {
     expect(r.sampledOn).toBe("2026-11-28");
     expect(Object.fromEntries(r.values.map((v) => [v.field, v.value]))).toEqual({ crp: 18.4, vs: 32, gb: 3.4, hb: 12.8, plaquettes: 210, asat: 28, alat: 52, creatinine: 83.98 });
     expect(r.values.every((v) => v.by === "rules")).toBe(true);
-    expect(r.missing).toEqual([]);
+    // The fictitious report has no proteinuria (lupus guide): listed as not found, never guessed.
+    expect(r.missing).toEqual(["proteinurie"]);
   });
 
   it("refuses a file that is not what it claims; asks for a photo when a PDF has no text", async () => {

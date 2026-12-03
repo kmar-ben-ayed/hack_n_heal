@@ -9,6 +9,9 @@ import { createNemotronTranslator, localizeQuestion, type Translator } from "../
 import { pick } from "../i18n/index.js";
 import { loadBannedPhrases } from "../server/wording.js";
 
+/** A test environment (variables of the real one are never read). */
+const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+
 const content = loadClinicalContent();
 const banned = loadBannedPhrases();
 
@@ -49,8 +52,8 @@ describe("NVIDIA client", () => {
   });
 
   it("is absent without NVIDIA_API_KEY, so the app runs without AI", () => {
-    expect(nvidiaClientFromEnv({})).toBeUndefined();
-    expect(nvidiaClientFromEnv({ NVIDIA_API_KEY: "k", NEMOTRON_MODEL: "m" })?.model).toBe("m");
+    expect(nvidiaClientFromEnv(env({}))).toBeUndefined();
+    expect(nvidiaClientFromEnv(env({ NVIDIA_API_KEY: "k", NEMOTRON_MODEL: "m" }))?.model).toBe("m");
   });
 });
 
@@ -121,6 +124,11 @@ describe("translation", () => {
   it("the Nemotron translator refuses a reply with the wrong number of strings", async () => {
     await expect(createNemotronTranslator(fakeClient('{"translations": ["un"]}')).translate(["a", "b"], "ar")).rejects.toThrow(/wrong shape/);
     expect(await createNemotronTranslator(fakeClient('{"translations": ["أ", "ب"]}')).translate(["a", "b"], "ar")).toEqual(["أ", "ب"]);
+  });
+
+  it("refuses a translation with replacement characters (seen live: Arabic cut mid-sentence), so French is shown", async () => {
+    await expect(createNemotronTranslator(fakeClient('{"translations": ["وجه، أو��", "ب"]}')).translate(["a", "b"], "ar")).rejects.toThrow(/garbled/);
+    expect(await localizeQuestion(q, "ar", { translate: async (t) => t.map(() => "مرفق�") }, banned)).toBe(q);
   });
 
   it("the engine shows every question in the patient's language", async () => {
