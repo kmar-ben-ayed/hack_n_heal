@@ -1,14 +1,7 @@
 import { PHOTO_MAX_BYTES } from "../photos.js";
+import { PHOTO_STEPS, type PhotoPick, type PhotoSource } from "./pickPhotoShared.js";
 
-export type PhotoPick = { ok: true; mime: "image/jpeg"; dataBase64: string } | { ok: false; reason: "canceled" | "unsupported" | "too-large" };
-
-/** Longest side and JPEG quality tried in turn until the photo fits under PHOTO_MAX_BYTES. */
-const STEPS = [
-  { side: 1600, quality: 0.8 },
-  { side: 1280, quality: 0.7 },
-  { side: 1024, quality: 0.6 },
-  { side: 800, quality: 0.5 },
-] as const;
+export type { PhotoPick, PhotoSource } from "./pickPhotoShared.js";
 
 const bytesOf = (b64: string) => Math.floor((b64.length * 3) / 4);
 
@@ -16,12 +9,12 @@ const bytesOf = (b64: string) => Math.floor((b64.length * 3) / 4);
  * Web: the patient takes or picks a photo with the browser's file input (camera on phones), then it is
  * resized and re-encoded as JPEG on the device so that it fits the upload limit. Phones: pickPhoto.native.ts.
  */
-export function pickPhoto(): Promise<PhotoPick> {
+export function pickPhoto(source: PhotoSource): Promise<PhotoPick> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
-    input.setAttribute("capture", "environment");
+    if (source === "camera") input.setAttribute("capture", "environment");
     let done = false;
     const finish = (r: PhotoPick | Promise<PhotoPick>) => {
       if (done) return;
@@ -50,7 +43,7 @@ async function compress(file: Blob): Promise<PhotoPick> {
       i.onerror = () => reject(new Error("image"));
       i.src = url;
     });
-    for (const { side, quality } of STEPS) {
+    for (const { side, quality } of PHOTO_STEPS) {
       const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));

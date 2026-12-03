@@ -32,13 +32,15 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [showOthers, setShowOthers] = useState(false);
+  /** Which of the patient's guides (by profile); the server's default first. */
+  const [guide, setGuide] = useState<string | null>(null);
   const load = useCallback(() => {
     setLoading(true);
-    api.get<AnalysisReport>(`/zone-a/patients/${patientId}/analysis`).then(
+    api.get<AnalysisReport>(`/zone-a/patients/${patientId}/analysis${guide ? `?guide=${encodeURIComponent(guide)}` : ""}`).then(
       (r) => (setReport(r), setLoading(false)),
       () => setLoading(false),
     );
-  }, [api, patientId]);
+  }, [api, patientId, guide]);
   useEffect(() => {
     load();
     return subscribeLive(api, `/zone-a/patients/${patientId}/events`, (e) => {
@@ -53,6 +55,15 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   return (
     <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
+      {report.guides.length > 1 && (
+        <p role="group" aria-label="Cahier de surveillance">
+          {report.guides.map((g) => (
+            <button key={g.profile} className={g.profile === report.profile ? undefined : "secondary"} aria-pressed={g.profile === report.profile} onClick={() => setGuide(g.profile)} style={{ marginRight: 6 }}>
+              {g.title_fr}
+            </button>
+          ))}
+        </p>
+      )}
       <p className="muted" style={{ marginTop: 0 }}>
         Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance {report.weekly ? report.weekly.title_fr.replace(/^questionnaire hebdomadaire\s*/i, "") : "PR"} de l'étudiant en médecine
         et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.

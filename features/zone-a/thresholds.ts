@@ -21,6 +21,16 @@ export const THRESHOLD_METRICS = {
 export type ThresholdMetric = keyof typeof THRESHOLD_METRICS;
 export const ThresholdMetric = z.enum(Object.keys(THRESHOLD_METRICS) as [ThresholdMetric, ...ThresholdMetric[]]);
 
+/** What the doctor's form shows for one metric (code metrics above, or a weekly questionnaire's scale from data). */
+export interface MetricInfo {
+  id: string;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+}
+export const staticMetric = (id: ThresholdMetric): MetricInfo => ({ id, ...THRESHOLD_METRICS[id] });
+
 /** Levels a doctor's threshold can raise (0 = nothing to do, so not offered). */
 const AlertLevel = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
@@ -36,8 +46,8 @@ export type ThresholdInput = z.infer<typeof ThresholdInput>;
 const LEVEL_FR = { 1: "à noter", 2: "médecin aujourd'hui", 3: "urgence 190" } as const;
 
 /** "au-dessus de 300 mg/dL → urgence 190 ; en dessous de 70 mg/dL → médecin aujourd'hui" */
-export function describeRuleFr(metric: ThresholdMetric, bands: readonly { above?: number; below?: number; level: number }[]): string {
-  const unit = THRESHOLD_METRICS[metric].unit;
+export function describeRuleFr(metric: ThresholdMetric | { unit: string }, bands: readonly { above?: number; below?: number; level: number }[]): string {
+  const unit = typeof metric === "string" ? THRESHOLD_METRICS[metric].unit : metric.unit;
   return bands
     .map((b) => `${b.above !== undefined ? `au-dessus de ${b.above}` : `en dessous de ${b.below}`} ${unit} → ${LEVEL_FR[b.level as 1 | 2 | 3] ?? `niveau ${b.level}`}`)
     .join(" ; ");

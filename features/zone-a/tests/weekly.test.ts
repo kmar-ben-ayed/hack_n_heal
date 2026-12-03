@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NemotronOutput, type Question, type ResponseItem } from "../contracts.js";
 import type { SummaryEntry } from "../server/aiSummary.js";
-import { analyze } from "../server/analysis.js";
+import { analysisGuides, analyze } from "../server/analysis.js";
 import { loadClinicalContent } from "../server/content.js";
 import { nextQuestion } from "../server/engine.js";
 import { weeklyQuestionnaires } from "../server/weekly.js";
@@ -106,12 +106,26 @@ describe("weekly rules of the guides (weekly_rules)", () => {
     expect(weeklyRedFlagValue(ref("lupus"), found).value).toBe(0);
   });
 
-  it("thresholds written in the guide: blood pressure 160/100 and platelets under 50 G/L", () => {
+  it("thresholds written in the guide: blood pressure 160/100, platelets under 50 G/L, proteinuria from 0,5 g/24h", () => {
     const e = entry("lupus", { "lupus-tension-haut": 165, "lupus-tension-bas": 90 });
-    const labs: LabResult[] = [{ entryId: "l", submittedAt: "2026-11-19T00:00:00.000Z", sampledOn: "2026-11-19", plaquettes: 42 }];
+    const labs: LabResult[] = [{ entryId: "l", submittedAt: "2026-11-19T00:00:00.000Z", sampledOn: "2026-11-19", plaquettes: 42, proteinurie: 0.6 }];
     const found = detectWeekly(ref("lupus"), e, [], labs, "2026-11-16T00:00:00.000Z");
     expect(found).toContainEqual(expect.objectContaining({ situationId: "les-poussee-renale", status: "detected", basis: ["wk.lupus-tension-haut"] }));
     expect(found).toContainEqual(expect.objectContaining({ situationId: "les-cytopenie-hemorragie", status: "detected", basis: ["lab.plaquettes"] }));
+    expect(found).toContainEqual(expect.objectContaining({ situationId: "les-anomalie-biologique", status: "detected", basis: ["lab.proteinurie"] }));
+  });
+
+  it("a patient with two of these diseases: the doctor can switch between both guides", async () => {
+    expect(analysisGuides(["lupus", "sjogren"], content.references!, weekly).map((g) => g.profile)).toEqual(["lupus", "sjogren"]);
+    expect(analysisGuides(["rheumatoid-arthritis", "lupus"], content.references!, weekly).map((g) => g.profile)).toEqual(["rheumatoid-arthritis", "lupus"]);
+    const sj = analysisGuides(["lupus", "sjogren"], content.references!, weekly)[1]!;
+    const e = entry("sjogren", { "ss-rf-lymphome": true });
+    const input = { since: "2026-11-16T00:00:00.000Z", until: "2026-11-21T00:00:00.000Z", responses: [e], glucose: [], questions: [], alerts: [] };
+    const first = await analyze({ banned: [] }, { profiles: ["lupus", "sjogren"], ageBand: "adult" }, content.references!, input);
+    expect(first).toMatchObject({ profile: "lupus", guides: [{ profile: "lupus" }, { profile: "sjogren" }] });
+    const second = await analyze({ banned: [] }, { profiles: ["lupus", "sjogren"], ageBand: "adult" }, content.references!, { ...input, weekly: sj.weekly });
+    expect(second.profile).toBe("sjogren");
+    expect(second.items.map((i) => i.situationId)).toContain("ss-lymphome");
   });
 
   it("the analysis reads the weekly answers and shows the computed scores", async () => {

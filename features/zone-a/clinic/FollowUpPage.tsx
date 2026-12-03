@@ -4,7 +4,7 @@ import { AnswerSpec, Topic, isWeeklyTemplate, type StaticTemplateId, type Doctor
 import { showAnswer } from "../patient/format.js";
 import { SummaryView } from "./SummaryView.js";
 import { ThresholdsEditor } from "./ThresholdsEditor.js";
-import type { ThresholdMetric } from "../thresholds.js";
+import { staticMetric, type MetricInfo, type ThresholdMetric } from "../thresholds.js";
 import { subscribeLive } from "../liveShared.js";
 import type { PhotoData } from "../photos.js";
 
@@ -58,7 +58,8 @@ function specOf(type: EditableType, options: string): AnswerSpec {
  * Doctor's view of one questionnaire for one patient: every submission with each question as it was
  * asked (and why, for AI questions), and the doctor's own questions for this patient.
  */
-export function makeFollowUpPage(templateId: TemplateId, title?: string) {
+export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyMetrics: MetricInfo[] = []) {
+  const metrics = isWeeklyTemplate(templateId) ? weeklyMetrics : SCALE_METRICS[templateId].map(staticMetric);
   return function FollowUpPage({ patient, api }: ClinicPageProps) {
     const pid = patient.patient.id;
     const [history, setHistory] = useState<HistoryItem[] | null>(null);
@@ -146,7 +147,7 @@ export function makeFollowUpPage(templateId: TemplateId, title?: string) {
         {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
         <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
 
-        {!isWeeklyTemplate(templateId) && <ThresholdsEditor api={api} patientId={pid} metrics={SCALE_METRICS[templateId]} />}
+        {metrics.length > 0 && <ThresholdsEditor api={api} patientId={pid} metrics={metrics} />}
 
         <h3>Vos questions pour ce patient</h3>
         {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}
@@ -270,6 +271,7 @@ function PhotoView({ api, patientId, photoId }: { api: import("@hk/ui").ZoneApi;
 interface WeeklyOffered {
   id: TemplateId;
   title_fr: string;
+  metrics: MetricInfo[];
 }
 
 /**
@@ -282,6 +284,6 @@ export function WeeklyFollowUp(props: ClinicPageProps) {
   useEffect(() => {
     props.api.get<WeeklyOffered[]>(`/zone-a/patients/${pid}/weekly`).then(setList, () => undefined);
   }, [props.api, pid]);
-  const pages = useMemo(() => list.map((w) => ({ id: w.id, Page: makeFollowUpPage(w.id, w.title_fr) })), [list]);
+  const pages = useMemo(() => list.map((w) => ({ id: w.id, Page: makeFollowUpPage(w.id, w.title_fr, w.metrics) })), [list]);
   return <>{pages.map(({ id, Page }) => <Page key={id} {...props} />)}</>;
 }

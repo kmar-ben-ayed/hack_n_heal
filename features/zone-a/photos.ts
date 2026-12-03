@@ -6,6 +6,11 @@ import { z } from "zod";
  */
 export const PHOTO_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
 export const PHOTO_MAX_BYTES = 600_000;
+/**
+ * A photo no sent questionnaire points to is deleted after this many days (the patient gave up, or chose another
+ * photo). Long enough for a questionnaire waiting on the phone without network.
+ */
+export const PHOTO_UNSENT_DAYS = 7;
 
 export const PhotoInput = z.object({
   mime: z.enum(PHOTO_MIME),

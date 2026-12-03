@@ -4,6 +4,7 @@ import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import type { LocalizedText, TemplateId } from "../contracts.js";
 import { pick, ta, type ZoneAStringKey } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
+import { subscribeLive } from "../liveShared.js";
 import { DailyCheckinScreen, Questionnaire, RaFlareScreen, RaHaqScreen, RaWeeklyScreen } from "./QuestionnaireScreen.js";
 
 /** What GET /zone-a/questionnaires says this patient can fill in. */
@@ -13,6 +14,8 @@ interface Offered {
   module: string;
   weekly?: boolean;
   title?: LocalizedText;
+  /** Weekly questionnaires: never filled in, or the last one is older than the interval of its data file. */
+  due?: boolean;
 }
 
 type Tab = { key: string; label: string; render: () => ReactElement };
@@ -28,7 +31,12 @@ export function DailyHub(props: PatientScreenProps) {
   const [view, setView] = useState("daily");
   const [offered, setOffered] = useState<Offered[]>([]);
   useEffect(() => {
-    props.api.get<Offered[]>("/zone-a/questionnaires").then(setOffered, () => undefined);
+    const load = () => props.api.get<Offered[]>("/zone-a/questionnaires").then(setOffered, () => undefined);
+    void load();
+    // A questionnaire sent (here or on another device) is no longer due.
+    return subscribeLive(props.api, "/zone-a/events", (e) => {
+      if (e.type === "response" || e.type === "reconnected") void load();
+    });
   }, [props.api]);
 
   const label = (key: ZoneAStringKey) => ta(locale, key);
@@ -44,7 +52,7 @@ export function DailyHub(props: PatientScreenProps) {
     ...weekly.map((o) => ({
       key: o.id,
       // Two weekly questionnaires (two diseases): their titles from the data tell them apart.
-      label: weekly.length > 1 && o.title ? pick(o.title, locale) : label("a.weekly.open"),
+      label: `${weekly.length > 1 && o.title ? pick(o.title, locale) : label("a.weekly.open")}${o.due ? ` · ${label("a.weekly.due")}` : ""}`,
       render: () => <Questionnaire key={o.id} {...props} templateId={o.id} version={o.version} title={o.title} />,
     })),
   ];

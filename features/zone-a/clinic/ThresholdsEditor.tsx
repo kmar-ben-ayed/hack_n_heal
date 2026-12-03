@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ThresholdRule } from "@hk/contracts";
 import type { ZoneApi } from "@hk/ui";
-import { describeRuleFr, THRESHOLD_METRICS, type ThresholdMetric } from "../thresholds.js";
+import { describeRuleFr, type MetricInfo } from "../thresholds.js";
 
 type Level = 1 | 2 | 3;
 const LEVELS: { value: Level; label: string }[] = [
@@ -29,7 +29,11 @@ function rowOf(rule?: ThresholdRule): Row {
  * The doctor's alert thresholds for some metrics of this patient. Nothing alerts until a threshold is
  * set; the level then comes from core/safety and the patient sees that level's fixed message.
  */
-export function ThresholdsEditor({ api, patientId, metrics }: { api: ZoneApi; patientId: string; metrics: ThresholdMetric[] }) {
+export function ThresholdsEditor({ api, patientId, metrics: infos }: { api: ZoneApi; patientId: string; metrics: MetricInfo[] }) {
+  // Keyed on the ids, not the array: a new array each render would reload the thresholds in a loop.
+  const key = infos.map((i) => i.id).join("\n");
+  const metrics = useMemo(() => (key ? key.split("\n") : []), [key]);
+  const info = (m: string) => infos.find((i) => i.id === m)!;
   const [rules, setRules] = useState<ThresholdRule[]>([]);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [saved, setSaved] = useState<string | null>(null);
@@ -43,7 +47,7 @@ export function ThresholdsEditor({ api, patientId, metrics }: { api: ZoneApi; pa
   }, [api, patientId, metrics]);
   useEffect(load, [load]);
 
-  async function save(m: ThresholdMetric) {
+  async function save(m: string) {
     const r = rows[m] ?? emptyRow;
     setError(null);
     setSaved(null);
@@ -55,22 +59,22 @@ export function ThresholdsEditor({ api, patientId, metrics }: { api: ZoneApi; pa
       setSaved(m);
       load();
     } catch {
-      setError(`Seuil refusé pour « ${THRESHOLD_METRICS[m].label} » (valeurs entre ${THRESHOLD_METRICS[m].min} et ${THRESHOLD_METRICS[m].max}, le seuil bas sous le seuil haut).`);
+      setError(`Seuil refusé pour « ${info(m).label} » (valeurs entre ${info(m).min} et ${info(m).max}, le seuil bas sous le seuil haut).`);
     }
   }
 
   const set = (m: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [m]: { ...(cur[m] ?? emptyRow), ...patch } }));
   return (
     <details>
-      <summary>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric as ThresholdMetric)).length} défini(s))</summary>
+      <summary>Seuils d'alerte ({rules.filter((r) => metrics.includes(r.metric)).length} défini(s))</summary>
       <p className="muted">Aucune alerte tant qu'aucun seuil n'est fixé. Le niveau est appliqué par core/safety et le patient voit le message fixe du niveau.</p>
       {metrics.map((m) => {
         const r = rows[m] ?? emptyRow;
         const rule = rules.find((x) => x.metric === m);
-        const unit = THRESHOLD_METRICS[m].unit;
+        const unit = info(m).unit;
         return (
           <div key={m} style={{ margin: "10px 0" }}>
-            <strong>{THRESHOLD_METRICS[m].label}</strong> <span className="muted">{rule ? `· actuel : ${describeRuleFr(m, rule.bands)}` : "· aucun seuil"}</span>
+            <strong>{info(m).label}</strong> <span className="muted">{rule ? `· actuel : ${describeRuleFr(info(m), rule.bands)}` : "· aucun seuil"}</span>
             <div>
               Au-dessus de <input style={{ width: 80 }} value={r.above} onChange={(e) => set(m, { above: e.target.value })} /> {unit} →{" "}
               <select value={r.aboveLevel} onChange={(e) => set(m, { aboveLevel: Number(e.target.value) as Level })}>
