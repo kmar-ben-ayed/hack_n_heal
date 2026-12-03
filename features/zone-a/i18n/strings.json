@@ -90,7 +90,7 @@
     "a.ra-setup.title": "Dossier polyarthrite",
     "a.ra-flare.title": "Mes douleurs ont augmenté",
     "a.ra-flare.open": "Mes douleurs ont augmenté",
-    "a.ra-flare.labs": "Si vous avez un bilan récent (CRP ou VS), ajoutez-le ici pour votre médecin. Sinon, vous pouvez fermer.",
+    "a.ra-flare.labs": "Si un bilan récent (CRP ou VS) est disponible, ajoutez-le ici pour votre médecin. Sinon, vous pouvez fermer.",
     "a.slider.hint": "Touchez ou glissez sur la barre, ou utilisez − et +.",
     "a.joints.hint": "Touchez chaque articulation concernée (vous êtes vu de dos : votre gauche est à gauche).",
     "a.joints.body": "Corps (vu de dos)",
