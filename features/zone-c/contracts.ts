@@ -205,6 +205,12 @@ export interface EnergyResponse {
   recent: EnergyInput[];
   tips: LocalText[];
 }
+/** Foods holding the most of a nutrient the doctor named, per usual portion. From the food table only. */
+export interface FoodList {
+  nutrient: Nutrient;
+  /** Most first. `amount` is null when the patient's age band gets no numbers. */
+  foods: { id: string; name: LocalText; measure: Measure; amount: Range | null }[];
+}
 export interface WeekDay {
   day: string;
   meals: number;
