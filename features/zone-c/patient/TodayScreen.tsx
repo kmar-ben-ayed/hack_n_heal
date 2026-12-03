@@ -1,19 +1,38 @@
 import type { PatientScreenProps } from "@hk/ui";
 import { Card, Txt, type PatientUi } from "@hk/ui/native";
-import { Nutrient, type Goal, type SaltSource, type TodayResponse, type Totals } from "../contracts.js";
+import { Nutrient, type Goal, type SaltSource, type TodayResponse, type Totals, type WeekDay } from "../contracts.js";
 import { formatRange } from "../domain/totals.js";
 import { goalAmount } from "../domain/units.js";
 import { tc } from "../i18n/index.js";
-import { ReviewCard, useLoad, useUi, ZonePage } from "./parts.js";
+import { formatDay, ReviewCard, useLoad, useUi, ZonePage } from "./parts.js";
 
 const unit = (n: Nutrient) => (n === "kcal" ? "kcal" : "g");
 const round = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+
+/** The last seven days as counts of what was noted: no nutrient, no score, no streak to lose. */
+function WeekCard({ ui, week }: { ui: PatientUi; week: WeekDay[] }) {
+  const { locale } = ui;
+  return (
+    <Card>
+      <Txt ui={ui} variant="h3">{tc(locale, "c.week.title")}</Txt>
+      {week.map((d) => {
+        const parts = [
+          ...(d.meals ? [tc(locale, "c.week.meals", { n: d.meals })] : []),
+          ...(d.activityMinutes ? [tc(locale, "c.week.activity", { n: d.activityMinutes })] : []),
+          ...(d.goalsDone ? [tc(locale, "c.week.goals", { n: d.goalsDone })] : []),
+        ];
+        return <Txt key={d.day} ui={ui} tone={parts.length ? "ink" : "muted"}>{`${formatDay(d.day, locale)} : ${parts.join(" · ") || tc(locale, "c.week.none")}`}</Txt>;
+      })}
+    </Card>
+  );
+}
 
 /** What was logged today beside the doctor's goals. Facts only: no colour or word judges a value. */
 export function TodayScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
   const { locale } = ui;
   const { data, failed, reload } = useLoad<TodayResponse>(api, "/zone-c/today");
+  const week = useLoad<WeekDay[]>(api, "/zone-c/week");
   return (
     <ZonePage ctx={ctx} title="c.today.title" ready={!!data} failed={failed} onRetry={reload}>
       {data && (
@@ -23,6 +42,7 @@ export function TodayScreen({ ctx, api }: PatientScreenProps) {
             <Txt ui={ui} variant="h3">{tc(locale, "c.today.meals", { n: data.mealsLogged })}</Txt>
             {data.totals ? <Estimates ui={ui} totals={data.totals} goals={data.goals} /> : data.mealsLogged > 0 && <Txt ui={ui}>{tc(locale, "c.today.child")}</Txt>}
           </Card>
+          {week.data && <WeekCard ui={ui} week={week.data} />}
         </>
       )}
     </ZonePage>

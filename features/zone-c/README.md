@@ -9,7 +9,7 @@ Doctor's goals only (no generic plan), daily nutrition checklist, meal logging w
 | `contracts.ts` | zod schemas for this zone's journal entry types (`c.*`) and API |
 | `manifest.ts` | what this zone plugs into the apps; `enabled: false` until it works end to end |
 | `base.ts` | the manifest without screens or server code |
-| `domain/` | pure rules: units, food table, totals, visibility by age, weather card, summary lines |
+| `domain/` | pure rules: units, food table, totals, visibility by age, weather card, summary lines, day-by-day view |
 | `i18n/` | strings (`c.*`) in fr, ar and Darija; scanned for banned phrases |
 | `server/` | API routes and the loader of `data/clinical/nutrition`. No tables: goals, settings and review answers are `source: doctor` journal entries |
 | `patient/` | patient app screens (React Native) |
@@ -27,4 +27,8 @@ Read other zones' data through `core/journal`. Alert levels are decided by `core
 - Glucose (`a.glucose-reading`) is read from the journal and only displayed. Alerts stay with zone A and `core/safety`.
 - A weather card needs the doctor switch, a governorate and a threshold in `weather.yaml` (empty until the med team sets it).
 - Set `ZONE_C_REVIEWED_ONLY=1` for a demo with reviewed content only: files still in `draft` then count as empty.
-- Not built: `c.alarms`, `c.fatigue-tips`, photo storage and the photo check (fields are reserved on `c.meal`).
+- Reminders and limits (`c.alarms`) show the doctor's words beside what was logged. They send no phone notification and never compare the two.
+- Energy tips (`c.fatigue-tips`) never depend on what the patient answered.
+- The Ramadan meal rhythm is set by the doctor and only renames meals. It says nothing about fasting.
+- A removed meal (`c.meal-cancel`) stays in the journal; the doctor sees how many were removed. Read meals with `MEAL_TYPES`.
+- Not built: photo storage and the photo check (fields are reserved on `c.meal`).

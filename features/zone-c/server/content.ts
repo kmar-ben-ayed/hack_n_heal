@@ -8,17 +8,20 @@ import { GoalNutrient, LocalText } from "../contracts.js";
 import { buildFoodTable, DishFile, FoodFile, type FoodTable } from "../domain/foods.js";
 import { WeatherFile } from "../domain/weather.js";
 
-/** data/clinical/nutrition at the repository root. */
+/** data/clinical/nutrition at the repository root. The fatigue tips are next to it, in data/clinical/tips. */
 export const NUTRITION_ROOT = fileURLToPath(new URL("../../../data/clinical/nutrition/", import.meta.url));
 
 const HygieneFile = z.object({ items: z.array(z.object({ id: z.string(), profiles: z.array(DiseaseProfile).optional(), name: LocalText })) });
 const TipsFile = z.object({ tips: z.array(z.object({ id: z.string(), nutrients: z.array(GoalNutrient).min(1), text: LocalText })) });
+
+const FatigueFile = z.object({ tips: z.array(z.object({ id: z.string(), profiles: z.array(DiseaseProfile).optional(), text: LocalText })) });
 
 export interface NutritionContent {
   foods: FoodTable;
   weather: WeatherFile;
   hygiene: z.infer<typeof HygieneFile>["items"];
   tips: z.infer<typeof TipsFile>["tips"];
+  fatigue: z.infer<typeof FatigueFile>["tips"];
 }
 
 /**
@@ -43,5 +46,6 @@ export function loadNutritionContent({ root = NUTRITION_ROOT, reviewedOnly = fal
     weather: read("weather.yaml", WeatherFile, { thresholds: { uv_index_max: null, temperature_max_c: null }, cards: { uv: [], heat: [] } }),
     hygiene: read("hygiene.yaml", HygieneFile, { items: [] }).items,
     tips: read("tips.yaml", TipsFile, { tips: [] }).tips,
+    fatigue: read("../tips/fatigue.yaml", FatigueFile, { tips: [] }).tips,
   };
 }

@@ -2,14 +2,17 @@ import { useState } from "react";
 import { View } from "react-native";
 import { space, type PatientScreenProps } from "@hk/ui";
 import { Button, Card, TextField, Txt } from "@hk/ui/native";
-import { MealSlot, type FoodOption, type MealInput, type MealItem, type MealRecord } from "../contracts.js";
+import { SLOTS, type MealSlot, type FoodOption, type MealInput, type MealItem, type MealRecord } from "../contracts.js";
 import { pick, tc } from "../i18n/index.js";
 import { Chip, ErrorCard, formatDate, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
 
 const HOURS_AGO = [0, 1, 2, 4];
+/** Until the doctor's rhythm is loaded, and if it cannot be. */
+const USUAL: MealSlot[] = SLOTS.usual;
 
 /** The meal slot for a time of day: only a starting point, the patient can change it. */
-const slotNow = (h: number): MealSlot => (h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 18 ? "snack" : "dinner");
+const slotNow = (h: number, slots: MealSlot[]): MealSlot =>
+  slots.includes("iftar") ? (h < 12 ? "suhoor" : h < 21 ? "iftar" : "snack") : (h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 18 ? "snack" : "dinner");
 
 /**
  * Logging a meal: foods with household portions, or repeating a recent meal. Children and teens get
@@ -22,14 +25,18 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
   const child = ctx.patient.ageBand === "child";
   const foods = useLoad<FoodOption[]>(api, "/zone-c/foods");
   const recent = useLoad<MealRecord[]>(api, "/zone-c/meals");
-  const [slot, setSlot] = useState<MealSlot>(() => slotNow(new Date().getHours()));
+  const rhythm = useLoad<{ slots: MealSlot[] }>(api, "/zone-c/meal-slots");
+  const slots = rhythm.data?.slots ?? USUAL;
+  const [chosen, setSlot] = useState<MealSlot | null>(null);
+  const slot = chosen && slots.includes(chosen) ? chosen : slotNow(new Date().getHours(), slots);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [hoursAgo, setHoursAgo] = useState(0);
   const [items, setItems] = useState<MealItem[]>([]);
   const [query, setQuery] = useState("");
   const [shared, setShared] = useState(false);
   const [salt, setSalt] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"sent" | "error" | null>(null);
+  const [notice, setNotice] = useState<"sent" | "removed" | "error" | null>(null);
 
   const byId = new Map(foods.data?.map((f) => [f.id, f]));
   const label = (i: MealItem) => ("freeText" in i ? i.freeText : byId.has(i.foodId) ? pick(byId.get(i.foodId)!.name, locale) : i.foodId);
@@ -45,6 +52,18 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
     setQuery("");
     setItems((list) => [...list, item]);
   };
+
+  async function remove(entryId: string) {
+    setNotice(null);
+    try {
+      await api.post("/zone-c/meals/cancel", { entryId });
+      setRemoving(null);
+      setNotice("removed");
+      void recent.reload();
+    } catch {
+      setNotice("error");
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -74,9 +93,11 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
         </Card>
       )}
 
+      {notice === "removed" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.meal.removed")}</Txt>}
+
       <Txt ui={ui} variant="label">{tc(locale, "c.meal.slot")}</Txt>
       <Wrap ui={ui}>
-        {MealSlot.options.map((s) => <Chip key={s} ui={ui} label={tc(locale, `c.meal.${s}`)} on={slot === s} onPress={() => setSlot(s)} />)}
+        {slots.map((s) => <Chip key={s} ui={ui} label={tc(locale, `c.meal.${s}`)} on={slot === s} onPress={() => setSlot(s)} />)}
       </Wrap>
       {!young && (
         <>
@@ -96,6 +117,15 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
             <View key={m.entryId} style={{ gap: space.xxs }}>
               <Txt ui={ui} variant="small" tone="muted">{formatDate(m.eatenAt, locale)}</Txt>
               <Button ui={ui} variant="secondary" label={m.items.map(label).join(", ")} onPress={() => { setNotice(null); setItems(m.items); setShared(m.sharedPlate); }} />
+              {/* Two taps: nothing is removed by accident. Not offered to children. */}
+              {!child && (
+                <Button
+                  ui={ui}
+                  variant="ghost"
+                  label={tc(locale, removing === m.entryId ? "c.meal.cancel-confirm" : "c.meal.cancel")}
+                  onPress={() => (removing === m.entryId ? remove(m.entryId) : setRemoving(m.entryId))}
+                />
+              )}
             </View>
           ))}
         </Card>

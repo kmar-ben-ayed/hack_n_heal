@@ -1,0 +1,10 @@
+id: fatigue-tips
+source: "EXEMPLE, à valider par l'équipe médicale. Inspiré de : EULAR 2023, fatigue dans les rhumatismes inflammatoires (https://doi.org/10.1136/ard-2023-224514)"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# General wording only: no tip depends on what the patient logged. profiles absent = shown to every patient.
+tips:
+  - { id: move, profiles: [lupus, rheumatoid-arthritis], text: { fr: "Une activité physique adaptée peut aider contre la fatigue. Parlez-en à votre médecin.", ar: "النشاط البدني المناسب ينجم يعاون على التعب. احكي مع طبيبك." } }
+  - { id: tell, text: { fr: "Une fatigue nouvelle ou plus forte se signale à votre médecin.", ar: "كي يجيك تعب جديد ولا يزيد، أعلم طبيبك." } }
+  - { id: note, text: { fr: "Notez votre énergie chaque jour : votre médecin verra vos vraies semaines.", ar: "سجل طاقتك كل يوم: طبيبك يشوف أيامك كيما هي." } }

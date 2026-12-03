@@ -11,8 +11,12 @@ export const SaltSource = z.enum(["bread", "harissa", "olives", "cheese", "canne
 export type SaltSource = z.infer<typeof SaltSource>;
 export const Measure = z.enum(["piece", "half-loaf", "plate", "ladle", "tablespoon", "teaspoon", "bowl", "glass", "pot", "portion", "can"]);
 export type Measure = z.infer<typeof Measure>;
-export const MealSlot = z.enum(["breakfast", "lunch", "dinner", "snack"]);
+export const MealSlot = z.enum(["breakfast", "lunch", "dinner", "suhoor", "iftar", "snack"]);
 export type MealSlot = z.infer<typeof MealSlot>;
+/** Which meals the patient is offered. The doctor sets it: it names meals and says nothing about fasting. */
+export const MealRhythm = z.enum(["usual", "ramadan"]);
+export type MealRhythm = z.infer<typeof MealRhythm>;
+export const SLOTS: Record<MealRhythm, MealSlot[]> = { usual: ["breakfast", "lunch", "dinner", "snack"], ramadan: ["iftar", "suhoor", "snack"] };
 
 // ---------------------------------------------------------------- doctor's side
 
@@ -52,9 +56,17 @@ export const Governorate = z.enum([
 export type Governorate = z.infer<typeof Governorate>;
 
 /** Doctor's settings for zone C. Weather cards are switched on with their module, not here. */
-export const Settings = z.object({ governorate: Governorate.nullable(), showNumbersToMinor: z.boolean() });
+export const Settings = z.object({ governorate: Governorate.nullable(), showNumbersToMinor: z.boolean(), mealRhythm: MealRhythm.default("usual") });
 export type Settings = z.infer<typeof Settings>;
-export const DEFAULT_SETTINGS: Settings = { governorate: null, showNumbersToMinor: false };
+export const DEFAULT_SETTINGS: Settings = { governorate: null, showNumbersToMinor: false, mealRhythm: "usual" };
+
+/** A moment of the day chosen by the doctor, shown as written. Never a dose. */
+export const Reminder = z.object({ id: z.string().uuid(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), text: z.string().trim().min(1).max(120) });
+export type Reminder = z.infer<typeof Reminder>;
+export const RemindersSet = z
+  .object({ reminders: z.array(Reminder).max(12) })
+  .refine((s) => new Set(s.reminders.map((r) => r.id)).size === s.reminders.length, "reminder ids must be unique");
+export type RemindersSet = z.infer<typeof RemindersSet>;
 
 export const ReviewAnswer = z.enum(["no-change", "plan-updated", "consult-requested", "message"]);
 export type ReviewAnswer = z.infer<typeof ReviewAnswer>;
@@ -99,12 +111,28 @@ export const ChecklistTick = z.object({ goalId: z.string().uuid(), day: Day, don
 export type ChecklistTick = z.infer<typeof ChecklistTick>;
 export const HygieneTick = z.object({ itemId: z.string().min(1).max(40), day: Day, done: z.boolean() });
 export type HygieneTick = z.infer<typeof HygieneTick>;
+export const ReminderTick = z.object({ reminderId: z.string().uuid(), day: Day, done: z.boolean() });
+export type ReminderTick = z.infer<typeof ReminderTick>;
+
+export const EnergyLevel = z.enum(["low", "medium", "high"]);
+export const SleepLevel = z.enum(["poor", "fair", "well"]);
+/** One per day: a later answer replaces the day's earlier one. */
+export const EnergyInput = z.object({ day: Day, energy: EnergyLevel, sleep: SleepLevel });
+export type EnergyInput = z.infer<typeof EnergyInput>;
+
+/** A meal logged by mistake: it stays in the journal and stops being counted. */
+export const MealCancel = z.object({ entryId: z.string().uuid() });
+export type MealCancel = z.infer<typeof MealCancel>;
 
 export const EntryTypes = {
   "c.meal": Meal,
+  "c.meal-cancel": MealCancel,
   "c.activity": ActivityInput,
   "c.checklist-tick": ChecklistTick,
   "c.hygiene": HygieneTick,
+  "c.energy": EnergyInput,
+  "c.reminders-set": RemindersSet,
+  "c.reminder-tick": ReminderTick,
   "c.goals-set": GoalsSet,
   "c.settings-set": Settings,
   "c.review-response": ReviewResponse,
@@ -159,6 +187,26 @@ export interface HygieneResponse {
   day: string;
   items: { id: string; name: LocalText; done: boolean }[];
 }
+export interface AlarmsResponse {
+  day: string;
+  /** In time order. */
+  reminders: { reminder: Reminder; done: boolean }[];
+  /** The doctor's max and min goals. */
+  limits: Goal[];
+  totals: Totals | null;
+}
+export interface EnergyResponse {
+  day: string;
+  /** Latest days first, at most 7. */
+  recent: EnergyInput[];
+  tips: LocalText[];
+}
+export interface WeekDay {
+  day: string;
+  meals: number;
+  activityMinutes: number;
+  goalsDone: number;
+}
 export interface WeatherResponse {
   status: "card" | "none" | "no-location" | "not-configured" | "unavailable";
   kinds: ("uv" | "heat")[];
@@ -183,6 +231,17 @@ export interface GlucosePoint {
   at: string;
   valueMgDl: number;
 }
+/** What was noted on one day, side by side. Nothing is compared or scored. */
+export interface ReviewDay {
+  day: string;
+  meals: ReviewMeal[];
+  glucose: GlucosePoint[];
+  activityMinutes: number;
+  energy: Pick<EnergyInput, "energy" | "sleep"> | null;
+  symptoms: { at: string; text: string; value: number; max: number | null }[];
+  goalsDone: number;
+  goalsAnswered: number;
+}
 export interface ReviewData {
   from: string;
   to: string;
@@ -190,5 +249,6 @@ export interface ReviewData {
   lines: ReviewLine[];
   meals: ReviewMeal[];
   glucose: GlucosePoint[];
+  days: ReviewDay[];
   lastReview: LastReview | null;
 }
