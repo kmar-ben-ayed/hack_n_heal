@@ -25,6 +25,7 @@ import {
   type Goal,
   type HygieneResponse,
   type LastReview,
+  type FoodList,
   type LocalText,
   type MealRecord,
   type Reminder,
@@ -35,6 +36,7 @@ import {
 } from "../contracts.js";
 import { dayBefore, dayOf } from "../domain/day.js";
 import { foodOptions, isKnownItem } from "../domain/foods.js";
+import { foodLists } from "../domain/lists.js";
 import { inPeriod, MEAL_TYPES, mealsIn, reviewLines, summarize } from "../domain/summary.js";
 import { energyIn, pairWithMeal, reviewDays, weekDays } from "../domain/timeline.js";
 import { totalsOf } from "../domain/totals.js";
@@ -116,6 +118,8 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     const append = (patientId: PatientId, type: string, payload: Record<string, unknown>, occurredAt?: string, source: JournalEntry["source"] = "patient") =>
       journal.append(makeEntry({ patientId, zone: "zone-c", type, payload, occurredAt, source }, now));
     const isFuture = (iso: string) => Date.parse(iso) > now().getTime() + 5 * 60_000;
+    /** A forgotten meal or activity can still be noted the next day, not later: the doctor's coverage stays honest. */
+    const isTooOld = (iso: string) => dayOf(iso) < dayBefore(today());
     const badRequest = (reply: FastifyReply, detail: string) => reply.code(400).send({ error: "invalid-request", detail });
     const today = () => dayOf(now().toISOString());
     const visibleTo = async (ctx: PatientWithModules) => numbersVisible(ctx.patient.ageBand, await settingsOf(journal, ctx.patient.id));
@@ -140,6 +144,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.meal-log");
       if (!ctx) return reply;
       if (isFuture(input.eatenAt)) return badRequest(reply, "eatenAt is in the future");
+      if (isTooOld(input.eatenAt)) return badRequest(reply, "only today or yesterday");
       if (!input.items.every((i) => isKnownItem(content.foods, i))) return badRequest(reply, "unknown food or measure");
       const meal: Meal = { ...input, photoRef: null, verification: "unverified" };
       const entry = await append(ctx.patient.id, "c.meal", meal, input.eatenAt);
@@ -289,6 +294,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.activity");
       if (!ctx) return reply;
       if (isFuture(input.doneAt)) return badRequest(reply, "doneAt is in the future");
+      if (isTooOld(input.doneAt)) return badRequest(reply, "only today or yesterday");
       const entry = await append(ctx.patient.id, "c.activity", input, input.doneAt);
       return reply.code(201).send({ entryId: entry.id });
     });
@@ -336,6 +342,15 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       if (!ctx) return reply;
       const named = new Set((await goalsOf(journal, ctx.patient.id)).map((g) => g.nutrient));
       const out: LocalText[] = content.tips.filter((t) => t.nutrients.some((n) => named.has(n))).map((t) => t.text);
+      return out;
+    });
+
+    /** The doctor's goals turned into Tunisian foods, per usual portion. No amounts for a band that gets none. */
+    app.get("/food-lists", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.meal-tips");
+      if (!ctx) return reply;
+      const lists = foodLists(await goalsOf(journal, ctx.patient.id), content.foods);
+      const out: FoodList[] = (await visibleTo(ctx)) ? lists : lists.map((l) => ({ ...l, foods: l.foods.map((f) => ({ ...f, amount: null })) }));
       return out;
     });
 
