@@ -1,0 +1,11 @@
+id: hygiene-list
+source: "EXEMPLE, à valider par l'équipe médicale. Inspiré de : IWGDF (examen quotidien des pieds dans le diabète)"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# profiles absent = shown to every patient whose doctor switched the module on.
+items:
+  - { id: feet, profiles: [diabetes-t1, diabetes-t2], name: { fr: "J'ai regardé mes pieds", ar: "ثبتت في ساقيّ" } }
+  - { id: mouth, name: { fr: "J'ai brossé mes dents", ar: "نظفت أسناني" } }
+  - { id: skin, name: { fr: "J'ai pris soin de ma peau", ar: "اعتنيت بجلدي" } }
+  - { id: water, name: { fr: "J'ai bu de l'eau", ar: "شربت الماء" } }

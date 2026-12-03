@@ -1,0 +1,13 @@
+id: weather-cards
+source: "EULAR 2023 (photoprotection, https://pubmed.ncbi.nlm.nih.gov/37433575/) ; CDC, Managing Diabetes in the Heat (https://www.cdc.gov/diabetes/articles/managing-diabetes-in-the-heat.html). Formulations à valider par l'équipe médicale"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# Set by the med team. null = the card is never shown: the app does not invent thresholds.
+thresholds: { uv_index_max: null, temperature_max_c: null }
+cards:
+  uv:
+    - { fr: "Crème solaire, chapeau et manches longues avant de sortir.", ar: "واقي الشمس وشاشية وكمام طويلة قبل ما تخرج." }
+  heat:
+    - { fr: "Buvez de l'eau régulièrement, selon les conseils de votre médecin.", ar: "اشرب الماء بانتظام حسب نصائح طبيبك." }
+    - { fr: "Gardez l'insuline et le lecteur à l'ombre, jamais dans une voiture.", ar: "خلي الأنسولين وجهاز القياس في الظل، وما تخليهمش في الكرهبة." }

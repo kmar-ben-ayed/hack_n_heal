@@ -1,0 +1,396 @@
+id: nutrition-foods
+source: "Valeurs pour 100 g : Anses, table Ciqual 2020 (CC BY 4.0), https://doi.org/10.5281/zenodo.4770600. Poids des mesures ménagères : EXEMPLE, à valider par l'équipe médicale"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# null = value missing in Ciqual (never counted as zero). "< x" in Ciqual is stored as x, traces as 0.
+# kcalComputed: energy missing in Ciqual, computed with the EU 1169/2011 factors (4/4/9/2 for carbs/protein/fat/fibre).
+# salt is the food's own salt: salt added while cooking is not known and not counted.
+foods:
+  - id: bread-baguette
+    ciqual: 7001 # Pain, baguette, courante
+    name: { fr: "Pain (baguette)", ar: "خبز باقات" }
+    group: bread
+    per100: { kcal: 287, carbs: 58.3, protein: 8.27, fat: 1.4, fibre: 2.7, sugars: 2.3, salt: 1.3 }
+    measures: { piece: 50, half-loaf: 125 }
+    saltSource: bread
+    simple: true
+  - id: bread-whole
+    ciqual: 7110 # Pain complet ou intégral (à la farine T150)
+    name: { fr: "Pain complet", ar: "خبز كامل" }
+    group: bread
+    per100: { kcal: 244, carbs: 44.3, protein: 8.38, fat: 1.8, fibre: 6.9, sugars: 2.2, salt: 1.12 }
+    measures: { piece: 50 }
+    saltSource: bread
+  - id: bread-pita
+    ciqual: 7180 # Pain pita
+    name: { fr: "Pain pita", ar: "خبز عربي" }
+    group: bread
+    per100: { kcal: 259, carbs: 53, protein: 7.53, fat: 0.92, fibre: 2.68, sugars: 2.18, salt: 1.38 }
+    measures: { piece: 60 }
+    saltSource: bread
+  - id: couscous-grain
+    ciqual: 9683 # Graine de couscous (semoule de blé dur précuite), cuite, non salée
+    name: { fr: "Semoule de couscous cuite", ar: "كسكسي (حبوب)" }
+    group: starch
+    per100: { kcal: 157, carbs: 31, protein: 4.56, fat: 1, fibre: 2.3, sugars: 1.6, salt: 0.013 }
+    measures: { plate: 250, ladle: 100, tablespoon: 25 }
+    simple: true
+  - id: pasta
+    ciqual: 9811 # Pâtes sèches standard, cuites, non salées
+    name: { fr: "Pâtes cuites", ar: "مقرونة" }
+    group: starch
+    per100: { kcal: 126, carbs: 25, protein: 3.99, fat: 0.55, fibre: 1.9, sugars: 0.6, salt: 0.01 }
+    measures: { plate: 250, ladle: 100 }
+    simple: true
+  - id: rice
+    ciqual: 9104 # Riz blanc, cuit, non salé
+    name: { fr: "Riz cuit", ar: "أرز" }
+    group: starch
+    per100: { kcal: 145, carbs: 31.8, protein: 2.92, fat: 0.41, fibre: 0.8, sugars: 0.2, salt: 0.01 }
+    measures: { plate: 200, ladle: 100, tablespoon: 25 }
+    simple: true
+  - id: potato-boiled
+    ciqual: 4003 # Pomme de terre, bouillie/cuite à l'eau
+    name: { fr: "Pomme de terre bouillie", ar: "بطاطا مسلوقة" }
+    group: starch
+    per100: { kcal: 80.5, carbs: 16.7, protein: 1.8, fat: 0.34, fibre: 1.8, sugars: 0.86, salt: 0.052 }
+    measures: { piece: 120 }
+    simple: true
+  - id: chickpea
+    ciqual: 20507 # Pois chiche, bouilli/cuit à l'eau
+    name: { fr: "Pois chiches cuits", ar: "حمص مطبوخ" }
+    group: legume
+    per100: { kcal: 147, carbs: 17.7, protein: 8.31, fat: 3, fibre: 8.2, sugars: 0.3, salt: 0.027 }
+    measures: { ladle: 100, tablespoon: 30 }
+  - id: lentil
+    ciqual: 20505 # Lentille, bouillie/cuite à l'eau
+    name: { fr: "Lentilles cuites", ar: "عدس مطبوخ" }
+    group: legume
+    per100: { kcal: 104, carbs: 12.2, protein: 9.02, fat: 0.38, fibre: 7.9, sugars: 1.8, salt: 0.005 }
+    measures: { bowl: 250, ladle: 100 }
+    kcalComputed: true
+    simple: true
+  - id: white-bean
+    ciqual: 20502 # Haricot blanc, bouilli/cuit à l'eau
+    name: { fr: "Haricots blancs cuits", ar: "لوبيا بيضاء" }
+    group: legume
+    per100: { kcal: 112, carbs: 12, protein: 6.75, fat: 1.1, fibre: 13.8, sugars: 0.3, salt: 0.023 }
+    measures: { bowl: 250, ladle: 100 }
+  - id: broad-bean
+    ciqual: 20500 # Fève, bouillie/cuite à l'eau
+    name: { fr: "Fèves cuites", ar: "فول مطبوخ" }
+    group: legume
+    per100: { kcal: 82.9, carbs: 9.35, protein: 8.06, fat: 0.8, fibre: 3.1, sugars: 0.4, salt: 0.025 }
+    measures: { bowl: 250, ladle: 100 }
+  - id: olive-oil
+    ciqual: 17270 # Huile d'olive vierge extra
+    name: { fr: "Huile d'olive", ar: "زيت زيتونة" }
+    group: fat
+    per100: { kcal: 900, carbs: 0, protein: 0.5, fat: 99.9, fibre: 0, sugars: 0, salt: 0.013 }
+    measures: { tablespoon: 10 }
+  - id: olive-green
+    ciqual: 13033 # Olive verte, en saumure, égouttée
+    name: { fr: "Olives vertes", ar: "زيتون أخضر" }
+    group: condiment
+    per100: { kcal: 155, carbs: 0, protein: 1.31, fat: 15.7, fibre: 3.6, sugars: 0, salt: 3.15 }
+    measures: { piece: 4, tablespoon: 20 }
+    saltSource: olives
+  - id: olive-black
+    ciqual: 13032 # Olive noire, en saumure, égouttée
+    name: { fr: "Olives noires", ar: "زيتون أسود" }
+    group: condiment
+    per100: { kcal: 173, carbs: 0.1, protein: 1.38, fat: 17.2, fibre: 6.2, sugars: 0, salt: 1.77 }
+    measures: { piece: 4, tablespoon: 20 }
+    kcalComputed: true
+    saltSource: olives
+  - id: harissa
+    ciqual: 11112 # Harissa (sauce condimentaire), préemballée
+    name: { fr: "Harissa", ar: "هريسة" }
+    group: condiment
+    per100: { kcal: 76, carbs: 7.3, protein: 2.72, fat: 2.9, fibre: 5.1, sugars: null, salt: 2.81 }
+    measures: { tablespoon: 15, teaspoon: 5 }
+    kcalComputed: true
+    saltSource: harissa
+  - id: tomato-paste
+    ciqual: 20068 # Tomate, concentré, appertisé
+    name: { fr: "Concentré de tomate", ar: "طماطم معجون" }
+    group: condiment
+    per100: { kcal: 99.2, carbs: 17.1, protein: 4.4, fat: 0.53, fibre: 4.2, sugars: 13.3, salt: 0.27 }
+    measures: { tablespoon: 20 }
+    saltSource: canned
+  - id: tuna-oil
+    ciqual: 26180 # Thon à l'huile de tournesol, entier, appertisé, égoutté
+    name: { fr: "Thon à l'huile", ar: "تن بالزيت" }
+    group: protein
+    per100: { kcal: 206, carbs: 0.76, protein: 23.3, fat: 12.2, fibre: 0, sugars: null, salt: 0.93 }
+    measures: { can: 80, tablespoon: 25 }
+    saltSource: canned
+    simple: true
+  - id: sardine-grilled
+    ciqual: 26136 # Sardine, grillée
+    name: { fr: "Sardines grillées", ar: "سردينة مشوية" }
+    group: protein
+    per100: { kcal: 194, carbs: 0, protein: 25.1, fat: 10.4, fibre: 0, sugars: 0, salt: 0.35 }
+    measures: { piece: 40 }
+  - id: egg-boiled
+    ciqual: 22010 # Oeuf, dur
+    name: { fr: "Œuf dur", ar: "عظمة مسلوقة" }
+    group: protein
+    per100: { kcal: 134, carbs: 0.52, protein: 13.5, fat: 8.62, fibre: 0, sugars: 0.52, salt: 0.31 }
+    measures: { piece: 50 }
+    simple: true
+  - id: lamb
+    ciqual: 21523 # Agneau, viande, cuite (aliment moyen)
+    name: { fr: "Agneau cuit", ar: "لحم علوش" }
+    group: protein
+    per100: { kcal: 208, carbs: 0.011, protein: 28.1, fat: 10.6, fibre: 0, sugars: null, salt: null }
+    measures: { piece: 80 }
+  - id: chicken
+    ciqual: 36005 # Poulet, viande et peau, rôti/cuit au four
+    name: { fr: "Poulet rôti", ar: "دجاج" }
+    group: protein
+    per100: { kcal: 213, carbs: 2.1, protein: 28.9, fat: 9.88, fibre: 0, sugars: 0, salt: 0.4 }
+    measures: { piece: 120 }
+    simple: true
+  - id: beef
+    ciqual: 6101 # Boeuf, braisé
+    name: { fr: "Bœuf cuit", ar: "لحم بقري" }
+    group: protein
+    per100: { kcal: 240, carbs: 0, protein: 32.1, fat: 12.4, fibre: 0, sugars: null, salt: 0.15 }
+    measures: { piece: 80 }
+    simple: true
+  - id: merguez
+    ciqual: 30155 # Merguez, boeuf et mouton, cuite
+    name: { fr: "Merguez", ar: "مرقاز" }
+    group: protein
+    per100: { kcal: 283, carbs: 1.8, protein: 19.8, fat: 21.8, fibre: 0, sugars: 1.6, salt: 2.33 }
+    measures: { piece: 50 }
+    saltSource: cured
+  - id: tomato
+    ciqual: 20047 # Tomate, crue
+    name: { fr: "Tomate", ar: "طماطم" }
+    group: vegetable
+    per100: { kcal: 19.3, carbs: 2.49, protein: 0.86, fat: 0.26, fibre: 1.2, sugars: 2.48, salt: 0.0081 }
+    measures: { piece: 120 }
+    simple: true
+  - id: pepper
+    ciqual: 20041 # Poivron, vert, jaune ou rouge, cru
+    name: { fr: "Poivron cru", ar: "فلفل" }
+    group: vegetable
+    per100: { kcal: 27, carbs: 4.55, protein: 0.8, fat: 0.27, fibre: 1.5, sugars: 2.7, salt: 0.021 }
+    measures: { piece: 100 }
+    kcalComputed: true
+  - id: pepper-cooked
+    ciqual: 20086 # Poivron vert, cuit
+    name: { fr: "Poivron cuit", ar: "فلفل مطبوخ" }
+    group: vegetable
+    per100: { kcal: 17, carbs: 2.36, protein: 0.92, fat: 0.2, fibre: 1.2, sugars: 2.36, salt: 0.005 }
+    measures: { piece: 80 }
+    kcalComputed: true
+  - id: onion-cooked
+    ciqual: 20035 # Oignon, cuit
+    name: { fr: "Oignon cuit", ar: "بصل مطبوخ" }
+    group: vegetable
+    per100: { kcal: 35, carbs: 6.2, protein: 1.3, fat: 0.2, fibre: 1.4, sugars: 4, salt: 0.021 }
+    measures: { tablespoon: 30 }
+    kcalComputed: true
+  - id: carrot-cooked
+    ciqual: 20008 # Carotte, cuite
+    name: { fr: "Carotte cuite", ar: "سفنارية" }
+    group: vegetable
+    per100: { kcal: 18.9, carbs: 2.6, protein: 0.55, fat: 0.1, fibre: 2.8, sugars: 1.3, salt: 0.051 }
+    measures: { piece: 70, ladle: 100 }
+    simple: true
+  - id: courgette
+    ciqual: 20021 # Courgette, pulpe et peau, cuite
+    name: { fr: "Courgette cuite", ar: "قرع أخضر" }
+    group: vegetable
+    per100: { kcal: 15.5, carbs: 1.4, protein: 0.93, fat: 0.36, fibre: 1.5, sugars: 1.39, salt: 0.098 }
+    measures: { piece: 100, ladle: 100 }
+  - id: pumpkin
+    ciqual: 20096 # Potiron, cuit
+    name: { fr: "Potiron cuit", ar: "قرع أحمر" }
+    group: vegetable
+    per100: { kcal: 26, carbs: 4.5, protein: 0.81, fat: 0.07, fibre: 2, sugars: 3.1, salt: 0.01 }
+    measures: { piece: 100, ladle: 100 }
+    kcalComputed: true
+  - id: spinach
+    ciqual: 20027 # Épinard, cuit
+    name: { fr: "Épinards cuits", ar: "سبناخ" }
+    group: vegetable
+    per100: { kcal: 21, carbs: 0.5, protein: 3.2, fat: 0.14, fibre: 2.7, sugars: 0.47, salt: 0.069 }
+    measures: { ladle: 100 }
+    kcalComputed: true
+  - id: cucumber
+    ciqual: 20019 # Concombre, pulpe et peau, cru
+    name: { fr: "Concombre", ar: "فقوس" }
+    group: vegetable
+    per100: { kcal: 15.6, carbs: 2.54, protein: 0.64, fat: 0.11, fibre: 0.6, sugars: 1.67, salt: 0.012 }
+    measures: { piece: 120 }
+    simple: true
+  - id: lettuce
+    ciqual: 20031 # Laitue, crue
+    name: { fr: "Laitue", ar: "سلاطة" }
+    group: vegetable
+    per100: { kcal: 15, carbs: 1.33, protein: 1.3, fat: 0.2, fibre: 1.2, sugars: 0.73, salt: 0.021 }
+    measures: { bowl: 60 }
+    kcalComputed: true
+    simple: true
+  - id: date
+    ciqual: 13011 # Datte, pulpe et peau, sèche
+    name: { fr: "Dattes", ar: "تمر" }
+    group: fruit
+    per100: { kcal: 283, carbs: 64.7, protein: 1.81, fat: 0.25, fibre: 7.3, sugars: 64.7, salt: 0.098 }
+    measures: { piece: 8 }
+    kcalComputed: true
+    simple: true
+  - id: orange
+    ciqual: 13034 # Orange, pulpe, crue
+    name: { fr: "Orange", ar: "برتقال" }
+    group: fruit
+    per100: { kcal: 45.5, carbs: 8.03, protein: 0.75, fat: 0.5, fibre: 2.7, sugars: 7.6, salt: 0.013 }
+    measures: { piece: 150 }
+    simple: true
+  - id: watermelon
+    ciqual: 13036 # Pastèque, pulpe, crue
+    name: { fr: "Pastèque", ar: "دلاع" }
+    group: fruit
+    per100: { kcal: 38.9, carbs: 8.33, protein: 0.69, fat: 0.5, fibre: 0.5, sugars: 7.9, salt: 0.013 }
+    measures: { piece: 200 }
+    simple: true
+  - id: fig
+    ciqual: 13012 # Figue, crue
+    name: { fr: "Figue", ar: "كرموس" }
+    group: fruit
+    per100: { kcal: 69.4, carbs: 13.5, protein: 1.19, fat: 0.5, fibre: 4.1, sugars: 12.2, salt: 0.013 }
+    measures: { piece: 50 }
+  - id: grape
+    ciqual: 13112 # Raisin, cru
+    name: { fr: "Raisin", ar: "عنب" }
+    group: fruit
+    per100: { kcal: 69, carbs: 15.7, protein: 0.72, fat: 0.16, fibre: 0.9, sugars: 15.5, salt: 0.005 }
+    measures: { bowl: 120 }
+    kcalComputed: true
+    simple: true
+  - id: banana
+    ciqual: 13005 # Banane, pulpe, crue
+    name: { fr: "Banane", ar: "بنان" }
+    group: fruit
+    per100: { kcal: 90.5, carbs: 19.7, protein: 1.06, fat: 0.5, fibre: 2.7, sugars: 15.6, salt: 0.013 }
+    measures: { piece: 120 }
+    simple: true
+  - id: apple
+    ciqual: 13039 # Pomme, pulpe et peau, crue
+    name: { fr: "Pomme", ar: "تفاح" }
+    group: fruit
+    per100: { kcal: 52, carbs: 11.6, protein: 0.25, fat: 0.25, fibre: 1.4, sugars: 9.35, salt: 0.0037 }
+    measures: { piece: 150 }
+    kcalComputed: true
+    simple: true
+  - id: yogurt
+    ciqual: 19593 # Yaourt, lait fermenté ou spécialité laitière, nature
+    name: { fr: "Yaourt nature", ar: "ياغورت" }
+    group: dairy
+    per100: { kcal: 45.5, carbs: 2.65, protein: 3.96, fat: 1.5, fibre: 3, sugars: 2.65, salt: 0.11 }
+    measures: { pot: 110 }
+    simple: true
+  - id: milk
+    ciqual: 19041 # Lait demi-écrémé, UHT
+    name: { fr: "Lait demi-écrémé", ar: "حليب" }
+    group: dairy
+    per100: { kcal: 47, carbs: 4.83, protein: 3.38, fat: 1.55, fibre: 0, sugars: 4.66, salt: 0.09 }
+    measures: { glass: 200 }
+    simple: true
+  - id: fermented-milk
+    ciqual: 19805 # Lait fermenté à boire, nature, au lait entier
+    name: { fr: "Lait fermenté (lben)", ar: "لبن" }
+    group: dairy
+    per100: { kcal: 55.7, carbs: 1.99, protein: 3.38, fat: 3.2, fibre: 3, sugars: 1.99, salt: 0.088 }
+    measures: { glass: 200 }
+    simple: true
+  - id: processed-cheese
+    ciqual: 12310 # Fromage fondu en portions ou en cubes environ 20% MG
+    name: { fr: "Fromage fondu (portion)", ar: "جبن مثلث" }
+    group: dairy
+    per100: { kcal: 242, carbs: 6.38, protein: 10.7, fat: 19.3, fibre: 0, sugars: 0, salt: 1.59 }
+    measures: { portion: 17 }
+    saltSource: cheese
+    simple: true
+  - id: feta
+    ciqual: 12066 # Feta AOP
+    name: { fr: "Feta", ar: "جبن فيتا" }
+    group: dairy
+    per100: { kcal: 285, carbs: 0.65, protein: 15.1, fat: 24.3, fibre: 0, sugars: 0, salt: 2.27 }
+    measures: { tablespoon: 20 }
+    saltSource: cheese
+  - id: brik-egg
+    ciqual: 25557 # Brick à l'oeuf, fait maison, cuit
+    name: { fr: "Brik à l'œuf", ar: "بريك بالعظمة" }
+    group: dish
+    per100: { kcal: 255, carbs: 12.3, protein: 10.4, fat: 18.1, fibre: 0.5, sugars: 1.6, salt: 1.35 }
+    measures: { piece: 120 }
+    simple: true
+  - id: couscous-lamb
+    ciqual: 25029 # Couscous au mouton
+    name: { fr: "Couscous au mouton", ar: "كسكسي بالعلوش" }
+    group: dish
+    per100: { kcal: 149, carbs: 12.2, protein: 8.31, fat: 7.2, fibre: 1.3, sugars: 1.38, salt: 0.81 }
+    measures: { plate: 350, ladle: 120, tablespoon: 35 }
+    simple: true
+  - id: couscous-fish
+    ciqual: 25107 # Couscous au poisson
+    name: { fr: "Couscous au poisson", ar: "كسكسي بالحوت" }
+    group: dish
+    per100: { kcal: 105, carbs: 14.2, protein: 7.5, fat: 1.6, fibre: 1.7, sugars: 1.7, salt: 0.84 }
+    measures: { plate: 350, ladle: 120, tablespoon: 35 }
+  - id: couscous-chicken
+    ciqual: 25138 # Couscous au poulet
+    name: { fr: "Couscous au poulet", ar: "كسكسي بالدجاج" }
+    group: dish
+    per100: { kcal: 130, carbs: 15.6, protein: 7.5, fat: 3.85, fibre: 1.47, sugars: 2.87, salt: 0.79 }
+    measures: { plate: 350, ladle: 120, tablespoon: 35 }
+    simple: true
+  - id: baklava
+    ciqual: 23300 # Baklava ou Baklawa (pâtisserie orientale aux amandes et sirop)
+    name: { fr: "Baklawa", ar: "بقلاوة" }
+    group: sweet
+    per100: { kcal: 461, carbs: 49.2, protein: 10.4, fat: 24.5, fibre: 1, sugars: 39.6, salt: 0.075 }
+    measures: { piece: 30 }
+    kcalComputed: true
+    simple: true
+  - id: sugar
+    ciqual: 31016 # Sucre blanc
+    name: { fr: "Sucre", ar: "سكر" }
+    group: sweet
+    per100: { kcal: 399, carbs: 99.8, protein: 0, fat: 0, fibre: 0, sugars: 99.8, salt: 0.0054 }
+    measures: { teaspoon: 5 }
+    kcalComputed: true
+  - id: honey
+    ciqual: 31008 # Miel
+    name: { fr: "Miel", ar: "عسل" }
+    group: sweet
+    per100: { kcal: 329, carbs: 81.7, protein: 0.56, fat: 0, fibre: 0, sugars: 79.8, salt: 0.01 }
+    measures: { tablespoon: 20 }
+    kcalComputed: true
+  - id: tea
+    ciqual: 18020 # Thé infusé, non sucré
+    name: { fr: "Thé (sans sucre)", ar: "تاي" }
+    group: drink
+    per100: { kcal: 0.063, carbs: 0, protein: 0, fat: 0.007, fibre: 0, sugars: 0, salt: 0.0041 }
+    measures: { glass: 150 }
+  - id: cola
+    ciqual: 18018 # Cola, sucré
+    name: { fr: "Soda sucré", ar: "قازوز" }
+    group: drink
+    per100: { kcal: 41.8, carbs: 10.2, protein: 0.093, fat: 0.062, fibre: 0, sugars: 10.2, salt: 0.017 }
+    measures: { glass: 200 }
+    simple: true
+  - id: chips
+    ciqual: 4004 # Chips de pommes de terre nature ou aromatisées, standard
+    name: { fr: "Chips", ar: "شيبس" }
+    group: sweet
+    per100: { kcal: 545, carbs: 51.1, protein: 5.67, fat: 34.3, fibre: 4.57, sugars: 1.59, salt: 1.65 }
+    measures: { bowl: 30 }
+    saltSource: processed
+    simple: true

@@ -1,0 +1,10 @@
+id: meal-tips
+source: "EXEMPLE, à valider par l'équipe médicale. Sel du pain tunisien : OMS EMRO, EMHJ 2018;24(1)"
+status: draft
+reviewed_by: null
+languages: [fr, ar]
+# A tip is shown only when one of the doctor's goals names that nutrient.
+tips:
+  - { id: bread-salt, nutrients: [salt, sodium], text: { fr: "En Tunisie, le pain est l'une des premières sources de sel. Comptez vos morceaux.", ar: "الخبز من أكبر مصادر الملح في تونس. احسب الأطراف اللي تاكلهم." } }
+  - { id: salt-sources, nutrients: [salt, sodium], text: { fr: "Harissa, olives, fromage et conserves apportent aussi du sel.", ar: "الهريسة والزيتون والجبن والمعلبات فيهم الملح زادة." } }
+  - { id: shared-plate, nutrients: [carbs, sugars, kcal], text: { fr: "Plat familial : servez votre part dans une assiette à part pour mieux la noter.", ar: "كي تاكلوا من صحن واحد، حط نصيبك في صحن وحدك باش تسجلو." } }
