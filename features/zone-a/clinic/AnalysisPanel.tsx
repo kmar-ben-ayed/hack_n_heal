@@ -181,9 +181,13 @@ function GuideScores({ report }: { report: AnalysisReport }) {
                 </details>
               </>
             ) : (
-              <span className="muted">
-                {s.name_fr} : non calculable · manque : {s.missing.join(" ; ")}
-              </span>
+              <>
+                {s.name_fr} <span className="badge badge-warning" style={{ marginLeft: 6 }}>non calculable</span>
+                <details>
+                  <summary className="muted" style={{ cursor: "pointer", fontWeight: 400 }}>Ce qui manque</summary>
+                  <ul className="muted">{s.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                </details>
+              </>
             )}
           </li>
         ))}

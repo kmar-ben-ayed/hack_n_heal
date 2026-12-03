@@ -206,8 +206,8 @@ export function LabsPage({ patient, api }: ClinicPageProps) {
   };
   const shown = FIELDS.filter((f) => data.results.some((r) => r[f] !== undefined));
   return (
-    <div>
-      <h3>Bilans biologiques saisis par le patient</h3>
+    <div className="card">
+      <h2>Bilans biologiques saisis par le patient</h2>
       <p className="muted">
         Valeurs recopiées par le patient depuis son compte rendu. Les valeurs en dehors des limites du référentiel
          sont en gras.

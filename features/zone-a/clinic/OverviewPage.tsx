@@ -14,7 +14,7 @@ const longDate = (iso: string) => new Date(iso).toLocaleDateString("fr-TN", { da
  * doctor. The doctor sets the last appointment date; until then the last 30 days are covered.
  * Updates live when the patient sends something or a summary is ready.
  */
-function Overview_({ patient, api }: ClinicPageProps) {
+function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analysis?: boolean }) {
   const pid = patient.patient.id;
   const [data, setData] = useState<Overview | null>(null);
   const [dates, setDates] = useState<Map<string, string>>(new Map());
@@ -68,7 +68,7 @@ function Overview_({ patient, api }: ClinicPageProps) {
         <button className="btn btn-sm" onClick={() => saveVisit(new Date().toISOString())}>Consultation aujourd'hui</button>
       </p>
       {error && <p className="field-error">{error}</p>}
-      <AnalysisPanel api={api} patientId={pid} />
+      {analysis && <AnalysisPanel api={api} patientId={pid} />}
       <ProgressPanel api={api} patientId={pid} />
       <h3>Résumé des réponses</h3>
       {loading && !data && <p className="muted">Rédaction du résumé…</p>}
@@ -81,6 +81,8 @@ function Overview_({ patient, api }: ClinicPageProps) {
 
 /** Shown once per patient page: the copy for the symptom form steps aside when the daily check-in is on too. */
 export const OverviewPage = Overview_;
+/** The summary without the analysis panel: the workspace gives the analysis its own section. */
+export const SynthesisPage = (props: ClinicPageProps) => <Overview_ {...props} analysis={false} />;
 export function OverviewPageIfNoCheckin(props: ClinicPageProps) {
   return props.patient.enabledModules.includes("a.daily-checkin") ? null : <Overview_ {...props} />;
 }

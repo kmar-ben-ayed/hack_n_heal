@@ -50,7 +50,10 @@ function Banner({ patient, api }: ClinicPageProps) {
     <>
       {open.map((a) => (
         <div key={a.id} className="card" role="alert" style={{ border: `2px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
-          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0 }}>⚠ {LEVEL[a.level] ?? `Niveau ${a.level}`}</h2>
+          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
+            {LEVEL[a.level] ?? `Niveau ${a.level}`}
+          </h2>
           <p style={{ margin: "4px 0" }}>
             <strong>{reason(a.ruleId)}</strong> · envoyé le {when(a.createdAt)}
           </p>
