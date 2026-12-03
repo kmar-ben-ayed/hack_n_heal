@@ -1,0 +1,73 @@
+id: questions-spondyloarthritis
+source: "Cahier de surveillance — Spondyloarthrites (SpA), étudiant en médecine de l'équipe, section 6 (questionnaire hebdomadaire, moins de 2 minutes ; base BASDAI / ASDAS)."
+languages: [fr]
+profile: spondyloarthritis
+questions:
+  # Module 1 : activité globale et rachis (base BASDAI / ASDAS)
+  - id: spa-eva-globale
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été l'activité globale de votre maladie (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: spa-eva-fatigue
+    topic: intensite
+    text_fr: "Cette semaine, quelle a été votre fatigue (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: spa-douleur-rachis
+    topic: douleur-siege
+    text_fr: "Cette semaine, quelle a été la douleur de votre cou, de votre dos ou de vos fesses (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: spa-reveils
+    topic: evolution
+    text_fr: "Combien de nuits la douleur vous a-t-elle réveillé cette semaine ?"
+    answer: { type: number, unit: nuits, min: 0, max: 7 }
+  - id: spa-raideur
+    topic: duree
+    text_fr: "Le matin, combien de temps dure votre raideur ?"
+    answer:
+      type: single
+      options:
+        - { id: moins-30, label: { fr: "Moins de 30 minutes" } }
+        - { id: 30-60, label: { fr: "30 à 60 minutes" } }
+        - { id: plus-60, label: { fr: "Plus d'une heure" } }
+  # Module 2 : atteintes périphériques et hanche
+  - id: spa-peripherique
+    topic: douleur-siege
+    text_fr: "Cette semaine, quelle a été la douleur ou le gonflement d'une articulation (genou, cheville), d'un talon, ou d'un doigt ou orteil entier gonflé « en saucisse » (de 0 à 10) ?"
+    answer: { type: scale, min: 0, max: 10 }
+  - id: spa-aine
+    topic: douleur-siege
+    text_fr: "Avez-vous ressenti une douleur à l'aine ou boité cette semaine ?"
+    answer: { type: yes-no }
+  # Module 3 : observance, rééducation et tolérance
+  - id: spa-doses
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous pris vos traitements (AINS, traitement de fond ou biothérapie) cette semaine ?"
+    answer: { type: yes-no }
+  - id: spa-motif
+    topic: facteurs-declenchants
+    text_fr: "Pourquoi un traitement n'a-t-il pas été pris ?"
+    answer:
+      type: single
+      options:
+        - { id: oubli, label: { fr: "Oubli" } }
+        - { id: rupture, label: { fr: "Rupture de stock" } }
+        - { id: douleur-estomac, label: { fr: "Douleur d'estomac" } }
+        - { id: infection, label: { fr: "Infection" } }
+        - { id: amelioration, label: { fr: "Amélioration" } }
+  - id: spa-exercices
+    topic: facteurs-declenchants
+    text_fr: "Avez-vous fait vos exercices d'assouplissement ou d'auto-rééducation cette semaine ?"
+    answer: { type: yes-no }
+  # Module 4 : check-list drapeaux rouges
+  - id: spa-rf-oeil
+    topic: signes-associes
+    text_fr: "Avez-vous un œil rouge, douloureux, une gêne à la lumière ou une vision floue ?"
+    answer: { type: yes-no }
+  - id: spa-rf-rachis-neuro
+    topic: signes-associes
+    text_fr: "Avez-vous eu une douleur brutale du dos ou du cou après une chute, une faiblesse des jambes ou des troubles urinaires ?"
+    answer: { type: yes-no }
+  - id: spa-rf-digestif-coeur-infection
+    topic: signes-associes
+    text_fr: "Avez-vous eu une diarrhée avec du sang, une douleur d'estomac sévère, un malaise ou des palpitations, ou une fièvre au-dessus de 38 °C, une toux qui persiste ou des sueurs la nuit ?"
+    answer: { type: yes-no }

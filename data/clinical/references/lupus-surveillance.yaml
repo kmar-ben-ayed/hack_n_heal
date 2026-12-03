@@ -1,5 +1,5 @@
 id: ref-lupus-surveillance
-source: "Cahier de surveillance — Lupus érythémateux systémique (LES), contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7)."
+source: "Cahier de surveillance — Lupus érythémateux systémique (LES), contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7), PDF puis document Word."
 languages: [fr]
 profile: lupus
 note: >-
@@ -8,8 +8,8 @@ note: >-
   biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
   vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
   utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
-  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier ;
-  les intitulés de classe coupés dans le tableau de la section 2 ont été complétés. Pas encore de règles
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles
   automatiques pour le LES : l'aide à l'analyse reste réservée à la PR.
 
 # Libellé de chaque niveau pour le médecin (section 5).
@@ -118,7 +118,7 @@ situations:
     hypothesis_fr: "Facteur déclenchant : facteurs hormonaux"
     criteria_fr: "Grossesse non programmée (doit être planifiée après au moins 6 mois de rémission), période post-partum ou post-abortum, prise d'œstrogènes (pilule œstroprogestative, traitement hormonal substitutif, inducteurs de l'ovulation)."
     suggestions:
-      - { id: s-contraception, text_fr: "Revoir la contraception (progestatifs microdosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter) et le projet de grossesse." }
+      - { id: s-contraception, text_fr: "Revoir la contraception (progestatifs micro-dosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter) et le projet de grossesse." }
   - id: les-infection-intercurrente
     level: facteur
     hypothesis_fr: "Facteur déclenchant : infection intercurrente"
@@ -141,15 +141,15 @@ situations:
 
 # Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
 treatments:
-  - { id: antipaludeen, class_fr: "Traitement de fond universel", name_fr: "Hydroxychloroquine (Plaquénil® 200 mg) ou Chloroquine (Nivaquine® 100 mg)", route_fr: "Orale (PO) — quotidienne (6,5 mg/kg/j pour Plaquénil® ; 3,5 mg/kg/j pour Nivaquine®)", monitoring_fr: "Observance quotidienne stricte (y compris pendant la grossesse et l'allaitement), troubles de la vision des couleurs / baisse visuelle. Rappel d'examen ophtalmologique au début du traitement puis tous les ans à partir de la 5e année." }
+  - { id: antipaludeen, class_fr: "Traitement de fond universel (APS)", name_fr: "Hydroxychloroquine (Plaquénil® 200 mg) ou Chloroquine (Nivaquine® 100 mg)", route_fr: "Orale (PO) — quotidienne (6,5 mg/kg/j pour Plaquénil® ; 3,5 mg/kg/j pour Nivaquine®)", monitoring_fr: "Observance quotidienne stricte (y compris pendant la grossesse et l'allaitement), troubles de la vision des couleurs / baisse visuelle. Rappel d'examen ophtalmologique au début du traitement puis tous les ans à partir de la 5e année." }
   - { id: ains, class_fr: "Traitement articulaire (1re intention)", name_fr: "AINS (ex. Ibuprofène)", route_fr: "Orale (PO) — cures courtes", monitoring_fr: "Tolérance digestive (épigastralgies), surveillance rénale (créatinine, œdèmes) et tensionnelle. Vigilance céphalées / raideur (méningite aseptique rare sous ibuprofène)." }
   - { id: corticoides, class_fr: "Symptomatiques / Poussées", name_fr: "Corticoïdes (Prednisone / Prednisolone) ; bolus IV de Méthylprednisolone en hôpital ; Dermocorticoïdes (local)", route_fr: "Orale (PO) quotidienne, topique (plaques discoïdes) ou bolus IV", monitoring_fr: "Suivi de la dose, prise de poids, tension artérielle, signes d'infection et glycémie. Rappel du régime adjuvant (hypocalorique, hyperprotidique, hypoglucidique et hyposodé). Alerter si dose prolongée supérieure à 5–7,5 mg/j (risque HTA, diabète, ostéoporose)." }
-  - { id: azathioprine, class_fr: "Immunosuppresseurs (csDMARD)", name_fr: "Azathioprine (Imurel®)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Bilan NFS et transaminases. Tolérance digestive. Compatible avec la grossesse." }
-  - { id: mycophenolate, class_fr: "Immunosuppresseurs (csDMARD)", name_fr: "Mycophénolate mofétil (CellCept®)", route_fr: "Orale (PO) — quotidienne (néphropathie lupique)", monitoring_fr: "Bilan NFS, créatinine et transaminases. Tolérance digestive (diarrhée, nausées). Contraception obligatoire (fortement tératogène)." }
-  - { id: methotrexate, class_fr: "Immunosuppresseurs (csDMARD)", name_fr: "Méthotrexate (Ebetrexat®)", route_fr: "PO ou injectable (SC / IM) — 1 fois par semaine", monitoring_fr: "Jour fixe, acide folique systématique. Bilan NFS, transaminases et créatinine. Vigilance toux / dyspnée, aphtes. Contraception obligatoire." }
-  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs (csDMARD)", name_fr: "Cyclophosphamide (Endoxan®)", route_fr: "Intraveineuse (IV) — hôpital de jour (formes graves)", monitoring_fr: "Rappel de perfusion. Bilan NFS (risque de neutropénie) et ECBU. Surveillance d'urines rouges (cystite hémorragique), fièvre. Contraception stricte." }
+  - { id: azathioprine, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Azathioprine (Imurel®)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Bilan NFS et transaminases. Tolérance digestive. Compatible avec la grossesse." }
+  - { id: mycophenolate, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Mycophénolate mofétil (CellCept®)", route_fr: "Orale (PO) — quotidienne (néphropathie lupique)", monitoring_fr: "Bilan NFS, créatinine et transaminases. Tolérance digestive (diarrhée, nausées). Contraception obligatoire (fortement tératogène)." }
+  - { id: methotrexate, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Méthotrexate (Ebetrexat®)", route_fr: "PO ou injectable (SC / IM) — 1 fois par semaine", monitoring_fr: "Jour fixe, acide folique systématique. Bilan NFS, transaminases et créatinine. Vigilance toux / dyspnée, aphtes. Contraception obligatoire." }
+  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs (csDMARDs)", name_fr: "Cyclophosphamide (Endoxan®)", route_fr: "Intraveineuse (IV) — hôpital de jour (formes graves)", monitoring_fr: "Rappel de perfusion. Bilan NFS (risque de neutropénie) et ECBU. Surveillance d'urines rouges (cystite hémorragique), fièvre. Contraception stricte." }
   - { id: rituximab, class_fr: "Biothérapie / Formes réfractaires", name_fr: "Rituximab (Mabthera®) (et IgIV en milieu hospitalier si pronostic vital engagé)", route_fr: "Intraveineuse (IV) — hôpital de jour", monitoring_fr: "Rappel de perfusion. Vigilance infectieuse renforcée et dépistage / surveillance de la tuberculose." }
-  - { id: sapl-nephroprotection, class_fr: "Traitements associés (SAPL, néphroprotection)", name_fr: "Aspirine faible dose, Anticoagulants (AVK ou HBPM SC), IEC / ARA2", route_fr: "Orale (PO) ou SC (HBPM)", monitoring_fr: "Signes de saignement (gencives, ecchymoses), observance. Surveillance INR (si AVK), créatinine et kaliémie (si IEC/ARA2). IEC/ARA2 contre-indiqués pendant la grossesse." }
+  - { id: sapl-nephroprotection, class_fr: "Traitements associés (SAPL / Néphropathie)", name_fr: "Aspirine faible dose, Anticoagulants (AVK ou HBPM SC), IEC / ARA2", route_fr: "Orale (PO) ou SC (HBPM)", monitoring_fr: "Signes de saignement (gencives, ecchymoses), observance. Surveillance INR (si AVK), créatinine et kaliémie (si IEC/ARA2). IEC/ARA2 contre-indiqués pendant la grossesse." }
 
 # Section 1A : paramétrage initial (interface médecin).
 setup:
@@ -161,7 +161,7 @@ setup:
     text_fr: "Antipaludéen de synthèse (Hydroxychloroquine ou Chloroquine), AINS si atteinte articulaire, corticothérapie (dose, objectif de sevrage et régime associé), immunosuppresseurs ou biothérapie (Rituximab), anticoagulation / aspirine si SAPL, néphroprotection (IEC/ARA2), fréquence du bilan biologique et suivi ophtalmologique."
   - id: vigilance-terrain
     title_fr: "Profil de vigilance et terrain"
-    text_fr: "Comorbidités (HTA, athérosclérose précoce, ostéoporose, insuffisance rénale), conditions socio-économiques et accès aux soins / médicaments, âge de début, exposition solaire / photoprotection, statut tabagique, statut vaccinal (vaccins anti-pneumococcique et anti-grippal conseillés ; vaccins vivants contre-indiqués sous immunosuppresseurs), contraception (progestatifs microdosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter), projet de grossesse, période post-partum ou post-abortum, et vigilance anti-SSA (risque de bloc auriculo-ventriculaire congénital)."
+    text_fr: "Comorbidités (HTA, athérosclérose précoce, ostéoporose, insuffisance rénale), conditions socio-économiques et accès aux soins / médicaments, âge de début, exposition solaire / photoprotection, statut tabagique, statut vaccinal (vaccins anti-pneumococcique et anti-grippal conseillés ; vaccins vivants contre-indiqués sous immunosuppresseurs), contraception (progestatifs micro-dosés privilégiés ; œstrogènes contre-indiqués ; DIU à éviter), projet de grossesse, période post-partum ou post-abortum, et vigilance anti-SSA (risque de bloc auriculo-ventriculaire congénital)."
 
 # Section 1B : suivi continu (interface patient).
 follow_up:

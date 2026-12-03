@@ -1,0 +1,182 @@
+id: ref-spondyloarthritis-surveillance
+source: "Cahier de surveillance — Spondyloarthrites (SpA), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT, LITAR/INEAS 2025 & ASAS-EULAR). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7, document Word)."
+languages: [fr]
+profile: spondyloarthritis
+note: >-
+  Contenu fourni par l'étudiant en médecine, encodé tel quel. Les situations sont des pistes pour le médecin,
+  jamais un diagnostic : l'application ne les montre pas au patient. Légende du cahier : rouge = examens
+  biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
+  vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
+  utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles automatiques pour les spondyloarthrites : l'aide à l'analyse reste réservée à la PR.
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate (appel médecin immédiat / orientation urgences)"
+  orange: "consultation avancée sous 48 à 72 h"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard (enregistrement dans le dossier)"
+
+# Section 5 (niveaux d'urgence) et section 4 (facteurs).
+situations:
+  # --- Niveau rouge
+  - id: spa-uveite
+    level: rouge
+    hypothesis_fr: "Suspicion d'uvéite antérieure aiguë (urgence ophtalmologique le jour même)"
+    criteria_fr: "Œil rouge, douloureux, sensibilité à la lumière (photophobie) et / ou vision floue (risque de synéchies et de cécité)."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-ophtalmo-jour-meme, text_fr: "Consultation ophtalmologique en urgence le jour même." }
+  - id: spa-compression-fracture
+    level: rouge
+    hypothesis_fr: "Suspicion de compression médullaire, syndrome de la queue de cheval ou fracture vertébrale"
+    criteria_fr: "Douleur rachidienne aiguë brutale (notamment après une chute même mineure sur rachis ankylosé), faiblesse ou engourdissement des jambes, troubles de la marche, perte de sensibilité du périnée ou troubles urinaires / sphinctériens."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: spa-cardiaque-infectieuse
+    level: rouge
+    hypothesis_fr: "Urgence cardiaque ou infectieuse sévère sous biothérapie / JAKi"
+    criteria_fr: "Syncope, malaise, palpitations sévères, essoufflement aigu, ou fièvre supérieure à 38,5 °C avec frissons ; BAV sur ECG ou neutropénie sévère saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-biotherapie, text_fr: "Vérifier si le patient est sous biothérapie ou inhibiteur de JAK." }
+  # --- Niveau orange
+  - id: spa-tuberculose-zona
+    level: orange
+    hypothesis_fr: "Suspicion de tuberculose ou de zona sous biothérapie / JAKi (contexte tunisien)"
+    criteria_fr: "Toux persistante (supérieure à 2 semaines), sueurs nocturnes, amaigrissement inexpliqué, fièvre prolongée modérée, ou éruption vésiculeuse douloureuse en bande (zona)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-biotherapie, text_fr: "Vérifier si le patient est sous biothérapie ou inhibiteur de JAK." }
+  - id: spa-poussee-coxite
+    level: orange
+    hypothesis_fr: "Poussée inflammatoire active ou suspicion de coxite"
+    criteria_fr: "Douleur inguinale nouvelle ou boiterie (coxite), réveils nocturnes répétés avec raideur matinale supérieure à 1 h, gonflement articulaire / dactylite, ou score BASDAI supérieur ou égal à 4 / ASDAS supérieur ou égal à 2,1 persistant malgré les AINS."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-observance, text_fr: "Vérifier la prise des AINS ou de la biothérapie et la pratique de l'auto-rééducation." }
+  - id: spa-digestif-renal
+    level: orange
+    hypothesis_fr: "Signes digestifs ou rénaux d'alerte"
+    criteria_fr: "Diarrhée chronique ou sanglante (suspicion de MICI ou intolérance aux AINS), douleurs d'estomac intenses sous AINS, urines rouges (hématurie macroscopique = néphropathie à IgA) ; protéinurie / hématurie à la bandelette urinaire, hausse de la créatininémie, élévation des transaminases ou baisse des globules blancs."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan saisi (NFS, transaminases, créatininémie, bandelette urinaire)." }
+  # --- Niveau vert
+  - id: spa-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Douleurs mécaniques modérées en fin de journée, raideur matinale inférieure à 15 min, fatigue modérée stable, ASDAS inférieur à 1,3 ou BASDAI inférieur à 4."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+  # --- Section 4A : facteurs de mauvais pronostic (paramétrés au setup médecin)
+  - id: spa-mauvais-pronostic
+    level: facteur
+    hypothesis_fr: "Facteurs de mauvais pronostic"
+    criteria_fr: "Début juvénile (inférieur à 16 ans), particulièrement fréquent au Maghreb, avec atteinte périphérique et de la hanche. Coxite (atteinte de la hanche — principal facteur de handicap fonctionnel sévère). Syndrome inflammatoire biologique persistant (CRP élevée) et niveau d'activité élevé prolongé. Ankylose rachidienne évoluée (syndesmophytes, colonne en bambou) et uvéites récidivantes (risque de cécité)."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  # --- Section 4B : facteurs déclenchants ou aggravants (détectés en continu côté patient)
+  - id: spa-tabac
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : tabagisme actif"
+    criteria_fr: "Accélère la progression structurale (ankylose rachidienne) et diminue la réponse aux anti-TNFα."
+    suggestions:
+      - { id: s-tabac, text_fr: "Noter le statut tabagique et aborder l'arrêt du tabac (facteur d'ankylose)." }
+  - id: spa-sedentarite
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : sédentarité et arrêt de la rééducation"
+    criteria_fr: "Favorisent l'enraidissement rachidien en cyphose et la perte d'ampliation thoracique."
+    suggestions:
+      - { id: s-reeducation, text_fr: "Rappeler le programme d'auto-rééducation quotidienne (natation sur le dos, gymnastique vertébro-thoracique, dormir sans oreiller, éviter les positions statiques prolongées)." }
+  - id: spa-inobservance
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : inobservance thérapeutique ou rupture de stock"
+    criteria_fr: "Précipite les rechutes douloureuses et inflammatoires."
+    suggestions:
+      - { id: s-observance, text_fr: "Vérifier la prise des AINS ou de la biothérapie et la pratique de l'auto-rééducation." }
+      - { id: s-motif-arret, text_fr: "Discuter du motif des doses manquées (oubli, rupture de stock, douleur d'estomac, infection, amélioration)." }
+  - id: spa-infections
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : infections (digestives / uro-génitales ou tuberculose sous biothérapie)"
+    criteria_fr: "Peuvent déclencher une poussée ou imposer l'arrêt temporaire des biothérapies."
+    suggestions:
+      - { id: s-biotherapie, text_fr: "Vérifier si le patient est sous biothérapie ou inhibiteur de JAK." }
+
+# Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
+treatments:
+  - { id: ains-antalgiques, class_fr: "Traitement de 1re ligne (axiale & périphérique)", name_fr: "AINS (à dose minimale efficace ; échec d'au moins 3 AINS sur au moins 3 mois requis avant biothérapie axiale en Tunisie) ; Antalgiques (palier 1–2)", route_fr: "Orale (PO) — à la demande ou continu si symptomatique", monitoring_fr: "Réponse antalgique à 48 h et à 2–4 semaines, épigastralgies / brûlures digestives, poussée de diarrhée (contre-indiqués si MICI), TA / œdèmes. Créatininémie, NFS (risque hématologique / digestif)." }
+  - { id: locaux-corticoides, class_fr: "Traitements locaux / Corticoïdes", name_fr: "Infiltrations locales de corticoïdes (arthrite, enthésite, coxite) ; Collyres corticoïdes (uvéite)", route_fr: "Locale / Ophtalmique", monitoring_fr: "Amélioration locale, surveillance d'infection au point d'infiltration. (Règle FMT/ASAS : corticoïdes généraux non recommandés dans la SpA axiale.)" }
+  - { id: csdmards, class_fr: "csDMARDs (SpA périphérique uniquement)", name_fr: "Sulfasalazine (2 à 3 g/j), Méthotrexate (10–20 mg/semaine), Léflunomide (20 mg/j)", route_fr: "PO (SSZ, LEF) ; PO / IM hebdomadaire (MTX)", monitoring_fr: "Tolérance digestive, jour fixe + acide folique (MTX), contraception obligatoire (MTX / LEF), allergies cutanées (SSZ). NFS, transaminases et créatininémie régulières." }
+  - { id: biotherapies, class_fr: "Thérapies ciblées biologiques (2e ligne)", name_fr: "Anti-TNFα (5 molécules : Adalimumab, Étanercept, Infliximab, Golimumab, Certolizumab) ; Anti-IL-17A (Sécukinumab) ; Anti-IL-23", route_fr: "SC (hebdomadaire / bimensuelle / mensuelle) ou IV (hôpital de jour)", monitoring_fr: "Rappel d'injection / perfusion, réaction au site d'injection, vigilance infectieuse (fièvre, toux prolongée, sueurs nocturnes), poussée de MICI (prudence anti-IL-17). Dépistage / surveillance de la tuberculose (contexte tunisien), NFS, CRP à 3 mois (variation ASDAS supérieure ou égale à 1,1 ou BASDAI supérieure ou égale à 2)." }
+  - { id: jak-apremilast, class_fr: "Thérapies ciblées synthétiques (2e / 3e ligne)", name_fr: "Anti-JAK (JAKi) (et Aprémilast si rhumatisme psoriasique modéré)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Observance quotidienne, vigilance infectieuse (zona, tuberculose), facteurs de risque cardiovasculaires / thromboemboliques. NFS, bilan lipidique, transaminases, dépistage tuberculose." }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: phenotype
+    title_fr: "Phénotype et statut de la maladie"
+    text_fr: "Forme axiale radiographique (spondylarthrite ankylosante), axiale non radiographique, périphérique articulaire (érosive ou non) ou périphérique enthésitique ; forme associée (rhumatisme psoriasique, MICI [Crohn / RCH], arthrite réactionnelle, SAPHO) ; forme juvénile (début inférieur à 16 ans, fréquente au Maghreb) ; présence d'une coxite (30 à 40 % des cas) ; manifestations extra-articulaires connues (uvéite antérieure, psoriasis, MICI, atteinte cardiaque / pulmonaire / rénale) ; statut HLA-B27 (présent dans 62 % des SpA en Tunisie), scores ASDAS-CRP, BASDAI, BASFI et métrologie (BASMI : Schöber, occiput-mur, ampliation thoracique) de référence."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "AINS à dose minimale efficace (contre-indiqués si MICI), antalgiques, infiltrations locales (arthrite / enthésite / coxite), csDMARDs en cas de forme périphérique uniquement (Sulfasalazine, Méthotrexate, Léflunomide — non recommandés dans la SpA axiale pure), thérapies ciblées (Anti-TNFα, Anti-IL-17A, Anti-IL-23, Anti-JAK), fréquence du bilan biologique (CRP, NFS, bilan hépatique / rénal) et suivi annuel extra-articulaire (bandelette urinaire, radiographie du thorax, ECG, ostéodensitométrie)."
+  - id: vigilance-terrain
+    title_fr: "Profil de vigilance et terrain"
+    text_fr: "Programme de rééducation / auto-rééducation quotidienne (natation sur le dos, gymnastique vertébro-thoracique, dormir sans oreiller, éviter les positions statiques prolongées), arrêt impératif du tabac (facteur d'ankylose), orthèses (semelles si talalgies, corset si cyphose), comorbidités cardiovasculaires et ostéoporose (risque de fracture vertébrale) ; bilan pré-biothérapie et mise à jour vaccinale (dépistage tuberculose obligatoire en Tunisie avant anti-TNFα / JAKi)."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: axial
+    title_fr: "Syndrome pelvi-rachidien (axiale)"
+    text_fr: "Douleurs lombaires, dorsales, cervicales ou fessières (pygalgies à bascule) d'horaire inflammatoire, nombre de réveils nocturnes (2e moitié de nuit), durée et intensité de la raideur matinale (supérieure à 30 min), douleurs de la paroi thoracique antérieure, gêne fonctionnelle quotidienne (score BASFI)."
+  - id: peripherique
+    title_fr: "Syndrome périphérique articulaire et enthésitique"
+    text_fr: "Douleurs / gonflements asymétriques des membres inférieurs (genoux, chevilles), douleur inguinale ou boiterie (alerte coxite), talalgies maximales aux premiers pas le matin (tendon d'Achille ou aponévrose plantaire), dactylite (« doigt ou orteil en saucisse »)."
+  - id: oculaire
+    title_fr: "Manifestations extra-articulaires — oculaire (prioritaire)"
+    text_fr: "Œil rouge, douloureux, photophobie, vision floue (uvéite antérieure aiguë = urgence ophtalmologique)."
+  - id: digestive-cutanee
+    title_fr: "Manifestations extra-articulaires — digestive et cutanée"
+    text_fr: "Diarrhée chronique ou glairo-sanglante, douleurs abdominales (MICI), poussée de plaques de psoriasis."
+  - id: cardiaque-pulmonaire-neuro
+    title_fr: "Manifestations extra-articulaires — cardiaque, pulmonaire et neurologique"
+    text_fr: "Essoufflement, palpitations ou malaises (troubles de conduction / insuffisance aortique), douleur rachidienne brutale après traumatisme même minime (fracture sur rachis ankylosé), faiblesse des jambes ou troubles sphinctériens (compression médullaire / queue de cheval)."
+  - id: generale
+    title_fr: "Manifestations extra-articulaires — générale"
+    text_fr: "Fatigue (EVA 0–10), fièvre, amaigrissement."
+  - id: biologie
+    title_fr: "Biologie et examens saisis par le patient"
+    text_fr: "Activité inflammatoire : CRP (en mg/L, indispensable au calcul du score ASDAS-CRP) et VS (inconstantes, présentes dans environ 50 % des cas). Tolérance et dépistage rénal : NFS, transaminases (ASAT/ALAT), créatininémie / DFG (AINS, csDMARDs, biothérapies), bandelette urinaire annuelle (recherche de protéinurie = amylose rénale, ou d'hématurie = néphropathie à IgA). Suivi spécialisé saisi : compte-rendu d'ECG annuel (troubles de conduction), radiographie thoracique, ostéodensitométrie (DMO), bilan radiologique structural (tous les 2 à 3 ans)."
+  - id: observance-hygiene
+    title_fr: "Observance et hygiène de vie"
+    text_fr: "Prise régulière des AINS (ou motif d'arrêt : douleur d'estomac, amélioration), respect des injections de biothérapie, pratique hebdomadaire des exercices d'auto-rééducation, arrêt du tabac."
+
+# Section 3 : le cours de la FMT et les recommandations tunisiennes 2025 s'appuient directement sur ces trois scores validés.
+scores:
+  - id: asdas-crp
+    name_fr: "ASDAS-CRP (Ankylosing Spondylitis Disease Activity Score)"
+    data_fr: "4 items patient (0–10) : douleur axiale, durée de raideur matinale, évaluation globale, douleur / gonflement périphérique + CRP (mg/L)."
+    thresholds_fr: "Inférieur à 1,3 : inactif ; 1,3–2,0 : modéré ; 2,1–3,4 : actif ; supérieur ou égal à 3,5 : très actif (amélioration cliniquement importante : baisse supérieure ou égale à 1,1 ; seuil d'éligibilité biothérapie : supérieur ou égal à 2,1)."
+    role_fr: "Score de référence principal (objectif Treat-to-Target = rémission / maladie inactive) ; guide l'escalade ou l'espacement thérapeutique à 3 mois."
+  - id: basdai
+    name_fr: "BASDAI (Bath Ankylosing Spondylitis Disease Activity Index)"
+    data_fr: "6 EVA patient (0–10) sur la semaine écoulée : fatigue, douleur axiale, douleur périphérique, zones sensibles (enthèses), intensité et durée de raideur matinale."
+    thresholds_fr: "Score de 0 à 10 (supérieur ou égal à 4 : maladie active ; réponse thérapeutique = baisse supérieure ou égale à 2 points)."
+    role_fr: "Score 100 % patient sans biologie, idéal pour le télésuivi régulier entre deux prises de sang."
+  - id: basfi
+    name_fr: "BASFI (Bath Ankylosing Spondylitis Functional Index)"
+    data_fr: "10 questions patient (0–10) sur les difficultés des 48 dernières heures (chaussettes, stylo au sol, étagère, chaise, escaliers, regarder par-dessus l'épaule, effort)."
+    thresholds_fr: "Score de 0 à 100 (plus le score est élevé, plus le handicap fonctionnel est important)."
+    role_fr: "Suivi trimestriel du retentissement fonctionnel et de l'efficacité de la rééducation / des traitements."
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: imagerie-gestes
+    title_fr: "Examens d'imagerie spécialisés et gestes diagnostiques"
+    text_fr: "Radiographies standard (sacro-iliaques stades 1–4, syndesmophytes, colonne en bambou), IRM des sacro-iliaques (œdème sous-chondral), scanner des sacro-iliaques, échographie ostéo-articulaire des enthèses et ponction articulaire (relèvent uniquement de l'évaluation rhumatologique)."
+  - id: metrologie
+    title_fr: "Métrologie clinique médecin"
+    text_fr: "Mesures physiques réalisées en consultation (indice de Schöber, distance doigts-sol, occiput-mur, C7-mur, ampliation thoracique, manœuvres sacro-iliaques)."
+  - id: criteres-theorie
+    title_fr: "Critères de classification diagnostique et théorie"
+    text_fr: "Critères ASAS (axiale et périphérique), physiopathologie (mimétisme moléculaire, microbiote) et diagnostics différentiels (sacro-iliite infectieuse / brucellose, maladie de Forestier, ostéose iliaque condensante)."

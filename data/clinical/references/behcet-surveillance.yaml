@@ -1,5 +1,5 @@
 id: ref-behcet-surveillance
-source: "Cahier de surveillance — Maladie de Behçet (MB), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT & EULAR 2025). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7)."
+source: "Cahier de surveillance — Maladie de Behçet (MB), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT & EULAR 2025). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7), PDF puis document Word."
 languages: [fr]
 profile: behcet
 note: >-
@@ -8,9 +8,8 @@ note: >-
   biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
   vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
   utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
-  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier ;
-  les cellules coupées dans le tableau de la section 2 (classe, voie) ont été complétées à partir des autres
-  colonnes. Pas encore de règles automatiques pour la maladie de Behçet : l'aide à l'analyse reste réservée à la PR.
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles automatiques pour la maladie de Behçet : l'aide à l'analyse reste réservée à la PR.
 
 # Libellé de chaque niveau pour le médecin (section 5).
 levels:
@@ -127,15 +126,15 @@ situations:
 
 # Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
 treatments:
-  - { id: colchicine, class_fr: "Traitement de fond cutanéo-muqueux et articulaire", name_fr: "Colchicine", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Observance quotidienne, diarrhées / troubles digestifs, fourmillements / faiblesse musculaire (neuropathie périphérique ou myopathie rare). Bilan NFS et créatinine périodique." }
+  - { id: colchicine, class_fr: "Traitement de fond cutanéo-muqueux et articulaire", name_fr: "Colchicine", route_fr: "Orale (PO) — quotidienne (1 mg/j)", monitoring_fr: "Observance quotidienne, diarrhées / troubles digestifs, fourmillements / faiblesse musculaire (neuropathie périphérique ou myopathie rare). Bilan NFS et créatinine périodique." }
   - { id: traitements-locaux, class_fr: "Traitements locaux", name_fr: "Corticoïdes locaux (pommades, collyres, injections sous-conjonctivales) ; Mydriatiques / Cycloplégiques (collyres)", route_fr: "Locale / Ophtalmique", monitoring_fr: "Respect strict des gouttes oculaires (prévention des synéchies), suivi de la gêne visuelle. Contrôle de la tension oculaire (glaucome cortisonique) et examen à la lampe à fente." }
-  - { id: ains-corticoides, class_fr: "Symptomatiques / Poussées", name_fr: "AINS (articulaire) ; Corticoïdes PO (0,5 à 1 mg/kg/j) ou bolus IV de Méthylprednisolone (1 g)", route_fr: "PO quotidienne ou bolus IV", monitoring_fr: "Dose en cours, prise de poids, tension artérielle, signes d'infection, épigastralgies, régime adjuvant (hyposodé / hypoglucidique). Glycémie, créatinine (si AINS). Note EULAR : jamais de corticoïdes seuls en cas d'uvéite postérieure." }
+  - { id: ains-corticoides, class_fr: "Symptomatiques / Poussées", name_fr: "AINS (articulaire) ; Corticoïdes PO (0,5 à 1 mg/kg/j) ou bolus IV de Méthylprednisolone (1 g)", route_fr: "PO quotidienne ou bolus IV (hôpital)", monitoring_fr: "Dose en cours, prise de poids, tension artérielle, signes d'infection, épigastralgies, régime adjuvant (hyposodé / hypoglucidique). Glycémie, créatinine (si AINS). Note EULAR : jamais de corticoïdes seuls en cas d'uvéite postérieure." }
   - { id: azathioprine, class_fr: "Immunosuppresseurs", name_fr: "Azathioprine (Imurel® — 2,5 mg/kg/j)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Tolérance digestive, vigilance infectieuse. NFS et transaminases régulières." }
-  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs", name_fr: "Cyclophosphamide (Endoxan® — 0,5 à 1 g/m²)", route_fr: "Intraveineuse (IV) — bolus", monitoring_fr: "Rappel de perfusion, urines rouges (cystite hémorragique), fièvre, contraception stricte. NFS (neutropénie) et ECBU avant / après perfusion." }
+  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs", name_fr: "Cyclophosphamide (Endoxan® — 0,5 à 1 g/m²)", route_fr: "Intraveineuse (IV) — bolus mensuels", monitoring_fr: "Rappel de perfusion, urines rouges (cystite hémorragique), fièvre, contraception stricte. NFS (neutropénie) et ECBU avant / après perfusion." }
   - { id: ciclosporine, class_fr: "Immunosuppresseurs", name_fr: "Ciclosporine (5 à 7 mg/kg/j) (uvéite uniquement)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Automesure tensionnelle, céphalées / tremblements (CONTRE-INDIQUÉE en cas de Neuro-Behçet). Créatininémie et tension artérielle rapprochées." }
-  - { id: methotrexate-salazopyrine, class_fr: "Immunosuppresseurs", name_fr: "Méthotrexate / Salazopyrine (5-ASA pour Entéro-Behçet)", route_fr: "PO / SC (hebdomadaire pour le MTX)", monitoring_fr: "Jour fixe + acide folique et contraception (MTX), tolérance digestive. NFS, transaminases, créatinine." }
-  - { id: biotherapies, class_fr: "Biothérapies (formes graves)", name_fr: "Anti-TNFα (Infliximab IV, Adalimumab SC) ; Interféron α-2a", route_fr: "IV (hôpital de jour) ou SC", monitoring_fr: "Rappel de perfusion / injection, vigilance infectieuse (fièvre, toux, sueurs nocturnes), syndrome pseudo-grippal / humeur (IFN-α). Dépistage et surveillance de la tuberculose (contexte tunisien), NFS." }
-  - { id: autres-specifiques, class_fr: "Autres traitements spécifiques", name_fr: "Pénicilline-retard (Extencilline®) ; Thalidomide ; Dapsone", route_fr: "IM (Pénicilline-retard) ; PO (Thalidomide, Dapsone)", monitoring_fr: "Rappel d'injection IM (prévention streptocoque), engourdissements des membres (neuropathie sous Thalidomide), contraception draconienne (Thalidomide tératogène majeur). NFS / bilan d'hémolyse (Dapsone)." }
+  - { id: methotrexate-salazopyrine, class_fr: "Immunosuppresseurs", name_fr: "Méthotrexate / Salazopyrine (5-ASA pour Entéro-Behçet)", route_fr: "PO / SC (hebdo pour MTX) ; PO quotidienne (5-ASA)", monitoring_fr: "Jour fixe + acide folique et contraception (MTX), tolérance digestive. NFS, transaminases, créatinine." }
+  - { id: biotherapies, class_fr: "Biothérapies (formes graves / réfractaires)", name_fr: "Anti-TNFα (Infliximab IV, Adalimumab SC) ; Interféron α-2a", route_fr: "IV (hôpital de jour) ou SC", monitoring_fr: "Rappel de perfusion / injection, vigilance infectieuse (fièvre, toux, sueurs nocturnes), syndrome pseudo-grippal / humeur (IFN-α). Dépistage et surveillance de la tuberculose (contexte tunisien), NFS." }
+  - { id: autres-specifiques, class_fr: "Autres traitements spécifiques (FMT)", name_fr: "Pénicilline-retard (Extencilline®) ; Thalidomide ; Dapsone", route_fr: "IM (Pénicilline-retard) ; PO (Thalidomide, Dapsone)", monitoring_fr: "Rappel d'injection IM (prévention streptocoque), engourdissements des membres (neuropathie sous Thalidomide), contraception draconienne (Thalidomide tératogène majeur). NFS / bilan d'hémolyse (Dapsone)." }
   - { id: anticoagulants, class_fr: "Anticoagulants (TVP)", name_fr: "Héparines (HBPM) / AVK (durée limitée)", route_fr: "SC ou PO", monitoring_fr: "Signes de saignement, crachats de sang (alerte rouge immédiate). INR (si AVK). Règle FMT/EULAR : toujours éliminer un anévrisme artériel pulmonaire avant prescription ; durée d'anticoagulation courte." }
 
 # Section 1A : paramétrage initial (interface médecin).

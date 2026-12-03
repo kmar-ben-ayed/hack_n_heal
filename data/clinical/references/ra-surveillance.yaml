@@ -1,5 +1,5 @@
 id: ref-ra-surveillance
-source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7)."
+source: "Cahier de surveillance — Polyarthrite rhumatoïde (PR), version opérationnelle pour le télésuivi, contexte tunisien. Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7, document Word)."
 languages: [fr]
 profile: rheumatoid-arthritis
 note: >-
@@ -198,3 +198,70 @@ lab_limits:
   - { id: asat, label_fr: "ASAT", unit: "UI/L", high: 40 }
   - { id: alat, label_fr: "ALAT", unit: "UI/L", high: 40 }
   - { id: creatinine, label_fr: "Créatininémie", unit: "µmol/L", high: 110 }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: statut
+    title_fr: "Statut de la maladie"
+    text_fr: "PR séropositive (FR et / ou anti-CCP) ou séronégative, caractère érosif connu, score DAS28 de référence."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "Traitement de fond (molécule, dose, voie, jour de prise), traitements symptomatiques autorisés, fréquence du bilan biologique."
+  - id: vigilance
+    title_fr: "Profil de vigilance"
+    text_fr: "Comorbidités à risque (HTA, diabète, risque cardiovasculaire, ostéoporose, dépression), statut tabagique, projet de grossesse ou période post-partum."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: activite-articulaire
+    title_fr: "Activité articulaire"
+    text_fr: "Nombre de réveils nocturnes, durée de la raideur matinale (en minutes), nombre d'articulations douloureuses (NAD) et gonflées (NAG) via mannequin interactif (28 articulations), évaluation globale par le patient (EVA 0–100)."
+  - id: consommation
+    title_fr: "Consommation symptomatique"
+    text_fr: "Fréquence de prise d'antalgiques, d'AINS et de corticoïdes (indicateur indirect d'activité et alerte si corticothérapie prolongée au-delà de 6 mois)."
+  - id: biologie
+    title_fr: "Biologie saisie par le patient"
+    text_fr: "CRP, VS, NFS (globules blancs, hémoglobine, plaquettes), transaminases (ASAT / ALAT) et créatininémie."
+  - id: extra-articulaires
+    title_fr: "Signes extra-articulaires ciblés"
+    text_fr: "Sécheresse oculo-buccale (syndrome de Sjögren associé), œil rouge et douloureux (sclérite / épisclérite), toux sèche ou essoufflement inhabituel (atteinte pulmonaire / toxicité), lésions cutanées suspectes ou perte brutale d'extension d'un doigt (rupture tendineuse)."
+  - id: post-infiltration
+    title_fr: "Suivi post-infiltration locale"
+    text_fr: "L'application ne rappelle pas de réaliser une infiltration, mais lorsque le médecin ou le patient enregistre une infiltration récente, elle active une fenêtre de surveillance de 7 à 14 jours pour dépister une infection articulaire iatrogène."
+
+# Section 3 : trois scores complémentaires sans redondance (CDAI et SDAI écartés). Les seuils lus par
+# l'application sont dans « thresholds » plus haut ; ce bloc garde le texte du cahier.
+scores:
+  - id: das28
+    name_fr: "DAS28 (CRP ou VS)"
+    data_fr: "NAD (28) + NAG (28) + EVA globale (0–100) + CRP ou VS saisie par le patient."
+    thresholds_fr: "Rémission : inférieur à 2,6 ; activité faible : 2,6 à 3,2 ; modérée : 3,2 à 5,1 ; élevée : supérieur à 5,1."
+    role_fr: "Score de référence dès qu'un bilan biologique est disponible. Formule DAS28-CRP : 0,56 × racine(NAD) + 0,28 × racine(NAG) + 0,36 × ln(CRP + 1) + 0,014 × EVA + 0,96."
+  - id: rapid3
+    name_fr: "RAPID3"
+    data_fr: "Score fonctionnel simplifié + EVA douleur + EVA globale."
+    thresholds_fr: "Rémission : inférieur ou égal à 3 ; élevée : supérieur à 12."
+    role_fr: "Suivi hebdomadaire 100 % patient (rempli en moins de 90 secondes, sans biologie ni examen articulaire)."
+  - id: haq
+    name_fr: "HAQ"
+    data_fr: "Questionnaire fonctionnel sur les gestes quotidiens (score de 0 à 3)."
+    thresholds_fr: "0 = aucun handicap ; 3 = handicap majeur."
+    role_fr: "Suivi trimestriel pour mesurer le retentissement fonctionnel et la qualité de vie à moyen / long terme."
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: imagerie-gestes
+    title_fr: "Examens d'imagerie et gestes spécialisés"
+    text_fr: "Radiographies standard, échographie Doppler, IRM, ponction articulaire, biopsie synoviale et synoviorthèse isotopique (relèvent uniquement de l'évaluation médicale)."
+  - id: rappels-infiltrations
+    title_fr: "Rappels d'infiltrations locales"
+    text_fr: "Remplacés par une simple fenêtre de surveillance post-infiltration."
+  - id: molecules-indisponibles
+    title_fr: "Molécules non disponibles en Tunisie"
+    text_fr: "Abatacept (Orencia®)."
+  - id: scores-redondants
+    title_fr: "Scores redondants"
+    text_fr: "CDAI et SDAI (couverts par le trio DAS28 + RAPID3 + HAQ)."
+  - id: diagnostique-theorique
+    title_fr: "Contenu purement diagnostique ou théorique"
+    text_fr: "Étiopathogénie, anatomie pathologique, critères ACR/EULAR 2010 et diagnostics différentiels (le patient suivi dans l'application a déjà un diagnostic établi)."
