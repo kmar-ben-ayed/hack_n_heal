@@ -2,6 +2,11 @@ import { ThresholdRule } from "@hk/contracts";
 import type { AnswerValue, ClinicalReference } from "../contracts.js";
 import { JOINTS_28, LAB_FIELDS, type LabField, type LabResult, type RaSetup } from "../ra.js";
 import type { SummaryEntry } from "./aiSummary.js";
+import { raGuide } from "./content.js";
+
+/** The guide's numbers, from the med student's file (data/clinical/references/ra-surveillance.yaml). */
+const T = () => raGuide().thresholds;
+const frNum = (n: number) => String(n).replace(".", ",");
 
 /**
  * Rheumatoid arthritis, from the med student's monitoring guide (data/clinical/references/ra-surveillance.yaml).
@@ -77,12 +82,12 @@ const temperature = (entry: SummaryEntry) => {
 export function redFlagLevel(entry: SummaryEntry): 0 | 2 | 3 {
   const yes = (id: string) => answerOf(entry, id) === true;
   const t = temperature(entry);
-  const fever = yes("ra-rf-fievre") || (t !== null && t > 38);
+  const fever = yes("ra-rf-fievre") || (t !== null && t > T().fever_c);
   if (
     yes("ra-rf-monoarthrite") ||
     yes("ra-rf-nuque") ||
     (yes("ra-rf-toux") && fever) ||
-    (t !== null && t > 38.5) ||
+    (t !== null && t > T().high_fever_c) ||
     (fever && yes("ra-rf-frissons")) ||
     (yes("ra-rf-toux-longue") && yes("ra-rf-frissons")) ||
     (yes("ra-infiltration") && fever)
@@ -93,8 +98,8 @@ export function redFlagLevel(entry: SummaryEntry): 0 | 2 | 3 {
 }
 
 export const RED_FLAG_LABELS: Record<string, string> = {
-  "ra-rf-fievre": "fièvre > 38 °C ou infection en cours",
-  "ra-temperature": "température mesurée au-dessus de 38 °C",
+  "ra-rf-fievre": `fièvre > ${frNum(T().fever_c)} °C ou infection en cours`,
+  "ra-temperature": `température mesurée au-dessus de ${frNum(T().fever_c)} °C`,
   "ra-rf-frissons": "frissons, sueurs nocturnes ou perte de poids",
   "ra-rf-toux": "toux sèche nouvelle ou essoufflement inhabituel",
   "ra-rf-toux-longue": "toux depuis plusieurs semaines",
@@ -106,7 +111,7 @@ export const RED_FLAG_LABELS: Record<string, string> = {
   "ra-rf-fourmillements": "fourmillements ou perte de force des mains ou des pieds",
 };
 export const redFlagsYes = (entry: SummaryEntry) =>
-  Object.keys(RED_FLAG_LABELS).filter((id) => (id === "ra-temperature" ? (temperature(entry) ?? 0) > 38 : answerOf(entry, id) === true));
+  Object.keys(RED_FLAG_LABELS).filter((id) => (id === "ra-temperature" ? (temperature(entry) ?? 0) > T().fever_c : answerOf(entry, id) === true));
 
 /** core/safety rule for the checklist (draft defaults from the guide, to be confirmed by the med student). */
 export const RA_RED_FLAG_RULE = ThresholdRule.parse({
@@ -136,7 +141,10 @@ export function rapid3Simplified(entry: SummaryEntry | undefined): { score: numb
   if (typeof pain !== "number" || typeof global !== "number" || typeof fn !== "string" || !(fn in FUNCTION_POINTS)) return null;
   return { score: pain + global + FUNCTION_POINTS[fn]!, pain, global, fn: FUNCTION_POINTS[fn]! };
 }
-export const rapid3Band = (score: number) => (score <= 3 ? "rémission selon le seuil du cahier (≤ 3)" : score > 12 ? "élevé selon le seuil du cahier (> 12)" : "entre les deux seuils du cahier (3 et 12)");
+export const rapid3Band = (score: number) => {
+  const { remission_max: lo, high_above: hi } = T().rapid3;
+  return score <= lo ? `rémission selon le seuil du cahier (≤ ${frNum(lo)})` : score > hi ? `élevé selon le seuil du cahier (> ${frNum(hi)})` : `entre les deux seuils du cahier (${frNum(lo)} et ${frNum(hi)})`;
+};
 
 /**
  * Patient global assessment on 0-100 (EVA): asked on 0-100 in the flare questionnaire ("ra-eva"), on 0-10
@@ -156,7 +164,7 @@ export function jointCount(entry: SummaryEntry | undefined, questionId: "ra-nad"
 }
 
 /** The latest lab value of a field sampled at most `days` before `at` (and not after it). */
-export function labNear(labs: readonly LabResult[], field: LabField, at: string, days = 30): { value: number; sampledOn: string; entryId: string } | null {
+export function labNear(labs: readonly LabResult[], field: LabField, at: string, days = T().lab_recent_days): { value: number; sampledOn: string; entryId: string } | null {
   const hit = [...labs]
     .filter((l) => l[field] !== undefined && l.sampledOn <= at.slice(0, 10) && daysBetween(l.sampledOn, at) <= days)
     .sort((a, b) => b.sampledOn.localeCompare(a.sampledOn))[0];
@@ -194,15 +202,18 @@ export function das28(entry: SummaryEntry | undefined, labs: readonly LabResult[
   return null;
 }
 /**
- * The guide's flare criterion on the DAS28: a rise of more than 1.2 points, or crossing above 3.2.
+ * The guide's flare criterion on the DAS28: a rise of more than `flare_rise_above`, or crossing above `low_max`.
  * Checked against the previous questionnaire AND the doctor's reference: either one is enough (the DAS28
  * module PDF compares with the doctor's reference; which one the alert should use is for the med student).
  */
 export function das28Crossing(value: number, against: number | null): boolean {
-  return against !== null && (value - against > 1.2 || (value > 3.2 && against <= 3.2));
+  const { flare_rise_above: rise, low_max: low } = T().das28;
+  return against !== null && (value - against > rise || (value > low && against <= low));
 }
-export const das28Band = (v: number) =>
-  v < 2.6 ? "rémission selon le cahier (< 2,6)" : v <= 3.2 ? "activité faible selon le cahier (2,6 à 3,2)" : v <= 5.1 ? "activité modérée selon le cahier (3,2 à 5,1)" : "activité forte selon le cahier (> 5,1)";
+export const das28Band = (v: number) => {
+  const { remission_below: r, low_max: l, moderate_max: m } = T().das28;
+  return v < r ? `rémission selon le cahier (< ${frNum(r)})` : v <= l ? `activité faible selon le cahier (${frNum(r)} à ${frNum(l)})` : v <= m ? `activité modérée selon le cahier (${frNum(l)} à ${frNum(m)})` : `activité forte selon le cahier (> ${frNum(m)})`;
+};
 
 /**
  * Simplified HAQ (guide section 3): mean of the 8 domains scored 0 to 3, when at least 6 are answered.
@@ -218,7 +229,8 @@ export function haqSimplified(entry: SummaryEntry | undefined): { score: number;
 }
 export const latestHaq = (responses: readonly SummaryEntry[]) => byTemplate(responses, "ra-haq");
 /** The guide asks for the HAQ every 3 months. */
-export const HAQ_EVERY_DAYS = 90;
+/** The HAQ is due again after this many days (guide). */
+export const haqEveryDays = () => T().haq_every_days;
 
 // ------------------------------------------------------------------ labs (guide section 1B)
 
@@ -275,7 +287,7 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
   if (latest) {
     const t = answerOf(latest, "ra-temperature");
     const temp = typeof t === "number" ? t : null;
-    const fever = yes("ra-rf-fievre") || (temp !== null && temp > 38);
+    const fever = yes("ra-rf-fievre") || (temp !== null && temp > T().fever_c);
     const infiltration = recentInfiltration(latest, setup, now);
 
     // Rouge
@@ -283,14 +295,14 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     if (yes("ra-rf-nuque")) add("ra-compression-cervicale", "detected", [f("ra-rf-nuque")]);
     if (yes("ra-rf-toux"))
       add("ra-pneumopathie-mtx", fever ? "detected" : "to-check", [f("ra-rf-toux"), f("ra-rf-fievre"), f("ra-temperature"), ...treatmentBasis], fever ? undefined : "pas de fièvre déclarée");
-    const severe = (temp !== null && temp > 38.5) || (fever && yes("ra-rf-frissons")) || (yes("ra-rf-toux-longue") && yes("ra-rf-frissons"));
+    const severe = (temp !== null && temp > T().high_fever_c) || (fever && yes("ra-rf-frissons")) || (yes("ra-rf-toux-longue") && yes("ra-rf-frissons"));
     if (severe) add("ra-infection-severe", "detected", [f("ra-rf-fievre"), f("ra-temperature"), f("ra-rf-frissons"), f("ra-rf-toux-longue"), ...treatmentBasis]);
     else if (fever || yes("ra-rf-frissons") || yes("ra-rf-toux-longue"))
       add(
         "ra-infection-severe",
         "to-check",
         [f("ra-rf-fievre"), f("ra-temperature"), f("ra-rf-frissons"), f("ra-rf-toux-longue"), ...treatmentBasis],
-        temp === null ? "température exacte non renseignée (> 38,5 °C dans le cahier)" : `température déclarée ${String(temp).replace(".", ",")} °C, pas au-dessus de 38,5 °C ; frissons ou altération de l'état général non associés`,
+        temp === null ? `température exacte non renseignée (> ${frNum(T().high_fever_c)} °C dans le cahier)` : `température déclarée ${frNum(temp)} °C, pas au-dessus de ${frNum(T().high_fever_c)} °C ; frissons ou altération de l'état général non associés`,
       );
     if (infiltration) {
       const signs = yes("ra-rf-monoarthrite") || fever;
@@ -312,7 +324,7 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     };
     const reappear = wakes(latest) === true && wakes(previous) === false;
     const minutes = answerOf(latest, "ra-raideur-minutes");
-    const longStiffness = answerOf(latest, "ra-derouillage") === "plus-60" || (typeof minutes === "number" && minutes > 60);
+    const longStiffness = answerOf(latest, "ra-derouillage") === "plus-60" || (typeof minutes === "number" && minutes > T().morning_stiffness_min);
     const d = das28(latest, labs);
     const dPrev = das28(previous, labs)?.value ?? null;
     const dRef = setup?.das28Reference ?? null;
@@ -321,7 +333,7 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
     const flareBasis = [f("ra-derouillage"), f("ra-raideur-minutes"), f("ra-nuits"), f("ra-nuit-2e-partie"), ...(d ? ["score.das28"] : [])];
     if (longStiffness || reappear || dasFlare) add("ra-poussee", "detected", flareBasis);
     else if (swollen)
-      add("ra-poussee", "to-check", [f("ra-nag"), f("ra-gonflement"), f("ra-articulations"), ...flareBasis], d ? "DAS28 sans hausse de plus de 1,2 ni passage au-dessus de 3,2 (par rapport au questionnaire précédent et à la référence du médecin) ; dérouillage de 60 minutes ou moins ; pas de réapparition des réveils nocturnes" : "dérouillage de 60 minutes ou moins et pas de réapparition des réveils nocturnes ; DAS28 non calculable sans CRP ou VS récente");
+      add("ra-poussee", "to-check", [f("ra-nag"), f("ra-gonflement"), f("ra-articulations"), ...flareBasis], d ? `DAS28 sans hausse de plus de ${frNum(T().das28.flare_rise_above)} ni passage au-dessus de ${frNum(T().das28.low_max)} (par rapport au questionnaire précédent et à la référence du médecin) ; dérouillage de ${T().morning_stiffness_min} minutes ou moins ; pas de réapparition des réveils nocturnes` : `dérouillage de ${T().morning_stiffness_min} minutes ou moins et pas de réapparition des réveils nocturnes ; DAS28 non calculable sans CRP ou VS récente`);
 
     // Facteurs
     // Guide 4B: an ongoing infection (the fever question also asks "ou une infection en cours").
@@ -337,7 +349,7 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
 
   // Labs (section 1B): anomalies of the latest result -> drug toxicity; mouth ulcers or rash -> to check.
   const lab = latestLab(labs);
-  const anomalies = lab && daysBetween(lab.sampledOn, now) <= 90 ? labAnomalies(lab, ctx?.limits ?? []) : [];
+  const anomalies = lab && daysBetween(lab.sampledOn, now) <= T().lab_anomaly_days ? labAnomalies(lab, ctx?.limits ?? []) : [];
   const fx = Array.isArray(answerOf(latest, "ra-effets")) ? (answerOf(latest, "ra-effets") as string[]) : [];
   if (anomalies.length) add("ra-toxicite", "detected", ["lab.anomalies", ...treatmentBasis, ...(fx.length ? [f("ra-effets")] : [])], undefined, [...ids, lab!.entryId]);
   else if (fx.includes("aphtes") || fx.includes("eruption"))
@@ -345,7 +357,7 @@ export function detectRa(latest: SummaryEntry | undefined, previous: SummaryEntr
 
   // Setup (sections 1A, 2 and 4): factors the doctor declared.
   if (setup) {
-    if (setup.corticoidsSince && daysBetween(setup.corticoidsSince, now) > 182) add("ra-cortico-6-mois", "detected", ["setup.cortico"], undefined, []);
+    if (setup.corticoidsSince && daysBetween(setup.corticoidsSince, now) > T().corticoids_long_days) add("ra-cortico-6-mois", "detected", ["setup.cortico"], undefined, []);
     if (setup.smoker === "yes") add("ra-tabac", "detected", ["setup.tabac"], undefined, []);
     if (setup.pregnancy === "postpartum") add("ra-post-partum", "detected", ["setup.grossesse"], undefined, []);
     if (setup.highTitres || setup.erosive || setup.dmardFailure || setup.comorbidities.length) add("ra-mauvais-pronostic", "detected", ["setup.pronostic"], undefined, []);

@@ -11,7 +11,7 @@ import {
   das28Band,
   answerOf,
   detectRa,
-  HAQ_EVERY_DAYS,
+  haqEveryDays,
   haqSimplified,
   labAnomalies,
   latestHaq,
@@ -163,7 +163,7 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
   }
   const haqs = latestHaq(input.responses);
   const h = haqSimplified(haqs[0]);
-  const haq = h ? { score: h.score, date: haqs[0]!.submittedAt, previous: haqSimplified(haqs[1])?.score ?? null, due: (new Date(input.until).getTime() - new Date(haqs[0]!.submittedAt).getTime()) / 86_400_000 > HAQ_EVERY_DAYS } : null;
+  const haq = h ? { score: h.score, date: haqs[0]!.submittedAt, previous: haqSimplified(haqs[1])?.score ?? null, due: (new Date(input.until).getTime() - new Date(haqs[0]!.submittedAt).getTime()) / 86_400_000 > haqEveryDays() } : null;
   if (haq)
     facts.set(
       "score.haq",
@@ -291,6 +291,9 @@ export async function analyze(
   const base = {
     supported: !!ref,
     reference: ref ? { id: ref.id, source: ref.source } : null,
+    guide: ref?.thresholds && ref.levels
+      ? { das28Bands: { remission_below: ref.thresholds.das28.remission_below, low_max: ref.thresholds.das28.low_max, moderate_max: ref.thresholds.das28.moderate_max }, levels: ref.levels }
+      : null,
     since: input.since,
     scores: { rapid3, das28: das, haq, das28Series, joints },
     facts: Object.fromEntries(facts),

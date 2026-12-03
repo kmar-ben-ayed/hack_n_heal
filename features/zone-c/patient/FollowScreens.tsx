@@ -90,13 +90,13 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
     <ZonePage ctx={ctx} title="c.activity.title" ready={!!data} failed={failed} onRetry={reload}>
       <Wrap ui={ui}>{ActivityKind.options.map((k) => <Chip key={k} ui={ui} label={tc(locale, `c.activity.${k}`)} on={kind === k} onPress={() => setKind(k)} />)}</Wrap>
       <Txt ui={ui} variant="label">{tc(locale, "c.activity.minutes")}</Txt>
-      <Wrap ui={ui}>{MINUTES.map((m) => <Chip key={m} ui={ui} label={`${m} min`} on={minutes === m} onPress={() => setMinutes(m)} />)}</Wrap>
+      <Wrap ui={ui}>{MINUTES.map((m) => <Chip key={m} ui={ui} label={`${m} ${tc(ui.locale, "c.unit.min")}`} on={minutes === m} onPress={() => setMinutes(m)} />)}</Wrap>
       <Button ui={ui} label={tc(locale, "c.save")} onPress={save} busy={busy} />
       {notice === "saved" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.saved")}</Txt>}
       {notice === "error" && <ErrorCard ui={ui} />}
       <Txt ui={ui} variant="h3">{tc(locale, "c.activity.mine")}</Txt>
       {data?.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.activity.empty")}</Txt>}
-      {data?.map((a) => <Txt key={a.entryId} ui={ui}>{`${formatDate(a.doneAt, locale)} · ${tc(locale, `c.activity.${a.kind}`)} · ${a.minutes} min`}</Txt>)}
+      {data?.map((a) => <Txt key={a.entryId} ui={ui}>{`${formatDate(a.doneAt, locale)} · ${tc(locale, `c.activity.${a.kind}`)} · ${a.minutes} ${tc(ui.locale, "c.unit.min")}`}</Txt>)}
     </ZonePage>
   );
 }

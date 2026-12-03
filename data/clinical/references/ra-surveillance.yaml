@@ -7,6 +7,33 @@ note: >-
   médecin, jamais un diagnostic : l'application ne les montre pas au patient. Les seuils biologiques
   (lab_limits) sont des valeurs de référence adulte usuelles ajoutées par l'équipe : à confirmer.
 
+# Seuils du cahier, lus par l'application (sections 3 et 5). À modifier ici, jamais dans le code.
+# Le questionnaire hebdomadaire garde sa propre réponse « plus de 60 minutes » : si morning_stiffness_min
+# change, prévenir l'équipe pour adapter cette question.
+thresholds:
+  fever_c: 38                   # fièvre : température strictement au-dessus (la question dit « plus de 38 °C »)
+  high_fever_c: 38.5            # fièvre élevée, signe d'urgence : strictement au-dessus
+  morning_stiffness_min: 60     # dérouillage matinal prolongé : strictement plus de
+  das28:
+    remission_below: 2.6        # rémission < 2,6
+    low_max: 3.2                # activité faible 2,6 à 3,2
+    moderate_max: 5.1           # activité modérée 3,2 à 5,1 ; forte au-dessus
+    flare_rise_above: 1.2       # poussée : hausse de plus de 1,2, ou passage au-dessus de low_max
+  rapid3:
+    remission_max: 3            # rémission ≤ 3
+    high_above: 12              # élevé > 12
+  haq_every_days: 90            # HAQ à refaire tous les 3 mois
+  corticoids_long_days: 182     # corticothérapie prolongée : plus de 6 mois
+  lab_recent_days: 30           # CRP ou VS utilisable pour le DAS28 si prélevée dans les 30 jours
+  lab_anomaly_days: 90          # anomalies du bilan prises en compte si le bilan date de moins de 90 jours
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate"
+  orange: "consultation sous 48 à 72 h"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard"
+
 # Section 5 (urgences) et section 4 (facteurs) du cahier.
 situations:
   - id: ra-arthrite-septique

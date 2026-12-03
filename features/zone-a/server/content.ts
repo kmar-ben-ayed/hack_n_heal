@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import type { DiseaseProfile } from "@hk/contracts";
-import { ClinicalReference, DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic } from "../contracts.js";
+import { ClinicalReference, DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic, type RaThresholds } from "../contracts.js";
 
 /** data/clinical at the repository root. */
 export const DEFAULT_CLINICAL_ROOT = fileURLToPath(new URL("../../../data/clinical/", import.meta.url));
@@ -64,6 +64,17 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT }: LoadOption
 }
 
 /** Passages for any of the patient's diseases, optionally limited to some topics. */
+let raCache: ClinicalReference | undefined;
+/**
+ * The RA monitoring guide from data/clinical/references, read once. Its thresholds and level names come from
+ * the med student's file; the app fails at start-up rather than run RA rules without them.
+ */
+export function raGuide(root = DEFAULT_CLINICAL_ROOT): ClinicalReference & { thresholds: RaThresholds; levels: NonNullable<ClinicalReference["levels"]> } {
+  raCache ??= (loadClinicalContent({ root }).references ?? []).find((r) => r.profile === "rheumatoid-arthritis");
+  if (!raCache?.thresholds || !raCache.levels) throw new Error("data/clinical/references: the RA guide with its thresholds and levels is missing");
+  return raCache as ClinicalReference & { thresholds: RaThresholds; levels: NonNullable<ClinicalReference["levels"]> };
+}
+
 export function passagesFor(content: ClinicalContent, profiles: readonly DiseaseProfile[], topics?: readonly PassageTopic[]) {
   return content.passages.filter((p) => profiles.includes(p.profile) && (!topics || topics.includes(p.topic)));
 }
