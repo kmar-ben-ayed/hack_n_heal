@@ -6,7 +6,8 @@ import { ReviewPanel } from "./clinic/ReviewPanel.js";
 import { AdviceScreen } from "./patient/AdviceScreen.js";
 import { AlarmsScreen } from "./patient/AlarmsScreen.js";
 import { DietScreen } from "./patient/DietScreen.js";
-import { ActivityScreen, HygieneScreen } from "./patient/FollowScreens.js";
+import { ActivityScreen } from "./patient/ActivityScreen.js";
+import { HygieneScreen } from "./patient/FollowScreens.js";
 import { GoalsScreen } from "./patient/GoalsScreen.js";
 
 /** The home tile for the diet page, whichever of its modules are on. */
