@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { PatientId } from "@hk/contracts";
+import { activationCodes } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import {
   ActivationError,
@@ -49,6 +50,14 @@ describe("issuing and redeeming", () => {
     const { code } = await issueActivationCode(d, patient, { now: day(1) });
     expect(await redeemActivationCode(d, code.toLowerCase(), day(2))).toBe(patient);
     expect(await reason(redeemActivationCode(d, code, day(2)))).toBe("already-used");
+  });
+
+  it("stores only a hash of the code", async () => {
+    const d = await db();
+    const { code } = await issueActivationCode(d, patient, { now: day(1) });
+    const rows = await d.select().from(activationCodes);
+    expect(rows.map((r) => r.code)).not.toContain(code);
+    expect(rows[0]!.code).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("expires after the validity period", async () => {

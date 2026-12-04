@@ -81,16 +81,16 @@ To stop it later, run `docker compose down`. Your data stays until you run `dock
 
 ## 3. Start the API (terminal 1)
 
-The API does not read `.env` files by itself, so set the variables in the terminal first:
+The API reads the repository's `.env`: copy `.env.example` to `.env` once and set `DEMO_DOCTOR_PASSWORD`.
+Variables set in the terminal win over `.env`.
 
 ```powershell
 cd "C:\Users\kmarb\Desktop\h&h\hack_n_heal"
-$env:DATABASE_URL = "postgres://hackn:hackn@localhost:5432/hackn"
-$env:API_PORT = "4000"
-$env:DEMO_DOCTOR_EMAIL = "demo@hacknheal.test"
-$env:DEMO_DOCTOR_PASSWORD = "demo1234"
 pnpm --filter @hk/app-api dev
 ```
+
+The doctor signup page (SMS and Ordre check simulated) works only with `DEMO_SIGNUP=on` in `.env`. With it on,
+anyone can open a doctor account, so leave it off anywhere but a demo.
 
 You should see `Demo doctor ready: demo@hacknheal.test` and `Server listening at http://127.0.0.1:4000`.
 
@@ -240,12 +240,12 @@ The old branches still exist on your PC. Once their PRs are merged you can delet
 | `Bind for 0.0.0.0:5432 failed: port is already allocated` | Your local Postgres service uses 5432 | `Stop-Service postgresql-x64-16` (as administrator), or use option A instead |
 | `password authentication failed for user "hackn"` (code **28P01**) | The `hackn` user doesn't exist in the Postgres you reach, or has another password. This often means the API reached your local Postgres when you meant Docker's | Option A: run the `CREATE ROLE` line again (or `ALTER ROLE hackn PASSWORD 'hackn';`). Option B: stop the local Postgres service so Docker's answers on 5432 |
 | `database "hackn" does not exist` (3D000) | Step 2 not done | Run `CREATE DATABASE hackn OWNER hackn;` alone |
-| `DATABASE_URL is not set` | New terminal, variables gone | Set the `$env:` lines of step 3 again |
-| Clinic login says wrong credentials | The password differs from `DEMO_DOCTOR_PASSWORD` in the API terminal | Use the value you set, or set it again and restart the API |
+| `DATABASE_URL is not set` | No `.env` at the repository root | Copy `.env.example` to `.env` |
+| Clinic login says wrong credentials | The password differs from `DEMO_DOCTOR_PASSWORD` in `.env` | Use the value in `.env`, or change it and restart the API |
 | Patient app: "Ce code a déjà été utilisé" | Codes work once. After setup, the patient logs in with email and password | Use **J'ai déjà un compte**, or have the doctor issue a new code |
 | Patient app: "Ce code a expiré" | Older than 7 days, or the doctor issued a newer code | Use the newest code from the patient page |
 | Patient app: "Connexion impossible" | API not running, `CLINIC_ORIGIN` blocks port 8081, or a phone using `localhost` | Check terminal 1, unset `CLINIC_ORIGIN`, use the PC's IP on a phone |
 | "Cet e-mail est déjà utilisé" | Another patient already uses that email | Choose another email |
-| "Trop d'essais" | 5 wrong passwords for that email | Wait 15 minutes, or restart the API in development |
+| "Trop d'essais" | 5 wrong passwords for that email, 20 from your network, or 10 wrong activation codes | Wait 15 minutes, or restart the API in development |
 | `running scripts is disabled on this system` | PowerShell policy | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | The code disappeared from the patient page | It is shown only once, in that browser tab | Click the new code button |

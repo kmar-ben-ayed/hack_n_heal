@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { JournalEntry, ModuleId, PatientId, PatientSummaryResponse } from "@hk/contracts";
-import { createSession, setModules } from "@hk/auth";
+import { acceptConsent, createSession, setModules } from "@hk/auth";
+import { CONSENT_VERSION } from "@hk/contracts";
 import { doctors } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import { buildApp } from "../src/app.js";
@@ -25,6 +26,7 @@ describe("before-consultation page (K2)", () => {
     close = t.close;
     await t.db.insert(doctors).values({ id: otherDoctorId, displayName: "Autre" });
     await setModules(t.db, patientId, MODULES);
+    await acceptConsent(t.db, patientId, CONSENT_VERSION);
     const app = await buildApp(t.db);
     const h = (token: string) => ({ authorization: `Bearer ${token}` });
     const patient = h((await createSession(t.db, "patient", patientId)).token);

@@ -5,7 +5,10 @@ import { buildApp } from "./app.js";
 const { db } = await connect();
 /** CLINIC_ORIGIN: comma-separated web origins allowed to call the API (clinic and patient web app). Unset: any origin (local dev). */
 const origins = (process.env.CLINIC_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-const app = await buildApp(db, { logger: true, corsOrigin: origins.length ? origins : true });
+/** DEMO_SIGNUP=on: doctor signup with the SMS and the verification simulated (demo only). */
+const demoSignup = process.env.DEMO_SIGNUP === "on";
+const app = await buildApp(db, { logger: true, corsOrigin: origins.length ? origins : true, demoSignup });
+if (demoSignup) app.log.warn("DEMO_SIGNUP=on: anyone can open a doctor account (SMS and verification simulated)");
 
 const { DEMO_DOCTOR_EMAIL, DEMO_DOCTOR_PASSWORD } = process.env;
 if (DEMO_DOCTOR_EMAIL && DEMO_DOCTOR_PASSWORD) {

@@ -645,7 +645,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/events", patientOnly, async (req, reply) => {
       const ctx = await s.currentPatient(req);
       if (!ctx) return reply.code(404).send({ error: "not-found" });
-      streamEvents(req, reply, live, ctx.patient.id);
+      streamEvents(req, reply, live, ctx.patient.id, undefined, () => s.sessionActive(req));
     });
 
     app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
@@ -880,7 +880,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
       };
       // Same numbers (to the day) -> same report, without calling the model again.
-      const key = hashKey({ lines: [...renderProgress(computeProgress(input))], since, day: until.slice(0, 10), model: summarizer?.model ?? null });
+      // The patient's profiles, age band and sex shape the narrative: two patients with the same figures don't share one.
+      const key = hashKey({ lines: [...renderProgress(computeProgress(input))], since, day: until.slice(0, 10), patient: forSummary(p), model: summarizer?.model ?? null });
       const withLines = (r: ProgressReport) => ({ ...r, lines: Object.fromEntries(renderProgress(r)) });
       const hit = progressCache.get(key);
       if (hit) return withLines({ ...hit, until });
@@ -917,7 +918,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         ra: { setup: await raSetupOf(pid), labs: await labResults(pid), reference: raRef },
         ...((g) => (g?.weekly ? { weekly: g.weekly } : {}))(analysisGuide(p.patient.profiles, content.references ?? [], weekly, guide)),
       };
-      const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, guide: guide ?? null, model: summarizer?.model ?? null });
+      const key = hashKey({ facts: [...buildFacts(input).facts], since, patient: forSummary(p), guide: guide ?? null, model: summarizer?.model ?? null });
       const hit = analysisCache.get(key);
       if (hit) return hit;
       let running = analysisInflight.get(key);
@@ -994,7 +995,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       if (!p) return reply.code(404).send({ error: "not-found" });
-      streamEvents(req, reply, live, p.patient.id);
+      streamEvents(req, reply, live, p.patient.id, undefined, () => s.sessionActive(req));
     });
 
     /** Cache counters, for the doctor dashboard or a demo. */

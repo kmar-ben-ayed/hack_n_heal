@@ -105,6 +105,16 @@ describe("prescription photo read on our server (B8)", () => {
     expect(await plan()).toEqual(["Prednisone", "HYDROXYCHLOROQUINE"]);
   });
 
+  it("reads at most 20 photos per patient per hour (the OCR is heavy)", async () => {
+    let reads = 0;
+    const call = await setup(async () => (reads++, "flou illisible"));
+    for (let i = 0; i < 20; i++) expect((await call("patient", "POST", "/prescription-photo/read", { image })).statusCode).toBe(200);
+    expect((await call("patient", "POST", "/prescription-photo/read", { image })).statusCode).toBe(429);
+    expect(reads).toBe(20);
+    // The demo photo costs no OCR and stays available.
+    expect((await call("patient", "POST", "/prescription-photo/read", {})).statusCode).toBe(200);
+  });
+
   it("refuses what is not an image, and says so when nothing could be read", async () => {
     const call = await setup(async () => "flou illisible");
     const notImage = await call("patient", "POST", "/prescription-photo/read", { image: { mime: "image/png", data: Buffer.alloc(400, 7).toString("base64") } });

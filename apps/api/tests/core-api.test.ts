@@ -37,6 +37,11 @@ const newPatient = {
 };
 
 describe("core API", () => {
+  it("tells browsers not to cache, sniff or frame its answers", async () => {
+    const r = await app.inject({ url: "/health" });
+    expect(r.headers).toMatchObject({ "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY" });
+  });
+
   it("refuses a wrong password", async () => {
     const r = await app.inject({ method: "POST", url: "/core/doctor/login", payload: { email: "demo@hacknheal.test", password: "no" } });
     expect(r.statusCode).toBe(401);
@@ -175,6 +180,45 @@ describe("core API", () => {
   it("blocks an email after 5 wrong passwords", async () => {
     for (let i = 0; i < 5; i++) expect((await patientLogin("nobody@example.test", "wrong-pass")).statusCode).toBe(401);
     expect((await patientLogin("nobody@example.test", "wrong-pass")).statusCode).toBe(429);
+  });
+
+  it("blocks a doctor email after 5 wrong passwords, even with the right one", async () => {
+    const doctorLogin = (password: string) => app.inject({ method: "POST", url: "/core/doctor/login", payload: { email: "demo@hacknheal.test", password } });
+    for (let i = 0; i < 5; i++) expect((await doctorLogin("wrong")).statusCode).toBe(401);
+    expect((await doctorLogin("wrong")).statusCode).toBe(429);
+    expect((await doctorLogin("pw")).statusCode).toBe(429);
+  });
+
+  it("blocks /activate for an IP after 10 refused codes", async () => {
+    const activate = () => app.inject({ method: "POST", url: "/core/activate", payload: { code: "AAAA-BBBB" } });
+    for (let i = 0; i < 10; i++) expect((await activate()).json()).toEqual({ error: "unknown" });
+    expect((await activate()).statusCode).toBe(429);
+  });
+
+  it("a doctor's logout ends the session on the server", async () => {
+    const token = await login();
+    expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/core/doctor/logout", headers: auth(token) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(401);
+  });
+
+  it("zones refuse the patient's data until the current consent is accepted", async () => {
+    const doctor = await login();
+    const created = (await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient })).json<CreatePatientResponse>();
+    const setup = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } })).json<ActivateResponse>();
+    const session = (await setCredentials(setup.token, "consent@example.test", "un-mot-de-passe")).json<PatientSessionResponse>();
+    const glucose = () =>
+      app.inject({ method: "GET", url: "/zone-a/glucose", headers: auth(session.token) });
+    expect((await glucose()).statusCode).toBe(403);
+    expect((await glucose()).json().error).toBe("consent-required");
+    const version = (await app.inject({ url: "/core/me/consent", headers: auth(session.token) })).json().version;
+    expect((await app.inject({ method: "POST", url: "/core/me/consent", headers: auth(session.token), payload: { version } })).statusCode).toBe(200);
+    expect((await glucose()).statusCode).toBe(200);
+  });
+
+  it("has no doctor signup unless the demo flag is on", async () => {
+    const r = await app.inject({ method: "POST", url: "/core/doctor-signup/sms", payload: { phone: "+216 20 000 000" } });
+    expect(r.statusCode).toBe(404);
   });
 
   it("rejects a patient without a doctor-declared profile", async () => {

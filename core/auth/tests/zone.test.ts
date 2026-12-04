@@ -4,7 +4,8 @@ import { doctors } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import { makeEntry } from "@hk/journal";
 import type { PatientId } from "@hk/contracts";
-import { createSession, createZoneServices, type ZoneApiRouter } from "../src/index.js";
+import { CONSENT_VERSION } from "@hk/contracts";
+import { acceptConsent, createSession, createZoneServices, type ZoneApiRouter } from "../src/index.js";
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => close?.());
@@ -26,11 +27,11 @@ const testRouter: ZoneApiRouter = (s) => async (app) => {
   });
 };
 
-async function setup() {
+async function setup(requireConsent = false) {
   const t = await createTestDb({ withFixtures: true });
   close = t.close;
   const app = Fastify();
-  await app.register(testRouter(createZoneServices(t.db)), { prefix: "/zone-a" });
+  await app.register(testRouter(createZoneServices(t.db, { requireConsent })), { prefix: "/zone-a" });
   const patient = (await createSession(t.db, "patient", patientId)).token;
   const doctor = (await createSession(t.db, "doctor", doctorId)).token;
   const otherDoctorId = "d0c70000-0000-4000-8000-000000000099";
@@ -63,5 +64,16 @@ describe("zone services", () => {
     expect((await app.inject({ method: "POST", url: "/zone-a/note", headers: auth(patient) })).statusCode).toBe(200);
     const entries = await createZoneServices(db).journal.list({ patientId, types: ["a.test"] });
     expect(entries).toHaveLength(1);
+  });
+
+  it("with requireConsent, refuses the patient's data until the current consent is accepted", async () => {
+    const { app, patient, db } = await setup(true);
+    const r = await app.inject({ method: "POST", url: "/zone-a/note", headers: auth(patient) });
+    expect(r.statusCode).toBe(403);
+    expect(r.json()).toEqual({ error: "consent-required", version: CONSENT_VERSION });
+    expect(await createZoneServices(db).journal.list({ patientId, types: ["a.test"] })).toHaveLength(0);
+    expect((await app.inject({ url: "/zone-a/mine" })).statusCode).toBe(401);
+    await acceptConsent(db, patientId, CONSENT_VERSION);
+    expect((await app.inject({ method: "POST", url: "/zone-a/note", headers: auth(patient) })).statusCode).toBe(200);
   });
 });

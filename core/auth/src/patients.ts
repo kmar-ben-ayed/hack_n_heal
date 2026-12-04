@@ -9,7 +9,7 @@ import {
   type PatientWithModules,
 } from "@hk/contracts";
 import { doctors, patientModules, patients, type Db } from "@hk/db";
-import { hashPassword, verifyPassword } from "./password.js";
+import { dummyHash, hashPassword, verifyPassword } from "./password.js";
 import { defaultModulesFor } from "./profiles.js";
 
 const toPatient = (r: typeof patients.$inferSelect): Patient =>
@@ -110,8 +110,9 @@ export async function verifyPatientLogin(db: Db, email: string, password: string
     .select({ id: patients.id, passwordHash: patients.passwordHash })
     .from(patients)
     .where(eq(patients.email, email.trim().toLowerCase()));
-  if (!row?.passwordHash || !(await verifyPassword(password, row.passwordHash))) return null;
-  return row.id as PatientId;
+  // An unknown email costs the same hash, so the answer time does not tell which emails have an account.
+  const ok = await verifyPassword(password, row?.passwordHash ?? (await dummyHash()));
+  return row?.passwordHash && ok ? (row.id as PatientId) : null;
 }
 
 /** Creates or updates the demo doctor account. Demo only: not production authentication. */

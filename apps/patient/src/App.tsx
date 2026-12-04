@@ -22,7 +22,7 @@ import { ConsentScreen } from "./screens/ConsentScreen";
 import { EmergencySheet } from "./components/EmergencySheet";
 import { TabBar, type TabItem } from "./components/TabBar";
 import { homeSections } from "./lib/home";
-import { zones } from "./zones";
+import { clearZoneCaches, zones } from "./zones";
 import { HomeScreen } from "./screens/HomeScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { ZONE_ICON, ZoneTab } from "./screens/ZoneTab";
@@ -182,6 +182,7 @@ export default function App() {
             if (token) await api.logout(token);
             await tokenStore.clear();
             await clearPhone();
+            await clearZoneCaches();
             setState({ kind: "login" });
           }}
         />

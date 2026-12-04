@@ -7,6 +7,21 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const config: NextConfig = {
   // Workspace packages are shipped as TypeScript source with ".js" import suffixes.
   transpilePackages: ["@hk/contracts", "@hk/i18n", "@hk/ui", "@hk/zone-a", "@hk/zone-b", "@hk/zone-c"],
+  // The clinic shows patient data: never framed by another site (clickjacking), no plugins, no sniffing,
+  // no referrer sent to other sites. Scripts are not restricted yet: Next.js needs nonces for that.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   webpack(cfg) {
     cfg.resolve.extensionAlias = { ".js": [".ts", ".tsx", ".js"] };
     // Prefer the web builds of React Native libraries (react-native-svg ships one), as React Native Web does.

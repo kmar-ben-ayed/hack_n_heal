@@ -77,6 +77,7 @@ export const journalEntries = core.table(
 export const activationCodes = core.table(
   "activation_codes",
   {
+    /** sha256 (hex) of the code, never the code itself (see hashActivationCode in @hk/auth). */
     code: text("code").primaryKey(),
     patientId: uuid("patient_id").notNull().references(() => patients.id),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),

@@ -24,7 +24,8 @@ import { doctors, patients, type Db } from "@hk/db";
 import { doctorOpensPatient } from "./access.js";
 import { ActivationError, issueActivationCode, redeemActivationCode } from "./activation.js";
 import { alertSummaries, listAlerts, markAlertSeen } from "./alerts.js";
-import { verifyPassword } from "./password.js";
+import { FailureLimit } from "./limits.js";
+import { dummyHash, verifyPassword } from "./password.js";
 import {
   createPatient,
   EmailTakenError,
@@ -37,7 +38,7 @@ import {
   verifyPatientLogin,
 } from "./patients.js";
 import { createSession, deleteSession, deleteSessionsOf } from "./sessions.js";
-import { pendingApplication } from "./signup.js";
+import { pendingApplicationMatches } from "./signup.js";
 import { requireRole as requireRoleFor } from "./zone.js";
 
 const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -72,13 +73,32 @@ export function coreAuthRoutes(db: Db) {
       return reply.code(500).send({ error: "internal" });
     });
 
+    // Slows password guessing: 5 wrong tries per email, or 20 per IP, block for 15 minutes (per API process).
+    const doctorByEmail = new FailureLimit(5, 15 * 60_000);
+    const doctorByIp = new FailureLimit(20, 15 * 60_000);
     app.post("/doctor/login", async (req, reply) => {
       const body = DoctorLoginRequest.parse(req.body);
+      const email = body.email.trim().toLowerCase();
+      if (doctorByEmail.blocked(email) || doctorByIp.blocked(req.ip)) return reply.code(429).send({ error: "too-many-attempts" });
       const [doc] = await db.select().from(doctors).where(eq(doctors.email, body.email));
-      if (!doc?.passwordHash || !(await verifyPassword(body.password, doc.passwordHash)))
-        return reply.code(401).send({ error: !doc && (await pendingApplication(db, body.email)) ? "pending-verification" : "wrong-credentials" });
+      // An unknown email costs the same hash as a known one, so the answer time does not tell which emails exist.
+      const ok = await verifyPassword(body.password, doc?.passwordHash ?? (await dummyHash()));
+      if (!doc?.passwordHash || !ok) {
+        doctorByEmail.fail(email);
+        doctorByIp.fail(req.ip);
+        // "pending" only to the applicant who typed the application's own password.
+        const pending = !doc && (await pendingApplicationMatches(db, body.email, body.password));
+        return reply.code(401).send({ error: pending ? "pending-verification" : "wrong-credentials" });
+      }
+      doctorByEmail.clear(email);
       const s = await createSession(db, "doctor", doc.id);
       return { token: s.token, expiresAt: s.expiresAt.toISOString() };
+    });
+
+    /** Ends the doctor's session on the server (the clinic also forgets the token). */
+    app.post("/doctor/logout", doctorOnly, async (req, reply) => {
+      await deleteSession(db, bearer(req)!);
+      return reply.code(204).send();
     });
 
     // The doctor's practice numbers, for the patient's emergency sheet (task K7).
@@ -137,9 +157,18 @@ export function coreAuthRoutes(db: Db) {
       return a ?? reply.code(404).send({ error: "not-found" });
     });
 
-    app.post("/activate", async (req) => {
+    // Codes cannot be guessed one after another: 10 refused codes per IP block /activate for 15 minutes.
+    const activateByIp = new FailureLimit(10, 15 * 60_000);
+    app.post("/activate", async (req, reply) => {
+      if (activateByIp.blocked(req.ip)) return reply.code(429).send({ error: "too-many-attempts" });
       const { code } = ActivateRequest.parse(req.body);
-      const patientId = await redeemActivationCode(db, code);
+      let patientId: PatientId;
+      try {
+        patientId = await redeemActivationCode(db, code);
+      } catch (err) {
+        if (err instanceof ActivationError) activateByIp.fail(req.ip);
+        throw err;
+      }
       const s = await createSession(db, "patient-setup", patientId);
       const res: ActivateResponse = {
         token: s.token,
@@ -158,19 +187,20 @@ export function coreAuthRoutes(db: Db) {
       return patientSession(patientId);
     });
 
-    // Slows password guessing: after 5 wrong tries an email is blocked for 15 minutes (per API process).
-    const failures = new Map<string, { count: number; until: number }>();
+    // Slows password guessing: 5 wrong tries per email, or 20 per IP, block for 15 minutes (per API process).
+    const patientByEmail = new FailureLimit(5, 15 * 60_000);
+    const patientByIp = new FailureLimit(20, 15 * 60_000);
     app.post("/patient/login", async (req, reply) => {
       const body = PatientLoginRequest.parse(req.body);
-      const f = failures.get(body.email);
-      if (f && f.count >= 5 && f.until > Date.now()) return reply.code(429).send({ error: "too-many-attempts" });
+      const email = body.email.trim().toLowerCase();
+      if (patientByEmail.blocked(email) || patientByIp.blocked(req.ip)) return reply.code(429).send({ error: "too-many-attempts" });
       const patientId = await verifyPatientLogin(db, body.email, body.password);
       if (!patientId) {
-        const count = f && f.until > Date.now() ? f.count + 1 : 1;
-        failures.set(body.email, { count, until: Date.now() + 15 * 60_000 });
+        patientByEmail.fail(email);
+        patientByIp.fail(req.ip);
         return reply.code(401).send({ error: "wrong-credentials" });
       }
-      failures.delete(body.email);
+      patientByEmail.clear(email);
       return patientSession(patientId);
     });
 

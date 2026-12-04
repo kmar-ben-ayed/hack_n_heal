@@ -57,6 +57,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   login: (email: string, password: string) =>
     call<SessionResponse>("/core/doctor/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  /** Ends the session on the server too, then forgets the token. Offline: the token is still forgotten. */
+  async logout() {
+    const token = session.get();
+    session.clear();
+    if (token) await fetch(`${API}/core/doctor/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+  },
   listPatients: () => call<PatientWithModules[]>("/core/patients"),
   getPatient: (id: string) => call<PatientWithModules>(`/core/patients/${id}`),
   createPatient: (req: CreatePatientRequest) =>

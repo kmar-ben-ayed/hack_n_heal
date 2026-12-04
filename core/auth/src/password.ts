@@ -9,6 +9,13 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt.toString("base64url")}$${key.toString("base64url")}`;
 }
 
+let dummy: Promise<string> | undefined;
+/** A hash of no one's password: checked against when the account does not exist, so both answers take as long. */
+export function dummyHash(): Promise<string> {
+  dummy ??= hashPassword(randomBytes(16).toString("base64url"));
+  return dummy;
+}
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, salt, key] = stored.split("$");
   if (scheme !== "scrypt" || !salt || !key) return false;

@@ -105,7 +105,7 @@ const fr = {
   "feed.tag.info": "Nouveau",
   "feed.tag.done": "Fait",
   "week.title": "Ma semaine",
-  "week.sub": "Ce que vous avez envoyé, jour par jour.",
+  "week.sub": "Vos envois, jour par jour.",
   "week.active": "jours avec un envoi",
   "week.zone": "envois cette semaine",
   "visit.title": "Prochain rendez-vous",
@@ -170,7 +170,7 @@ const fr = {
   "rdv.status.cancelled": "Annulé",
   "rdv.cancel": "Annuler ce rendez-vous",
   "rdv.error.slot-taken": "Ce créneau vient d'être pris. Choisissez-en un autre.",
-  "rdv.error.too-many": "Vous avez déjà 3 demandes en cours.",
+  "rdv.error.too-many": "Déjà 3 demandes en cours.",
   "rdv.reminder.title": "Rendez-vous médical",
   "rdv.reminder.body": "Rendez-vous chez votre médecin à {time}.",
 } as const;

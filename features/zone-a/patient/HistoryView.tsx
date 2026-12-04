@@ -5,7 +5,7 @@ import type { Locale } from "@hk/contracts";
 import { color, type AgeTheme, type ZoneApi } from "@hk/ui";
 import type { QuestionnaireResponse, TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
-export { showAnswer };
+export { showAnswer } from "./format.js";
 import { styles } from "./AnswerInput.js";
 import { showAnswer } from "./format.js";
 import { loadJson, phoneStore, saveJson } from "./storage.js";

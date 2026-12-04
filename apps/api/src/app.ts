@@ -6,14 +6,26 @@ import { buildSummary } from "@hk/summary";
 import { summaryText, zones } from "./zones.js";
 
 /** Builds the API without listening, so tests can call it with app.inject(). */
-export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean } = {}) {
+/**
+ * demoSignup: the doctor signup with its SIMULATED SMS and self-service verification. Off unless asked for
+ * (DEMO_SIGNUP=on): with it on, anyone can open a doctor account.
+ */
+export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean; demoSignup?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false });
   await app.register(cors, { origin: opts.corsOrigin ?? true });
+  // Health data: never cached by a browser or a proxy, never sniffed as another type, never framed.
+  app.addHook("onRequest", async (_req, reply) => {
+    reply.header("cache-control", "no-store");
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+    reply.header("x-frame-options", "DENY");
+    reply.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  });
   app.get("/health", async () => ({ ok: true, zones: zones.map((z) => z.id) }));
   await app.register(coreAuthRoutes(db), { prefix: "/core" });
   await app.register(corePrivacyRoutes(db), { prefix: "/core" });
   // Doctor signup (SMS and the Ordre / scans check simulated) and appointment requests (simulated agenda).
-  await app.register(doctorSignupRoutes(db), { prefix: "/core" });
+  if (opts.demoSignup) await app.register(doctorSignupRoutes(db), { prefix: "/core" });
   await app.register(coreAppointmentRoutes(db), { prefix: "/core" });
   // Before-consultation page: every enabled zone's summary lines, each linked to its journal entries.
   await app.register(coreSummaryRoutes(db, { build: (patientId, period) => buildSummary(zones, patientId, period), text: summaryText }), { prefix: "/core" });
@@ -27,7 +39,8 @@ export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: st
     { prefix: "/core" },
   );
   // Each zone router gets the database, the journal and the login checks (see ZoneServices in @hk/auth).
-  const services = createZoneServices(db);
+  // Zones refuse the patient's data (and every external AI call) until the current consent is accepted.
+  const services = createZoneServices(db, { requireConsent: true });
   for (const z of zones) {
     if (z.apiRouter) await app.register((z.apiRouter as ZoneApiRouter)(services), { prefix: `/${z.id}` });
   }

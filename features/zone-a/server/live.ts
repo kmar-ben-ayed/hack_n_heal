@@ -44,8 +44,19 @@ export class LiveBus {
 
 export const HEARTBEAT_MS = 25_000;
 
-/** Opens a server-sent-events stream on this request and forwards the patient's events until it closes. */
-export function streamEvents(req: FastifyRequest, reply: FastifyReply, bus: LiveBus, patientId: string, heartbeatMs = HEARTBEAT_MS) {
+/**
+ * Opens a server-sent-events stream on this request and forwards the patient's events until it closes.
+ * `stillActive` is asked at each heartbeat: once the session has ended (logout, password reset, expiry), the
+ * stream closes instead of carrying on for a logged-out screen.
+ */
+export function streamEvents(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  bus: LiveBus,
+  patientId: string,
+  heartbeatMs = HEARTBEAT_MS,
+  stillActive: () => Promise<boolean> = async () => true,
+) {
   reply.hijack();
   const raw = reply.raw;
   raw.writeHead(200, {
@@ -57,11 +68,22 @@ export function streamEvents(req: FastifyRequest, reply: FastifyReply, bus: Live
   });
   raw.write("event: ready\ndata: {}\n\n"); // lets screens show they are live
   const unsubscribe = bus.subscribe(patientId, (e) => raw.write(`event: ${e.type}\ndata: ${JSON.stringify(e.data)}\n\n`));
-  const beat = setInterval(() => raw.write(": ping\n\n"), heartbeatMs);
   const close = () => {
     clearInterval(beat);
     unsubscribe();
   };
+  const beat = setInterval(() => {
+    stillActive().then(
+      (ok) => {
+        if (ok) raw.write(": ping\n\n");
+        else {
+          close();
+          raw.end();
+        }
+      },
+      () => raw.write(": ping\n\n"), // a failed check (database busy) keeps the stream; the next beat asks again
+    );
+  }, heartbeatMs);
   req.raw.on("close", close);
   raw.on("error", close);
 }
