@@ -3,12 +3,15 @@ import { baseManifest } from "./base.js";
 import { GoalsEditor } from "./clinic/GoalsEditor.js";
 import { RemindersEditor } from "./clinic/RemindersEditor.js";
 import { ReviewPanel } from "./clinic/ReviewPanel.js";
+import { AdviceScreen } from "./patient/AdviceScreen.js";
 import { AlarmsScreen } from "./patient/AlarmsScreen.js";
-import { EnergyScreen } from "./patient/EnergyScreen.js";
-import { ActivityScreen, ChecklistScreen, HygieneScreen, TipsScreen, WeatherScreen } from "./patient/FollowScreens.js";
+import { ActivityScreen, ChecklistScreen, HygieneScreen } from "./patient/FollowScreens.js";
 import { GoalsScreen } from "./patient/GoalsScreen.js";
 import { MealScreen } from "./patient/MealScreen.js";
 import { TodayScreen } from "./patient/TodayScreen.js";
+
+/** The home tile for the advice page, whichever of its modules are on. */
+const ADVICE_LABEL = { fr: "Mes conseils", ar: "نصائحي", "ar-TN": "النصايح متاعي" };
 
 /**
  * Zone C (lifestyle and nutrition) for the patient and clinic apps: the base manifest plus the
@@ -22,12 +25,13 @@ export const manifest: ZoneManifest = {
     { path: "/meals", titleKey: "c.meal.title", moduleId: "c.meal-log", component: MealScreen },
     { path: "/today", titleKey: "c.today.title", moduleId: "c.calories-needs", component: TodayScreen },
     { path: "/activity", titleKey: "c.activity.title", moduleId: "c.activity", component: ActivityScreen },
-    { path: "/sun", titleKey: "c.weather.title", moduleId: "c.uv-reminder", component: WeatherScreen },
-    { path: "/weather", titleKey: "c.weather.title", moduleId: "c.weather", component: WeatherScreen },
-    { path: "/tips", titleKey: "c.tips.title", moduleId: "c.meal-tips", component: TipsScreen },
+    // One advice page, one home tile: each of its modules opens it, and it shows the sections of the modules switched on.
+    { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.meal-tips", component: AdviceScreen, homeLabel: ADVICE_LABEL },
+    { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.weather", component: AdviceScreen, homeLabel: ADVICE_LABEL },
+    { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.uv-reminder", component: AdviceScreen, homeLabel: ADVICE_LABEL },
+    { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.fatigue-tips", component: AdviceScreen, homeLabel: ADVICE_LABEL },
     { path: "/hygiene", titleKey: "c.hygiene.title", moduleId: "c.hygiene", component: HygieneScreen },
     { path: "/alarms", titleKey: "c.alarms.title", moduleId: "c.alarms", component: AlarmsScreen },
-    { path: "/energy", titleKey: "c.energy.title", moduleId: "c.fatigue-tips", component: EnergyScreen },
   ],
   clinicRoutes: [
     // Both sit on c.doctor-goals, on by default for every profile, so the doctor's answer is always reachable.

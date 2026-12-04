@@ -16,11 +16,13 @@ export const useUi = (ctx: PatientScreenProps["ctx"]) => patientUi(ctx.patient.l
 export const rowDirection = (ui: PatientUi) => (ui.rtl && Platform.OS !== "web" ? "row-reverse" : "row");
 
 /** Loads `path` once, with a way to load it again. `failed` is true after an error. */
-export function useLoad<T>(api: PatientScreenProps["api"], path: string) {
+/** Loads `path` as the patient. A null path loads nothing (e.g. a section whose module is off). */
+export function useLoad<T>(api: PatientScreenProps["api"], path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(() => {
     setFailed(false);
+    if (!path) return Promise.resolve();
     return api.get<T>(path).then(setData, () => setFailed(true));
   }, [api, path]);
   useEffect(() => void reload(), [reload]);
