@@ -81,6 +81,12 @@ describe("dated activity and meals", () => {
     expect((await meal("2026-12-01T23:30:00.000Z")).statusCode).toBe(201);
     expect((await meal("2026-12-01T22:30:00.000Z")).statusCode).toBe(400);
   });
+  it("keeps the activity in the patient's own words", async () => {
+    const { call } = await setup();
+    await call("patient", "POST", "/activity", { doneAt: "2026-12-02T08:00:00.000Z", kind: "other", name: "Jardinage", minutes: 45 });
+    expect((await call("patient", "GET", "/activity")).json()[0]).toMatchObject({ kind: "other", name: "Jardinage", minutes: 45 });
+    expect((await call("patient", "POST", "/activity", { doneAt: "2026-12-02T09:00:00.000Z", kind: "other", name: "x".repeat(41), minutes: 10 })).statusCode).toBe(400);
+  });
 });
 
 describe("worked case data/test-cases/zone-c-meal-day.yaml", () => {

@@ -152,7 +152,8 @@ export type Meal = z.infer<typeof Meal>;
 /** The sports offered, then the kinds of activities noted before them (still read, no longer offered). */
 export const SPORTS = ["walk", "run", "cycling", "swimming", "football", "gym", "yoga", "dance", "tennis"] as const;
 export const ActivityKind = z.enum([...SPORTS, "housework", "sport", "other"]);
-export const ActivityInput = z.object({ doneAt: z.string().datetime(), kind: ActivityKind, minutes: z.number().int().min(1).max(600) });
+/** `name`: the activity in the patient's own words; `kind` files it (a known sport, else "other"). */
+export const ActivityInput = z.object({ doneAt: z.string().datetime(), kind: ActivityKind, name: z.string().trim().min(1).max(40).optional(), minutes: z.number().int().min(1).max(600) });
 export type ActivityInput = z.infer<typeof ActivityInput>;
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
