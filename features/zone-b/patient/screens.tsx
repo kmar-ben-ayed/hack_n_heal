@@ -5,12 +5,12 @@ import type { CareTeam, Locale } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
 import { Button, Card, ListenButton, Page, patientUi, phoneNotifier, SimLabel, TextField, Txt, type PatientUi } from "@hk/ui/native";
-import { AVATAR_SKINS, AvatarInput, INJECTION_AREAS, SICK_DAY_SIGNS, type AvatarSkin, type EmergencyCardResponse, type InjectionArea, type InjectionSitesResponse, type PhotoReading, type Proposal, type SickDayReportResponse, type SickDayResponse, type SideEffectsResponse } from "../contracts.js";
+import { AvatarInput, INJECTION_AREAS, SICK_DAY_SIGNS, type EmergencyCardResponse, type InjectionArea, type InjectionSitesResponse, type PhotoReading, type Proposal, type SickDayReportResponse, type SickDayResponse, type SideEffectsResponse } from "../contracts.js";
 import type { AdherenceResponse, DayResponse, DontStopResponse, Dose, InsulinDoseResponse, InsulinView, Medication, MissedStatus, PlanResponse, TaperResponse, TaperView, UpcomingResponse } from "../contracts.js";
 import { taperSteps } from "../domain/schedule.js";
 import { tb, type ZoneBStringKey } from "../i18n/index.js";
 import { DEFAULT_AVATAR, type AvatarParams, type AvatarSex } from "../domain/avatar.js";
-import { BodyMap, SKIN_TONES, viewOf, type BodyView } from "./BodyMap.js";
+import { BodyMap, viewOf, type BodyView } from "./BodyMap.js";
 import { Body3D } from "./body3d/Body3D.js";
 
 const useUi = (ctx: PatientScreenProps["ctx"]) => patientUi(ctx.patient.locale, ctx.patient.ageBand);
@@ -464,8 +464,8 @@ const styles = StyleSheet.create({
   row: { alignItems: "center", gap: space.sm },
   line: { paddingVertical: space.xs, borderBottomWidth: 1, borderColor: color.line },
   pill: { borderWidth: 1.5, borderColor: color.lineStrong, borderRadius: radius.pill },
-  swatch: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, borderWidth: 2, borderRadius: radius.pill },
-  swatchDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
+  areaCard: { flexBasis: "47%", flexGrow: 1, minHeight: 72, gap: 2, padding: space.sm, borderRadius: 16, backgroundColor: "#ffffff", borderWidth: 1 },
+  areaDot: { position: "absolute", top: space.sm + 4, width: 12, height: 12, borderRadius: 6 },
 });
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
@@ -885,7 +885,7 @@ export function PhotoScreen({ ctx, api }: PatientScreenProps) {
 
 /** Task B9: tap where you injected on a body in relief (front and back); after 3 times on the same area, the screen asks to change area. */
 /**
- * The avatar form on the injection screen: height, weight, skin tone, and the body shape only when the doctor
+ * The avatar form on the injection screen: height, weight, and the body shape only when the doctor
  * has not filled in the patient's sex. The drawing follows the form as the patient types.
  */
 function AvatarForm({
@@ -909,7 +909,8 @@ function AvatarForm({
   const [height, setHeight] = useState(String(initial.heightCm));
   const [weight, setWeight] = useState(String(initial.weightKg));
   const [sex, setSex] = useState<AvatarSex>(initial.sex);
-  const [skin, setSkin] = useState<AvatarSkin>(initial.skin);
+  // The 3D body is silver-blue for everyone; the skin tone saved before is kept for the simple drawing.
+  const skin = initial.skin;
   const [busy, setBusy] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [error, setError] = useState(false);
@@ -917,7 +918,7 @@ function AvatarForm({
   // The drawing follows valid values only, so it never jumps while a number is half typed.
   useEffect(() => {
     onDraft(parsed.success ? { heightCm: parsed.data.heightCm, weightKg: parsed.data.weightKg, sex, skin } : null);
-  }, [height, weight, sex, skin]);
+  }, [height, weight, sex]);
   async function save() {
     if (!parsed.success) {
       setInvalid(true);
@@ -959,22 +960,6 @@ function AvatarForm({
           </View>
         </>
       )}
-      <Txt ui={ui} variant="label">{tb(locale, "b.avatar.skin")}</Txt>
-      <View style={[row, { flexWrap: "wrap" }]}>
-        {AVATAR_SKINS.map((x) => (
-          <Pressable
-            key={x}
-            onPress={() => setSkin(x)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: skin === x }}
-            accessibilityLabel={tb(locale, `b.avatar.skin.${x}`)}
-            style={[styles.swatch, { borderColor: skin === x ? color.primary : color.line }]}
-          >
-            <View style={[styles.swatchDot, { backgroundColor: SKIN_TONES[x].mid, borderColor: SKIN_TONES[x].edge }]} />
-            <Txt ui={ui} variant="small">{tb(locale, `b.avatar.skin.${x}`)}</Txt>
-          </Pressable>
-        ))}
-      </View>
       {invalid && <Txt ui={ui} variant="small" tone="danger" accessibilityRole="alert">{tb(locale, "b.avatar.invalid")}</Txt>}
       {error && <ErrorCard ui={ui} />}
       <Button ui={ui} label={tb(locale, "b.avatar.save")} busy={busy} onPress={save} />
@@ -1019,8 +1004,7 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
     }
   }
   const area = (a: InjectionArea) => tb(locale, `b.inject.area.${a}`);
-  const pairs: [InjectionArea, InjectionArea][] = [];
-  for (let i = 0; i < INJECTION_AREAS.length; i += 2) pairs.push([INJECTION_AREAS[i]!, INJECTION_AREAS[i + 1]!]);
+  const recent3 = data?.recent.slice(0, 3).map((r) => r.area) ?? [];
   return (
     <ZonePage ctx={ctx} title="b.inject.title" ready={!!data} failed={failed} onRetry={reload}>
       {data && (
@@ -1059,7 +1043,7 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
             <Body3D
               ui={ui}
               avatar={avatar}
-              recentAreas={data.recent.slice(0, 3).map((r) => r.area)}
+              recentAreas={recent3}
               streak={data.sameAreaStreak}
               busy={busy}
               onPick={pick}
@@ -1067,14 +1051,31 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
                 setNo3d(true);
                 setMode("2d");
               }}
+              card={
+                data.sameAreaStreak
+                  ? { title: tb(locale, "b.inject.streak"), line: `${area(data.sameAreaStreak)} · ${tb(locale, "b.inject.avoid")}`, count: 3, warning: true }
+                  : data.recent[0]
+                    ? {
+                        title: tb(locale, "b.inject.last"),
+                        line: `${area(data.recent[0].area)} · ${formatDay(data.recent[0].at.slice(0, 10), locale)}`,
+                        count: null,
+                        warning: false,
+                        // The two injections before, so the card sums up the last three.
+                        details: data.recent.slice(1, 3).map((r) => `${formatDay(r.at.slice(0, 10), locale)} · ${area(r.area)}`),
+                      }
+                    : null
+              }
               labels={{
                 front: tb(locale, "b.inject.front"),
+                side: tb(locale, "b.inject.side"),
                 back: tb(locale, "b.inject.back"),
-                turn: tb(locale, "b.inject.turn"),
                 theirRight: tb(locale, "b.inject.their-right"),
                 theirLeft: tb(locale, "b.inject.their-left"),
                 hint: tb(locale, "b.inject.drag"),
                 loading: tb(locale, "b.inject.loading"),
+                zoomIn: tb(locale, "b.inject.zoom-in"),
+                zoomOut: tb(locale, "b.inject.zoom-out"),
+                fit: tb(locale, "b.inject.fit"),
               }}
             />
           ) : (
@@ -1083,7 +1084,7 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
               avatar={avatar}
               view={view}
               onTurn={setView}
-              recentAreas={data.recent.slice(0, 3).map((r) => r.area)}
+              recentAreas={recent3}
               streak={data.sameAreaStreak}
               busy={busy}
               onPick={pick}
@@ -1098,22 +1099,36 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
               }}
             />
           )}
-          {no3d ? (
-            <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.no3d")}</Txt>
-          ) : (
-            <Button ui={ui} variant="ghost" label={tb(locale, mode === "3d" ? "b.inject.view-2d" : "b.inject.view-3d")} onPress={() => setMode(mode === "3d" ? "2d" : "3d")} />
-          )}
-          {!formOpen && <Button ui={ui} variant="ghost" label={tb(locale, "b.avatar.edit")} onPress={() => setEditing(true)} />}
-          <Txt ui={ui} variant="label">{tb(locale, "b.inject.list")}</Txt>
-          {pairs.map(([left, right]) => (
-            <View key={left} style={[styles.row, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
-              {[left, right].map((a) => (
-                <View key={a} style={{ flex: 1, opacity: data.sameAreaStreak === a ? 0.6 : 1 }}>
-                  <Button ui={ui} variant={data.otherAreas.includes(a) ? "secondary" : "ghost"} busy={busy === a} label={area(a)} onPress={() => pick(a)} />
-                </View>
-              ))}
-            </View>
-          ))}
+          {/* The areas as cards, two by two: what the body shows, for anyone who prefers a list. */}
+          <Txt ui={ui} variant="h3">{tb(locale, "b.inject.areas")}</Txt>
+          <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.areas-hint")}</Txt>
+          <View style={{ flexDirection: ui.rtl ? "row-reverse" : "row", flexWrap: "wrap", gap: space.xs }}>
+            {INJECTION_AREAS.map((a) => {
+              const n = recent3.filter((r) => r === a).length;
+              const warn = data.sameAreaStreak === a;
+              const tint = warn ? color.warning : n > 0 ? color.primary : "#4f9fe3";
+              return (
+                <Pressable
+                  key={a}
+                  onPress={() => pick(a)}
+                  disabled={busy !== null}
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: busy === a }}
+                  accessibilityLabel={`${area(a)}. ${warn ? tb(locale, "b.inject.avoid") : n > 0 ? tb(locale, "b.inject.used", { n }) : tb(locale, "b.inject.free")}`}
+                  style={({ pressed }) => [
+                    styles.areaCard,
+                    { borderColor: warn ? color.warning : color.line, opacity: pressed || busy === a ? 0.6 : 1 },
+                  ]}
+                >
+                  <View style={[styles.areaDot, { backgroundColor: tint }, ui.rtl ? { left: space.sm } : { right: space.sm }]} />
+                  <Txt ui={ui} variant="label" style={ui.rtl ? { paddingLeft: 20 } : { paddingRight: 20 }}>{area(a)}</Txt>
+                  <Txt ui={ui} variant="small" tone={warn ? "warning" : "muted"}>
+                    {warn ? tb(locale, "b.inject.avoid") : n > 0 ? tb(locale, "b.inject.used", { n }) : tb(locale, "b.inject.free")}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
           {error && <ErrorCard ui={ui} />}
           <Txt ui={ui} tone="inkSoft">{tb(locale, "b.inject.lumps")}</Txt>
           {data.recent.length > 0 && (
@@ -1124,6 +1139,12 @@ export function InjectionScreen({ ctx, api }: PatientScreenProps) {
               ))}
             </Card>
           )}
+          {no3d ? (
+            <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.no3d")}</Txt>
+          ) : (
+            <Button ui={ui} variant="ghost" label={tb(locale, mode === "3d" ? "b.inject.view-2d" : "b.inject.view-3d")} onPress={() => setMode(mode === "3d" ? "2d" : "3d")} />
+          )}
+          {!formOpen && <Button ui={ui} variant="ghost" label={tb(locale, "b.avatar.edit")} onPress={() => setEditing(true)} />}
           <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.simulated")}</Txt>
         </>
       )}
