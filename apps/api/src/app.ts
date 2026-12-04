@@ -6,14 +6,18 @@ import { buildSummary } from "@hk/summary";
 import { summaryText, zones } from "./zones.js";
 
 /** Builds the API without listening, so tests can call it with app.inject(). */
-export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean } = {}) {
+/**
+ * demoSignup: the doctor signup with its SIMULATED SMS and self-service verification. Off unless asked for
+ * (DEMO_SIGNUP=on): with it on, anyone can open a doctor account.
+ */
+export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean; demoSignup?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false });
   await app.register(cors, { origin: opts.corsOrigin ?? true });
   app.get("/health", async () => ({ ok: true, zones: zones.map((z) => z.id) }));
   await app.register(coreAuthRoutes(db), { prefix: "/core" });
   await app.register(corePrivacyRoutes(db), { prefix: "/core" });
   // Doctor signup (SMS and the Ordre / scans check simulated) and appointment requests (simulated agenda).
-  await app.register(doctorSignupRoutes(db), { prefix: "/core" });
+  if (opts.demoSignup) await app.register(doctorSignupRoutes(db), { prefix: "/core" });
   await app.register(coreAppointmentRoutes(db), { prefix: "/core" });
   // Before-consultation page: every enabled zone's summary lines, each linked to its journal entries.
   await app.register(coreSummaryRoutes(db, { build: (patientId, period) => buildSummary(zones, patientId, period), text: summaryText }), { prefix: "/core" });

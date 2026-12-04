@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { DoctorSignupRequest, SmsCodeRequest, type DoctorApplicationStatus, type DoctorDocument, type SmsCodeResponse } from "@hk/contracts";
 import { doctorApplications, doctors, type Db } from "@hk/db";
-import { hashPassword } from "./password.js";
+import { hashPassword, verifyPassword } from "./password.js";
 
 /**
  * Doctor signup, mounted at /core. What is real: the form, its checks, the stored application, the account
@@ -14,11 +14,12 @@ import { hashPassword } from "./password.js";
  * Scans are never stored; only their name, type and size are kept.
  */
 const SMS_TTL_MS = 10 * 60_000;
+const SMS_MAX_TRIES = 5;
 const digits = (phone: string) => phone.replace(/\D/g, "");
 
 export function doctorSignupRoutes(db: Db, opts: { now?: () => Date } = {}) {
   const now = opts.now ?? (() => new Date());
-  const smsCodes = new Map<string, { code: string; until: number }>();
+  const smsCodes = new Map<string, { code: string; until: number; tries: number }>();
 
   async function statusOf(id: string): Promise<DoctorApplicationStatus | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -39,14 +40,20 @@ export function doctorSignupRoutes(db: Db, opts: { now?: () => Date } = {}) {
     app.post("/doctor-signup/sms", async (req) => {
       const { phone } = SmsCodeRequest.parse(req.body);
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-      smsCodes.set(digits(phone), { code, until: now().getTime() + SMS_TTL_MS });
+      const t = now().getTime();
+      for (const [k, v] of smsCodes) if (v.until < t) smsCodes.delete(k); // expired codes don't pile up
+      smsCodes.set(digits(phone), { code, until: t + SMS_TTL_MS, tries: 0 });
       return { simulated: true, demoCode: code } satisfies SmsCodeResponse;
     });
 
     app.post("/doctor-signup", async (req, reply) => {
       const body = DoctorSignupRequest.parse(req.body);
       const sms = smsCodes.get(digits(body.identity.phone));
-      if (!sms || sms.until < now().getTime() || sms.code !== body.smsCode) return reply.code(400).send({ error: "wrong-sms-code" });
+      if (!sms || sms.until < now().getTime() || sms.code !== body.smsCode) {
+        // 5 wrong codes end the code: a new one must be asked for, so the 6 digits cannot be guessed.
+        if (sms && ++sms.tries >= SMS_MAX_TRIES) smsCodes.delete(digits(body.identity.phone));
+        return reply.code(400).send({ error: "wrong-sms-code" });
+      }
       const kinds = new Set(body.documents.map((d) => d.kind));
       if (!kinds.has("cin") || !kinds.has("ordre-card") || !kinds.has("md-diploma")) return reply.code(400).send({ error: "missing-documents" });
       const email = body.identity.email;
@@ -100,4 +107,16 @@ export function doctorSignupRoutes(db: Db, opts: { now?: () => Date } = {}) {
 export async function pendingApplication(db: Db, email: string): Promise<boolean> {
   const [a] = await db.select({ status: doctorApplications.status }).from(doctorApplications).where(eq(doctorApplications.email, email.toLowerCase()));
   return a?.status === "pending";
+}
+
+/**
+ * True only when a pending application has this email AND this password: the "pending" answer then goes
+ * to the applicant alone, and never tells a stranger that an email has applied.
+ */
+export async function pendingApplicationMatches(db: Db, email: string, password: string): Promise<boolean> {
+  const [a] = await db
+    .select({ status: doctorApplications.status, passwordHash: doctorApplications.passwordHash })
+    .from(doctorApplications)
+    .where(eq(doctorApplications.email, email.toLowerCase()));
+  return a?.status === "pending" && (await verifyPassword(password, a.passwordHash));
 }

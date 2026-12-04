@@ -54,10 +54,25 @@ describe("doctor signup (SMS and verification simulated)", () => {
 
     const login = () => post("/doctor/login", { email: "sami.fictif@example.test", password: "mot-de-passe-long" });
     expect((await login()).json()).toEqual({ error: "pending-verification" });
+    // A stranger with the wrong password is not told that this email applied.
+    expect((await post("/doctor/login", { email: "sami.fictif@example.test", password: "pas-le-bon-mot" })).json()).toEqual({ error: "wrong-credentials" });
     expect((await post(`/doctor-signup/${app1.id}/simulate-verification`, {})).json<DoctorApplicationStatus>().status).toBe("verified");
     expect((await login()).statusCode).toBe(200);
     // The same email cannot apply again.
     const again = (await post("/doctor-signup/sms", { phone: "+216 20 000 000" })).json<SmsCodeResponse>();
     expect((await post("/doctor-signup", form(again.demoCode))).statusCode).toBe(409);
+  });
+
+  it("ends an SMS code after 5 wrong tries", async () => {
+    const t = await createTestDb();
+    close = t.close;
+    const app = Fastify();
+    await app.register(doctorSignupRoutes(t.db), { prefix: "/core" });
+    const post = (url: string, payload: object) => app.inject({ method: "POST", url: `/core${url}`, payload });
+    const sms = (await post("/doctor-signup/sms", { phone: "+216 20 000 000" })).json<SmsCodeResponse>();
+    const wrong = sms.demoCode === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) expect((await post("/doctor-signup", form(wrong))).json()).toEqual({ error: "wrong-sms-code" });
+    // The right code no longer works: a new one must be asked for.
+    expect((await post("/doctor-signup", form(sms.demoCode))).json()).toEqual({ error: "wrong-sms-code" });
   });
 });

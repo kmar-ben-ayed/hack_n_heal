@@ -177,6 +177,25 @@ describe("core API", () => {
     expect((await patientLogin("nobody@example.test", "wrong-pass")).statusCode).toBe(429);
   });
 
+  it("blocks a doctor email after 5 wrong passwords, even with the right one", async () => {
+    const doctorLogin = (password: string) => app.inject({ method: "POST", url: "/core/doctor/login", payload: { email: "demo@hacknheal.test", password } });
+    for (let i = 0; i < 5; i++) expect((await doctorLogin("wrong")).statusCode).toBe(401);
+    expect((await doctorLogin("wrong")).statusCode).toBe(429);
+    expect((await doctorLogin("pw")).statusCode).toBe(429);
+  });
+
+  it("a doctor's logout ends the session on the server", async () => {
+    const token = await login();
+    expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/core/doctor/logout", headers: auth(token) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(401);
+  });
+
+  it("has no doctor signup unless the demo flag is on", async () => {
+    const r = await app.inject({ method: "POST", url: "/core/doctor-signup/sms", payload: { phone: "+216 20 000 000" } });
+    expect(r.statusCode).toBe(404);
+  });
+
   it("rejects a patient without a doctor-declared profile", async () => {
     const doctor = await login();
     const r = await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: { ...newPatient, profiles: [] } });

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { session } from "@/lib/api";
+import { api } from "@/lib/api";
 import { BrandMark } from "./Brand";
 import { Icon, type IconName } from "./Icon";
 
@@ -19,8 +19,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   if (path === "/login" || path === "/signup") return <>{children}</>;
 
-  function logout() {
-    session.clear();
+  async function logout() {
+    await api.logout();
     router.replace("/login");
   }
 
