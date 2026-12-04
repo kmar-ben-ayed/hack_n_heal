@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z, ZodError } from "zod";
-import type { JournalEntry, ModuleId, PatientId, PatientWithModules } from "@hk/contracts";
+import type { EntryId, JournalEntry, ModuleId, PatientId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter } from "@hk/auth";
 import { makeEntry, type JournalStore } from "@hk/journal";
 import {
@@ -13,6 +13,8 @@ import {
   Meal,
   MealCancel,
   MealInput,
+  MealPhoto,
+  PHOTO_MAX_BYTES,
   RemindersSet,
   ReminderTick,
   ReviewResponse,
@@ -24,6 +26,7 @@ import {
   type GlucosePoint,
   type Goal,
   type HygieneResponse,
+  type DoctorNote,
   type LastReview,
   type FoodList,
   type LocalText,
@@ -120,8 +123,12 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     const append = (patientId: PatientId, type: string, payload: Record<string, unknown>, occurredAt?: string, source: JournalEntry["source"] = "patient") =>
       journal.append(makeEntry({ patientId, zone: "zone-c", type, payload, occurredAt, source }, now));
     const isFuture = (iso: string) => Date.parse(iso) > now().getTime() + 5 * 60_000;
-    /** A forgotten meal or activity can still be noted the next day, not later: the doctor's coverage stays honest. */
+    /** A forgotten activity can still be noted the next day, not later: the doctor's coverage stays honest. */
     const isTooOld = (iso: string) => dayOf(iso) < dayBefore(today());
+    /** Meals are noted the same day: the patient tells what they ate today, while they remember it. */
+    const isNotToday = (iso: string) => dayOf(iso) !== today();
+    /** Photos sent in the last hour, per patient: a phone stuck in a loop cannot fill the journal. */
+    const photosSent = new Map<string, number[]>();
     const badRequest = (reply: FastifyReply, detail: string) => reply.code(400).send({ error: "invalid-request", detail });
     const today = () => dayOf(now().toISOString());
     const visibleTo = async (ctx: PatientWithModules) => numbersVisible(ctx.patient.ageBand, await settingsOf(journal, ctx.patient.id));
@@ -146,11 +153,31 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.meal-log");
       if (!ctx) return reply;
       if (isFuture(input.eatenAt)) return badRequest(reply, "eatenAt is in the future");
-      if (isTooOld(input.eatenAt)) return badRequest(reply, "only today or yesterday");
+      if (isNotToday(input.eatenAt)) return badRequest(reply, "only today");
       if (!input.items.every((i) => isKnownItem(content.foods, i))) return badRequest(reply, "unknown food or measure");
-      const meal: Meal = { ...input, photoRef: null, verification: "unverified" };
+      if (input.photoRef) {
+        const photo = await journal.get(input.photoRef as EntryId);
+        if (!photo || photo.patientId !== ctx.patient.id || photo.type !== "c.meal-photo") return badRequest(reply, "unknown photo");
+      }
+      const meal: Meal = { ...input, photoRef: input.photoRef ?? null, verification: "unverified" };
       const entry = await append(ctx.patient.id, "c.meal", meal, input.eatenAt);
       return reply.code(201).send({ entryId: entry.id });
+    });
+
+    /** The photo of a meal, sent before the meal itself: the meal then names it. */
+    app.post("/meal-photos", patientOnly, async (req, reply) => {
+      const input = MealPhoto.parse(req.body);
+      const ctx = await patientWith(req, reply, "c.meal-log");
+      if (!ctx) return reply;
+      const bytes = Buffer.from(input.dataBase64, "base64");
+      if (!bytes.length || bytes.length > PHOTO_MAX_BYTES) return reply.code(413).send({ error: "too-large" });
+      if (!looksLike(bytes, input.mime)) return badRequest(reply, "not an image of this type");
+      const hour = now().getTime() - 3_600_000;
+      const recent = (photosSent.get(ctx.patient.id) ?? []).filter((t) => t > hour);
+      if (recent.length >= PHOTOS_PER_HOUR) return reply.code(429).send({ error: "too-many-photos" });
+      photosSent.set(ctx.patient.id, [...recent, now().getTime()]);
+      const entry = await append(ctx.patient.id, "c.meal-photo", { mime: input.mime, dataBase64: bytes.toString("base64") });
+      return reply.code(201).send({ photoId: entry.id });
     });
 
     /** The meals of the day to offer, by the rhythm the doctor set. */
@@ -215,11 +242,29 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     });
 
     app.get("/week", patientOnly, async (req, reply) => {
-      const ctx = await patientWith(req, reply, "c.calories-needs");
+      const ctx = await patientWith(req, reply, ...DIET_MODULES);
       if (!ctx) return reply;
       const to = now();
       const entries = await journal.list({ patientId: ctx.patient.id, types: [...MEAL_TYPES, "c.activity", "c.checklist-tick"] });
       return weekDays(entries, new Date(to.getTime() - 6 * 86_400_000).toISOString(), to.toISOString());
+    });
+
+    /** Everything the doctor said about the diet, newest first: review answers and new plans. */
+    app.get("/doctor-notes", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, ...DIET_MODULES, "c.doctor-goals");
+      if (!ctx) return reply;
+      const entries = await journal.list({ patientId: ctx.patient.id, types: ["c.review-response", "c.goals-set"] });
+      // Newest first; at the same time, the one stored last comes first.
+      const notes: DoctorNote[] = entries.reverse().flatMap((e): DoctorNote[] => {
+        if (e.source !== "doctor") return [];
+        if (e.type === "c.goals-set") {
+          const p = GoalsSet.safeParse(e.payload);
+          return p.success ? [{ at: e.submittedAt, kind: "plan", ...(p.data.remarks ? { message: p.data.remarks } : {}) }] : [];
+        }
+        const p = ReviewResponse.safeParse(e.payload);
+        return p.success ? [{ at: e.submittedAt, kind: p.data.answer, ...(p.data.message ? { message: p.data.message } : {}) }] : [];
+      });
+      return notes.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
     });
 
     app.get("/alarms", patientOnly, async (req, reply) => {
@@ -235,8 +280,6 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const out: AlarmsResponse = {
         day,
         reminders: (await remindersOf(journal, id)).map((reminder) => ({ reminder, done: done.get(reminder.id) ?? false })),
-        limits: (await goalsFor(ctx)).filter((g) => g.kind === "max" || g.kind === "min"),
-        totals: (await visibleTo(ctx)) ? totalsOf((await mealsOfDay(id, day)).map((m) => m.meal), content.foods) : null,
       };
       return out;
     });
@@ -424,6 +467,16 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       return input;
     });
 
+    /** A meal photo, loaded only when the doctor asks to see it. */
+    app.get("/patients/:id/meal-photos/:photoId", doctorOnly, async (req, reply) => {
+      const ctx = await followed(req, reply);
+      if (!ctx) return reply;
+      const { photoId } = z.object({ photoId: z.string().uuid() }).parse(req.params);
+      const photo = await journal.get(photoId as EntryId);
+      if (!photo || photo.patientId !== ctx.patient.id || photo.type !== "c.meal-photo") return reply.code(404).send({ error: "not-found" });
+      return MealPhoto.parse(photo.payload);
+    });
+
     app.get("/patients/:id/review", doctorOnly, async (req, reply) => {
       const period = Period.parse(req.query);
       const ctx = await followed(req, reply);
@@ -440,6 +493,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
             at,
             slot: meal.slot,
             sharedPlate: meal.sharedPlate,
+            photoId: meal.photoRef,
             foods: meal.items.map((i) => ("freeText" in i ? `« ${i.freeText} »` : `${content.foods.get(i.foodId)?.name.fr ?? i.foodId} × ${i.count}`)),
             carbs: t.nutrients.carbs,
             carbsComplete: !t.incomplete.includes("carbs"),
@@ -475,3 +529,16 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     });
   };
 }
+
+const PHOTOS_PER_HOUR = 20;
+
+/** The file's first bytes match the declared type (a renamed file is refused). */
+function looksLike(bytes: Uint8Array, mime: MealPhoto["mime"]): boolean {
+  const at = (i: number, ...v: number[]) => v.every((b, k) => bytes[i + k] === b);
+  if (mime === "image/jpeg") return at(0, 0xff, 0xd8, 0xff);
+  if (mime === "image/png") return at(0, 0x89, 0x50, 0x4e, 0x47);
+  return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
+}
+
+/** The modules of the diet page: any of them opens its week and the doctor's notes. */
+const DIET_MODULES: ModuleId[] = ["c.meal-log", "c.nutrition-checklist", "c.calories-needs"];

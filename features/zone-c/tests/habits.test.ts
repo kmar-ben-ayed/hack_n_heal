@@ -62,23 +62,11 @@ describe("reminders and limits", () => {
     expect((await alarms()).reminders[0]!.done).toBe(true);
     expect((await review()).lines.map((l) => l.text)).toContain("Rappels : 1 cochés sur 1 renseignés.");
   });
-  it("shows only limits, beside what was logged, without comparing them", async () => {
-    const { call, meal } = await setup();
-    await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal, avoidGoal] });
-    await meal();
-    const a = (await call("patient", "GET", "/alarms")).json<AlarmsResponse>();
-    expect(a.limits).toEqual([saltGoal]);
-    expect(a.totals!.nutrients.salt.high).toBeGreaterThan(0);
-    expect(Object.keys(a).sort()).toEqual(["day", "limits", "reminders", "totals"]);
-  });
-  it("gives a child no amount", async () => {
-    const { call, db, meal } = await setup();
-    await db.update(patients).set({ ageBand: "child" }).where(eq(patients.id, patientId));
+  it("sends the alarms only: the limits stay on the doctor's plan", async () => {
+    const { call } = await setup();
     await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal] });
-    await meal();
     const a = (await call("patient", "GET", "/alarms")).json<AlarmsResponse>();
-    expect(a.totals).toBeNull();
-    expect(a.limits[0]).not.toHaveProperty("amount");
+    expect(Object.keys(a).sort()).toEqual(["day", "reminders"]);
   });
   it("refuses bad reminders, unknown ticks, future days and other doctors", async () => {
     const { call } = await setup();
@@ -151,9 +139,11 @@ describe("meal rhythm", () => {
     expect(await slots()).toEqual(["breakfast", "lunch", "dinner", "snack"]);
     at("2026-12-01T09:00:00.000Z");
     await call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: null, showNumbersToMinor: false, mealRhythm: "ramadan" });
+    // Each meal is noted on its own day: the app takes today's meals only.
+    at("2026-12-01T18:00:00.000Z");
+    await meal({ slot: "iftar", eatenAt: "2026-12-01T17:00:00.000Z" });
     at(NOW.toISOString());
     expect(await slots()).toEqual(["iftar", "suhoor", "snack"]);
-    await meal({ slot: "iftar", eatenAt: "2026-12-01T17:00:00.000Z" });
     await meal({ slot: "suhoor", eatenAt: "2026-12-02T04:00:00.000Z" });
     // 5 usual days of 3 meals and 2 days of 2.
     expect((await review()).lines[0]!.text).toBe("Repas notés : 2 sur 19 attendus (2 par jour pendant 2 jour(s) de rythme Ramadan, 3 sinon). Les repas non notés sont inconnus.");

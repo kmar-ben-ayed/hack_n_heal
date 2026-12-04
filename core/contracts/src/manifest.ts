@@ -1,4 +1,4 @@
-import type { AgeBand, DiseaseProfile, PatientId, ZoneId } from "./ids.js";
+import type { AgeBand, DiseaseProfile, Locale, PatientId, ZoneId } from "./ids.js";
 import type { ModuleId } from "./patient.js";
 import type { SummaryItem, SummaryPeriod } from "./summary.js";
 
@@ -9,6 +9,11 @@ export interface ZoneRoute<C = unknown> {
   /** The module this screen belongs to; hidden when the doctor has it switched off. */
   moduleId: ModuleId;
   component: C;
+  /**
+   * Optional: the home tile's name when several modules open this same screen (same path). They are
+   * then listed once, under this name, instead of once per module.
+   */
+  homeLabel?: Partial<Record<Locale, string>> & { fr: string };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClinicPageProps } from "@hk/ui";
-import type { EnergyInput, GlucosePoint, MealSlot, ReviewAnswer, ReviewData, ReviewDay, ReviewResponse } from "../contracts.js";
+import type { ClinicPageProps, ZoneApi } from "@hk/ui";
+import type { EnergyInput, GlucosePoint, MealPhoto, MealSlot, ReviewAnswer, ReviewData, ReviewDay, ReviewResponse } from "../contracts.js";
 import { dayOf, periodStart } from "../domain/day.js";
 import { formatRange } from "../domain/totals.js";
 
@@ -138,13 +138,16 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
           <summary>Détail des repas ({data.meals.length})</summary>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Date</th><th>Repas</th><th>Aliments notés</th><th>Glucides estimés</th></tr></thead>
+              <thead><tr><th>Date</th><th>Repas</th><th>Ce que le patient a noté</th><th>Glucides estimés</th></tr></thead>
               <tbody>
                 {data.meals.map((m) => (
                   <tr key={m.entryId}>
                     <td>{when(m.at)}</td>
                     <td>{SLOT_FR[m.slot]}{m.sharedPlate && " (plat familial)"}</td>
-                    <td>{m.foods.join(", ")}</td>
+                    <td>
+                      {m.foods.join(", ")}
+                      {m.photoId && <PhotoView api={api} patientId={id} photoId={m.photoId} />}
+                    </td>
                     <td>{m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"}</td>
                   </tr>
                 ))}
@@ -172,6 +175,19 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
       {data?.lastReview && <p className="muted small">Dernière réponse : {ANSWERS.find((a) => a.answer === data.lastReview!.answer)?.label ?? "Message"} ({when(data.lastReview.at)})</p>}
       {notice === "sent" && <p role="status">Réponse envoyée.</p>}
       {notice === "error" && <p role="alert" className="field-error">Connexion impossible. Réessayez.</p>}
+    </div>
+  );
+}
+
+/** A meal photo, loaded only when the doctor asks for it. */
+function PhotoView({ api, patientId, photoId }: { api: ZoneApi; patientId: string; photoId: string }) {
+  const [photo, setPhoto] = useState<MealPhoto | null>(null);
+  const [failed, setFailed] = useState(false);
+  if (photo) return <img src={`data:${photo.mime};base64,${photo.dataBase64}`} alt="Photo du repas envoyée par le patient" style={{ display: "block", maxWidth: 320, maxHeight: 320, marginTop: 6, borderRadius: 6 }} />;
+  return (
+    <div>
+      <button className="btn btn-secondary btn-sm" onClick={() => api.get<MealPhoto>(`/zone-c/patients/${patientId}/meal-photos/${photoId}`).then(setPhoto, () => setFailed(true))}>Voir la photo</button>
+      {failed && <span className="small muted"> Photo indisponible.</span>}
     </div>
   );
 }

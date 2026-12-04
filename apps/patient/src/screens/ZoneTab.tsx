@@ -3,7 +3,7 @@ import type { PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
 import { DotRing, Icon, Page, Rings, Tag, Txt, patientUi, type IconName } from "@hk/ui/native";
-import { homeSections } from "../lib/home";
+import { homeSections, type HomeTile } from "../lib/home";
 import { zones } from "../zones";
 
 export const ZONE_ICON: Record<"a" | "b" | "c", IconName> = { a: "pulse", b: "capsule", c: "leaf" };
@@ -16,6 +16,8 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
   const row = ui.rtl ? "row-reverse" : "row";
   const twoColumns = ui.fontScale < 1.2;
   const ready = modules.filter((m) => m.path).length;
+  /** The tile's own name when it stands for several modules (Darija falls back to Arabic), else the module's. */
+  const nameOf = (m: HomeTile) => (m.label ? (m.label[locale] ?? (locale === "ar-TN" ? m.label.ar : undefined) ?? m.label.fr) : MODULE_LABELS[locale][m.moduleId]);
 
   return (
     <Page>
@@ -59,7 +61,7 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
                 <Icon name={ZONE_ICON[zone]} color={color.primary} />
               </View>
               <Txt ui={ui} variant="label" tone={i === 0 && m.path ? "onPrimary" : m.path ? "ink" : "inkSoft"}>
-                {MODULE_LABELS[locale][m.moduleId]}
+                {nameOf(m)}
               </Txt>
               <View style={[styles.foot, { flexDirection: row }]}>
                 {m.path ? (

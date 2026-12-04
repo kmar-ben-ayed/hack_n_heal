@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import type { ActivityItem, ModuleId, PatientWithModules } from "@hk/contracts";
+import { routesFor, type ActivityItem, type ModuleId, type PatientWithModules } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
 import { color, createZoneApi, radius, space } from "@hk/ui";
 import { DotRing, Icon, Meter, Page, Rings, SimLabel, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
 import { API_URL } from "../lib/config";
 import { buildDashboard, type FeedItem } from "../lib/dashboard";
-import { homeSections } from "../lib/home";
 import { tokenStore } from "../lib/storage";
 import { zones } from "../zones";
 import { EmergencyButton, EmergencySheet } from "../components/EmergencySheet";
@@ -59,7 +58,7 @@ export function HomeScreen({
     }
   }, [api, ctx.enabledModules.join()]);
 
-  const paths = useMemo(() => new Map(homeSections(zones, ctx.enabledModules).flatMap((s) => s.modules.filter((m) => m.path).map((m) => [m.moduleId, m.path!] as const))), [ctx.enabledModules.join()]);
+  const paths = useMemo(() => new Map(routesFor(zones, ctx.enabledModules, "patient").map((r) => [r.route.moduleId, `${r.zone}${r.route.path}`] as const)), [ctx.enabledModules.join()]);
   const dash = buildDashboard({ activity, enabled: ctx.enabledModules, paths, weeklyDue, newReplies });
   const max = Math.max(1, ...dash.week.map((w) => w.count));
   const tasks = dash.feed.filter((f) => f.state !== "info");

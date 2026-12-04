@@ -5,4 +5,4 @@ languages: [fr, ar]
 tips:
   - { id: bread-salt, nutrients: [salt, sodium], text: { fr: "En Tunisie, le pain est l'une des premières sources de sel. Comptez vos morceaux.", ar: "الخبز من أكبر مصادر الملح في تونس. احسب الأطراف اللي تاكلهم." } }
   - { id: salt-sources, nutrients: [salt, sodium], text: { fr: "Harissa, olives, fromage et conserves apportent aussi du sel.", ar: "الهريسة والزيتون والجبن والمعلبات فيهم الملح زادة." } }
-  - { id: shared-plate, nutrients: [carbs, sugars, kcal], text: { fr: "Plat familial : servez votre part dans une assiette à part pour mieux la noter.", ar: "كي تاكلوا من صحن واحد، حط نصيبك في صحن وحدك باش تسجلو." } }
+  - { id: shared-plate, nutrients: [carbs, sugars, kcal], text: { fr: "Plat familial : servez votre part dans votre propre assiette.", ar: "كي تاكلوا من صحن واحد، حط نصيبك في صحن وحدك." } }

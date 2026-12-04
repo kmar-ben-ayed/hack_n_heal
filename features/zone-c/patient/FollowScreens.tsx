@@ -1,29 +1,10 @@
 import { useState } from "react";
 import { type PatientScreenProps } from "@hk/ui";
-import { Button, Card, Tag, Txt } from "@hk/ui/native";
-import { ActivityKind, type ActivityInput, type FoodList, type ChecklistResponse, type GoalsResponse, type HygieneResponse, type LocalText, type WeatherResponse } from "../contracts.js";
+import { Button, Txt } from "@hk/ui/native";
+import { ActivityKind, type ActivityInput, type ChecklistResponse, type GoalsResponse, type HygieneResponse } from "../contracts.js";
 import { atTunisianHour, dayBefore, dayOf } from "../domain/day.js";
-import { formatRange } from "../domain/totals.js";
 import { pick, tc } from "../i18n/index.js";
 import { Chip, ErrorCard, formatDate, goalLine, goalTitle, ReviewCard, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
-
-/** One line per doctor's goal, nothing else. */
-export function ChecklistScreen({ ctx, api }: PatientScreenProps) {
-  const ui = useUi(ctx);
-  const { data, failed, reload } = useLoad<ChecklistResponse>(api, "/zone-c/checklist");
-  const [error, setError] = useState(false);
-  const tick = (goalId: string, done: boolean) => {
-    setError(false);
-    api.post("/zone-c/checklist", { goalId, day: data!.day, done }).then(reload, () => setError(true));
-  };
-  return (
-    <ZonePage ctx={ctx} title="c.checklist.title" ready={!!data} failed={failed} onRetry={reload}>
-      <Txt ui={ui} tone="muted">{tc(ui.locale, data?.items.length ? "c.from-doctor" : "c.goals.empty")}</Txt>
-      {data?.items.map(({ goal, done }) => <TickRow key={goal.id} ui={ui} label={[goalTitle(goal, ui.locale), goalLine(goal, ui.locale)].filter(Boolean).join(" · ")} done={done} onPress={() => tick(goal.id, !done)} />)}
-      {error && <ErrorCard ui={ui} />}
-    </ZonePage>
-  );
-}
 
 export function HygieneScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
@@ -95,54 +76,6 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
       <Txt ui={ui} variant="h3">{tc(locale, "c.activity.mine")}</Txt>
       {data?.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.activity.empty")}</Txt>}
       {data?.map((a) => <Txt key={a.entryId} ui={ui}>{`${formatDate(a.doneAt, locale)} · ${tc(locale, `c.activity.${a.kind}`)} · ${a.minutes} ${tc(ui.locale, "c.unit.min")}`}</Txt>)}
-    </ZonePage>
-  );
-}
-
-/** Tips about the doctor's goals, then the same goals as Tunisian foods from the food table. */
-export function TipsScreen({ ctx, api }: PatientScreenProps) {
-  const ui = useUi(ctx);
-  const { locale } = ui;
-  const { data, failed, reload } = useLoad<LocalText[]>(api, "/zone-c/tips");
-  const lists = useLoad<FoodList[]>(api, "/zone-c/food-lists");
-  return (
-    <ZonePage ctx={ctx} title="c.tips.title" ready={!!data} failed={failed} onRetry={reload}>
-      {data?.length === 0 && !lists.data?.length && <Txt ui={ui} tone="muted">{tc(locale, "c.tips.empty")}</Txt>}
-      {data?.map((tip) => <Card key={tip.fr}><Txt ui={ui}>{pick(tip, locale)}</Txt></Card>)}
-      {!!lists.data?.length && <Txt ui={ui} variant="h3">{tc(locale, "c.lists.title")}</Txt>}
-      {lists.data?.map((l) => (
-        <Card key={l.nutrient}>
-          <Txt ui={ui} variant="label">{tc(locale, "c.lists.nutrient", { nutrient: tc(locale, `c.nutrient.${l.nutrient}`) })}</Txt>
-          {l.foods.map((f) => (
-            <Txt key={f.id} ui={ui}>
-              {f.amount ? `${pick(f.name, locale)} · 1 ${tc(locale, `c.measure.${f.measure}`)} : ${formatRange(f.amount)} g` : pick(f.name, locale)}
-            </Txt>
-          ))}
-        </Card>
-      ))}
-      {!!lists.data?.length && <Txt ui={ui} variant="small" tone="muted">{tc(locale, "c.lists.note")}</Txt>}
-    </ZonePage>
-  );
-}
-
-/** At most one card a day, for the reminders the doctor switched on. */
-export function WeatherScreen({ ctx, api }: PatientScreenProps) {
-  const ui = useUi(ctx);
-  const { data, failed, reload } = useLoad<WeatherResponse>(api, "/zone-c/weather");
-  return (
-    <ZonePage ctx={ctx} title="c.weather.title" ready={!!data} failed={failed} onRetry={reload}>
-      {data && (
-        <Card>
-          {data.status === "card" ? (
-            <>
-              {data.kinds.map((k) => <Txt key={k} ui={ui} variant="h3">{tc(ui.locale, `c.weather.${k}`)}</Txt>)}
-              {data.advice.map((a) => <Txt key={a.fr} ui={ui}>{pick(a, ui.locale)}</Txt>)}
-            </>
-          ) : (
-            <Txt ui={ui} tone="muted">{tc(ui.locale, `c.weather.${data.status}`)}</Txt>
-          )}
-        </Card>
-      )}
     </ZonePage>
   );
 }
