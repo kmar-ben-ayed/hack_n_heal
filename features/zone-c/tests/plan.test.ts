@@ -73,6 +73,12 @@ describe("the doctor's plan", () => {
     await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltTsp] });
     expect((await call("patient", "GET", "/goals")).json()).toMatchObject({ remarks: null, mealTimes: [] });
   });
+  it("does not show the patient a snack time from an older plan", async () => {
+    const call = await setup();
+    const older = { goals: [], mealTimes: [{ slot: "lunch", time: "13:00" }, { slot: "snack", time: "16:30" }] };
+    await call("doctor", "PUT", `/patients/${patientId}/goals`, older);
+    expect((await call("patient", "GET", "/goals")).json<GoalsResponse>().mealTimes).toEqual([{ slot: "lunch", time: "13:00" }]);
+  });
   it("has no date before the doctor saves a plan", async () => {
     const call = await setup();
     expect((await call("patient", "GET", "/goals")).json()).toMatchObject({ goals: [], updatedAt: null });

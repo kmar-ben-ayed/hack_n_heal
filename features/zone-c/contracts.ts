@@ -256,7 +256,8 @@ export interface ChecklistResponse {
 }
 export interface HygieneResponse {
   day: string;
-  items: { id: string; name: LocalText; done: boolean }[];
+  /** `week`: the days of the last seven, today included, on which the item is ticked. */
+  items: { id: string; name: LocalText; done: boolean; week: string[] }[];
 }
 export interface AlarmsResponse {
   day: string;

@@ -33,7 +33,7 @@ export const manifest: ZoneManifest = {
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.weather", component: AdviceScreen, homeLabel: ADVICE_LABEL },
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.uv-reminder", component: AdviceScreen, homeLabel: ADVICE_LABEL },
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.fatigue-tips", component: AdviceScreen, homeLabel: ADVICE_LABEL },
-    { path: "/hygiene", titleKey: "c.hygiene.title", moduleId: "c.hygiene", component: HygieneScreen },
+    { path: "/hygiene", titleKey: "c.hygiene.title", moduleId: "c.hygiene", component: HygieneScreen, homeLabel: { fr: "Mon hygiène", ar: "عنايتي اليومية", "ar-TN": "العناية متاعي" } },
     { path: "/alarms", titleKey: "c.alarms.title", moduleId: "c.alarms", component: AlarmsScreen, homeLabel: { fr: "Mes alarmes", ar: "منبهاتي", "ar-TN": "المنبهات متاعي" } },
   ],
   clinicRoutes: [

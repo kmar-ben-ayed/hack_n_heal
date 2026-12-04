@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
 import { Button, Card, Tag, TextField, Txt, type PatientUi } from "@hk/ui/native";
-import { ClockTime, SLOTS, type GoalsResponse, type MealInput, type MealRecord, type MealSlot } from "../contracts.js";
+import { ClockTime, SLOTS, type FoodOption, type GoalsResponse, type MealInput, type MealRecord, type MealSlot } from "../contracts.js";
 import { atTunisianHour, dayOf } from "../domain/day.js";
-import { tc } from "../i18n/index.js";
-import { Chip, ErrorCard, useLoad, useUi, Wrap } from "./parts.js";
+import { pick, tc } from "../i18n/index.js";
+import { ErrorCard, useLoad, useUi } from "./parts.js";
 import { pickPhoto } from "./pickPhoto.js";
 
 /** One food as the patient wrote it: the contract keeps each under 80 characters. */
@@ -26,10 +26,13 @@ const partsOf = (text: string) => text.split(/[\n,;]+/).map((p) => p.trim()).fil
 const row = (ui: PatientUi) => ({ direction: "ltr" as const, flexDirection: ui.rtl ? ("row-reverse" as const) : ("row" as const) });
 
 type Photo = { mime: "image/jpeg"; dataBase64: string };
+/** Only to place the meals in the day when the doctor set no time. */
+const USUAL_TIME: Record<MealSlot, string> = { suhoor: "03:30", breakfast: "07:00", lunch: "13:00", iftar: "18:00", dinner: "20:00", snack: "16:00" };
 
 /**
- * Today's meals on the diet page, one card per meal the doctor set: the doctor's time, the time the patient ate, and
- * what they ate, typed in their own words, as a photo, or both. The doctor reads the words and looks
+ * Today's meals on the diet page, in the order of the day. The main meals are fixed cards (the doctor's time,
+ * the time the patient ate, what they ate); each snack is a card of its own that the patient adds and removes.
+ * What they ate is typed in their own words, as a photo, or both. The doctor reads the words and looks
  * at the photo; the app does not analyse either, compare the times, or judge the meal.
  */
 export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" | "api"> & { onSaved?: () => void }) {
@@ -40,28 +43,32 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
   const recent = useLoad<MealRecord[]>(api, "/zone-c/meals");
   const rhythm = useLoad<{ slots: MealSlot[] }>(api, "/zone-c/meal-slots");
   const plan = useLoad<GoalsResponse>(api, "/zone-c/goals");
+  // Older meals may name foods from the table; their names are loaded only then.
+  const fromTable = (recent.data ?? []).some((m) => m.items.some((i) => !("freeText" in i)));
+  const foods = useLoad<FoodOption[]>(api, fromTable ? "/zone-c/foods" : null);
+  const foodName = new Map((foods.data ?? []).map((f) => [f.id, pick(f.name, locale)]));
   const slots = rhythm.data?.slots ?? SLOTS.usual;
   const planned = new Map((plan.data?.mealTimes ?? []).map((m) => [m.slot, m.time]));
 
-  const [extra, setExtra] = useState<MealSlot[]>([]);
   const [open, setOpen] = useState<MealSlot | null>(null);
   const [time, setTime] = useState("");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [photoProblem, setPhotoProblem] = useState(false);
-  const [salt, setSalt] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"sent" | "removed" | "error" | null>(null);
 
-  // The doctor's meals, by their time. With no time set, the meals of the rhythm.
-  const base = planned.size ? [...planned.keys()] : slots;
-  const cards = [...base, ...extra.filter((s) => !base.includes(s))].sort((a, b) => (planned.get(a) ?? "99").localeCompare(planned.get(b) ?? "99"));
-  const others = slots.filter((s) => !cards.includes(s));
-
   const today = dayOf(new Date().toISOString());
   const loggedOn = (s: MealSlot) => (recent.data ?? []).filter((m) => m.slot === s && dayOf(m.eatenAt) === today).reverse();
-  const written = (m: MealRecord) => m.items.map((i) => ("freeText" in i ? i.freeText : i.foodId)).join(", ");
+
+  // The main meals of the rhythm and of the doctor's plan stay; snacks come and go. All in the order of the day.
+  const mains = [...new Set([...slots, ...planned.keys()])].filter((s) => s !== "snack");
+  const day: { key: string; at: string; main?: MealSlot; snack?: MealRecord }[] = [
+    ...mains.map((s) => ({ key: s, at: planned.get(s) ?? USUAL_TIME[s], main: s })),
+    ...loggedOn("snack").map((m) => ({ key: m.entryId, at: clockOf(m.eatenAt), snack: m })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const written = (m: MealRecord) => m.items.map((i) => ("freeText" in i ? i.freeText : foodName.get(i.foodId) ?? "…")).join(", ");
 
   const parts = partsOf(text);
   const timeOk = ClockTime.safeParse(time).success && Date.parse(instantOf(today, time)) <= Date.now();
@@ -76,7 +83,6 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
     setText("");
     setPhoto(null);
     setPhotoProblem(false);
-    setSalt(false);
   };
 
   async function takePhoto() {
@@ -104,7 +110,7 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
     try {
       const photoRef = photo ? (await api.post<{ photoId: string }>("/zone-c/meal-photos", photo)).photoId : null;
       const eatenAt = young ? new Date().toISOString() : instantOf(today, time);
-      const body: MealInput = { eatenAt, slot, items: parts.map((p) => ({ freeText: p })), sharedPlate: false, saltAddedAtTable: salt, photoRef };
+      const body: MealInput = { eatenAt, slot, items: parts.map((p) => ({ freeText: p })), sharedPlate: false, saltAddedAtTable: false, photoRef };
       await api.post("/zone-c/meals", body);
       setOpen(null);
       setNotice("sent");
@@ -157,14 +163,36 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
       )}
       {photoProblem && <Txt ui={ui} tone="danger">{tc(locale, "c.meal.photo-problem")}</Txt>}
 
-      {!child && <Chip ui={ui} role="checkbox" label={tc(locale, "c.meal.salt")} on={salt} onPress={() => setSalt((v) => !v)} />}
-
       <View style={[row(ui), styles.actions]}>
         <View style={{ flex: 1 }}>
           <Button ui={ui} label={tc(locale, "c.save")} onPress={() => save(slot)} busy={busy} disabled={!ready} />
         </View>
         <Button ui={ui} variant="ghost" label={tc(locale, "c.meal.close")} onPress={() => setOpen(null)} />
       </View>
+    </View>
+  );
+
+  /** Two taps: nothing is removed by accident. Not offered to children. */
+  const removeButton = (entryId: string) =>
+    !child && (
+      <Button
+        ui={ui}
+        variant="ghost"
+        label={tc(locale, removing === entryId ? "c.meal.cancel-confirm" : "c.meal.remove")}
+        onPress={() => (removing === entryId ? remove(entryId) : setRemoving(entryId))}
+      />
+    );
+
+  /** A snack the patient noted: a card of its own, removed with its note. */
+  const snackCard = (m: MealRecord) => (
+    <View key={m.entryId} style={[styles.card, { minWidth: ui.fs(220) }]}>
+      <View style={[row(ui), styles.head]}>
+        <Txt ui={ui} variant="h3" serif style={{ flex: 1 }}>{tc(locale, "c.meal.snack")}</Txt>
+        <Txt ui={ui} variant="small" tone="inkSoft">{tc(locale, "c.meal.noted-at", { time: clockOf(m.eatenAt) })}</Txt>
+      </View>
+      {m.items.length > 0 && <Txt ui={ui}>{written(m)}</Txt>}
+      {m.photoRef && <Tag ui={ui} text={tc(locale, "c.meal.photo-tag")} />}
+      {removeButton(m.entryId)}
     </View>
   );
 
@@ -181,7 +209,9 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
       {notice === "removed" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.meal.removed")}</Txt>}
 
       <View style={[row(ui), styles.board]}>
-        {cards.map((s) => {
+        {day.map((c) => {
+          if (c.snack) return snackCard(c.snack);
+          const s = c.main!;
           const logged = loggedOn(s);
           const p = planned.get(s);
           return (
@@ -198,15 +228,7 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
                     {m.items.length > 0 && <Txt ui={ui}>{written(m)}</Txt>}
                     {m.photoRef && <Tag ui={ui} text={tc(locale, "c.meal.photo-tag")} />}
                   </View>
-                  {/* Two taps: nothing is removed by accident. Not offered to children. */}
-                  {!child && (
-                    <Button
-                      ui={ui}
-                      variant="ghost"
-                      label={tc(locale, removing === m.entryId ? "c.meal.cancel-confirm" : "c.meal.remove")}
-                      onPress={() => (removing === m.entryId ? remove(m.entryId) : setRemoving(m.entryId))}
-                    />
-                  )}
+                  {removeButton(m.entryId)}
                 </View>
               ))}
 
@@ -220,22 +242,15 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
         })}
       </View>
 
-      {others.length > 0 && (
-        <Wrap ui={ui}>
-          {others.map((s) => (
-            <Chip
-              key={s}
-              ui={ui}
-              role="button"
-              label={`+ ${tc(locale, `c.meal.${s}`)}`}
-              on={false}
-              onPress={() => {
-                setExtra((list) => [...list, s]);
-                start(s);
-              }}
-            />
-          ))}
-        </Wrap>
+      {open === "snack" ? (
+        <View style={[styles.card, styles.cardOpen]}>
+          <View style={[row(ui), styles.head]}>
+            <Txt ui={ui} variant="h3" serif style={{ flex: 1 }}>{tc(locale, "c.meal.snack")}</Txt>
+          </View>
+          {editor("snack")}
+        </View>
+      ) : (
+        <Button ui={ui} variant="secondary" label={tc(locale, "c.meal.add-snack")} onPress={() => start("snack")} />
       )}
 
       {notice === "error" && <ErrorCard ui={ui} />}

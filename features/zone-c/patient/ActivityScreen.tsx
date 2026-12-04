@@ -9,6 +9,8 @@ import { Chip, ErrorCard, formatDay, useLoad, useUi, ZonePage } from "./parts.js
 
 type Activity = ActivityInput & { entryId: string };
 
+/** Days of history shown before "show more". */
+const DAYS_SHOWN = 5;
 /** 5 to 180 minutes, by 5. */
 const MINUTES = Array.from({ length: 36 }, (_, i) => (i + 1) * 5);
 const BAR_HEIGHT = 96;
@@ -53,6 +55,7 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
   const [minutes, setMinutes] = useState(20);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | null>(null);
+  const [all, setAll] = useState(false);
 
   const today = dayOf(new Date().toISOString());
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -62,7 +65,8 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
   });
   const todayMin = week[6]!.minutes;
   const weekMin = week.reduce((s, d) => s + d.minutes, 0);
-  const byDay = [...new Set((data ?? []).map((a) => dayOf(a.doneAt)))].sort().reverse();
+  const allDays = [...new Set((data ?? []).map((a) => dayOf(a.doneAt)))].sort().reverse();
+  const byDay = all ? allDays : allDays.slice(0, DAYS_SHOWN);
   const dayName = (d: string) => (d === today ? tc(locale, "c.activity.today") : d === dayBefore(today) ? tc(locale, "c.meal.yesterday") : formatDay(d, locale));
   const what = `${tc(locale, `c.activity.${kind}`)} · ${minutes} ${tc(locale, "c.unit.min")}`;
 
@@ -93,7 +97,7 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
           </View>
           <Txt ui={ui} variant="small" tone="muted">{tc(locale, "c.activity.week-total", { n: weekMin })}</Txt>
         </View>
-        <WeekBars ui={ui} days={week} />
+        {weekMin > 0 ? <WeekBars ui={ui} days={week} /> : <Txt ui={ui} tone="muted">{tc(locale, "c.activity.week-empty")}</Txt>}
       </Card>
 
       <Card>
@@ -135,6 +139,7 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
           </Card>
         </View>
       ))}
+      {allDays.length > byDay.length && <Button ui={ui} variant="ghost" label={tc(locale, "c.activity.more")} onPress={() => setAll(true)} />}
     </ZonePage>
   );
 }
