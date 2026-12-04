@@ -25,7 +25,9 @@ import {
   type EnergyResponse,
   type GlucosePoint,
   type Goal,
+  type AdviceTip,
   type HygieneResponse,
+  type MealRecognition,
   type DoctorNote,
   type LastReview,
   type FoodList,
@@ -48,12 +50,21 @@ import { weatherCard } from "../domain/weather.js";
 import { loadNutritionContent, type NutritionContent } from "./content.js";
 import { migrateZoneC, photoStore } from "./photos.js";
 import { createWeatherClient, demoWeatherFromEnv, type WeatherClient } from "./weatherClient.js";
+import { mealVisionFromEnv, type MealVision } from "./mealVision.js";
 
 export interface ZoneCRouterOptions {
   content?: NutritionContent;
   weather?: WeatherClient;
+  /** Recognises the foods on a meal photo. null: no AI. Absent: from the environment (mealVision.ts). */
+  vision?: MealVision | null;
   now?: () => Date;
 }
+
+/** Photos the AI looks at per patient per hour (cost and abuse). */
+const RECOGNITIONS_PER_HOUR = 20;
+
+/** Under this many minutes noted over 7 days, the "little activity" tips show. EXAMPLE, to validate by the med team. */
+export const LOW_ACTIVITY_MIN = 30;
 
 /** Hygiene item -> its French name, for the doctor's lines. */
 export const hygieneNames = (c: NutritionContent) => new Map(c.hygiene.map((h) => [h.id, h.name.fr]));
@@ -89,6 +100,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
   const content = opts.content ?? defaultContent();
   const weather = opts.weather ?? demoWeatherFromEnv() ?? createWeatherClient();
   const now = opts.now ?? (() => new Date());
+  const vision = opts.vision === undefined ? mealVisionFromEnv([...content.foods.values()].map((f) => f.name.fr)) : opts.vision;
 
   return (s) => async (app) => {
     const patientOnly = { preHandler: s.requirePatient };
@@ -137,6 +149,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     const isNotToday = (iso: string) => dayOf(iso) !== today();
     /** Photos sent in the last hour, per patient: a phone stuck in a loop cannot fill the journal. */
     const photosSent = new Map<string, number[]>();
+    const recognized = new Map<string, number[]>();
     const badRequest = (reply: FastifyReply, detail: string) => reply.code(400).send({ error: "invalid-request", detail });
     const today = () => dayOf(now().toISOString());
     const visibleTo = async (ctx: PatientWithModules) => numbersVisible(ctx.patient.ageBand, await settingsOf(journal, ctx.patient.id));
@@ -186,6 +199,36 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       await photos.purgeUnused(ctx.patient.id, used, now());
       const photoId = await photos.add(ctx.patient.id, input.mime, bytes, now());
       return reply.code(201).send({ photoId });
+    });
+
+    /** Whether this server can recognise the foods on a photo: the button shows only then. */
+    app.get("/meal-photos/ai", patientOnly, async (req, reply) => {
+      if (!(await patientWith(req, reply, "c.meal-log"))) return reply;
+      return { on: !!vision };
+    });
+
+    /**
+     * The foods the AI sees on a meal photo, for the patient to check and correct before sending. Nothing is
+     * stored here: the photo is sent to the AI only, with no name or id; the meal is saved as usual.
+     */
+    app.post("/meal-photos/recognize", patientOnly, async (req, reply) => {
+      const input = MealPhoto.parse(req.body);
+      const ctx = await patientWith(req, reply, "c.meal-log");
+      if (!ctx) return reply;
+      if (!vision) return { status: "off", items: [] } satisfies MealRecognition;
+      const bytes = Buffer.from(input.dataBase64, "base64");
+      if (!bytes.length || bytes.length > PHOTO_MAX_BYTES) return reply.code(413).send({ error: "too-large" });
+      if (!looksLike(bytes, input.mime)) return badRequest(reply, "not an image of this type");
+      const hour = now().getTime() - 3_600_000;
+      const recent = (recognized.get(ctx.patient.id) ?? []).filter((t) => t > hour);
+      if (recent.length >= RECOGNITIONS_PER_HOUR) return reply.code(429).send({ error: "too-many-photos" });
+      recognized.set(ctx.patient.id, [...recent, now().getTime()]);
+      try {
+        return { status: "ok", items: await vision.recognize(input) } satisfies MealRecognition;
+      } catch (e) {
+        app.log.warn(`meal photo AI unavailable: ${String(e)}`);
+        return { status: "unavailable", items: [] } satisfies MealRecognition;
+      }
     });
 
     /** The meals of the day to offer, by the rhythm the doctor set. */
@@ -301,6 +344,38 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       if (!(await remindersOf(journal, ctx.patient.id)).some((r) => r.id === input.reminderId)) return badRequest(reply, "not one of the doctor's reminders");
       const entry = await append(ctx.patient.id, "c.reminder-tick", input);
       return reply.code(201).send({ entryId: entry.id });
+    });
+
+    /**
+     * The tips that fit this patient: by profile, by the week's activity (under LOW_ACTIVITY_MIN minutes noted
+     * over 7 days), and by the doctor's goals. Each says why it is shown. General wording only.
+     */
+    app.get("/advice", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.fatigue-tips", "c.uv-reminder", "c.weather", "c.meal-tips");
+      if (!ctx) return reply;
+      const since = [today()];
+      while (since.length < 7) since.unshift(dayBefore(since[0]!));
+      const weekMinutes = (await journal.list({ patientId: ctx.patient.id, types: ["c.activity"] }))
+        .flatMap((e) => {
+          const p = ActivityInput.safeParse(e.payload);
+          return p.success && dayOf(p.data.doneAt) >= since[0]! ? [p.data.minutes] : [];
+        })
+        .reduce((a, b) => a + b, 0);
+      const mine = ctx.patient.profiles as string[];
+      const out: AdviceTip[] = content.lifestyle.flatMap((t): AdviceTip[] => {
+        const profile = t.profiles ? t.profiles.find((p) => mine.includes(p)) : undefined;
+        if (t.profiles && !profile) return [];
+        if (t.lowActivity) return weekMinutes < LOW_ACTIVITY_MIN ? [{ id: t.id, text: t.text, because: { weekMinutes } }] : [];
+        return profile ? [{ id: t.id, text: t.text, because: { profile } }] : [];
+      });
+      if (ctx.enabledModules.includes("c.meal-tips")) {
+        const goals = (await goalsOf(journal, ctx.patient.id)).map((g) => g.nutrient);
+        for (const t of content.tips) {
+          const goal = t.nutrients.find((n) => goals.includes(n));
+          if (goal) out.push({ id: t.id, text: t.text, because: { goal } });
+        }
+      }
+      return out;
     });
 
     app.get("/energy", patientOnly, async (req, reply) => {

@@ -15,6 +15,10 @@ const HygieneFile = z.object({ items: z.array(z.object({ id: z.string(), profile
 const TipsFile = z.object({ tips: z.array(z.object({ id: z.string(), nutrients: z.array(GoalNutrient).min(1), text: LocalText })) });
 
 const FatigueFile = z.object({ tips: z.array(z.object({ id: z.string(), profiles: z.array(DiseaseProfile).optional(), text: LocalText })) });
+/** data/clinical/tips/lifestyle.yaml: a tip for some profiles, some only when little activity was noted. */
+const LifestyleFile = z.object({
+  tips: z.array(z.object({ id: z.string(), profiles: z.array(DiseaseProfile).optional(), lowActivity: z.boolean().optional(), text: LocalText })),
+});
 
 export interface NutritionContent {
   foods: FoodTable;
@@ -22,6 +26,7 @@ export interface NutritionContent {
   hygiene: z.infer<typeof HygieneFile>["items"];
   tips: z.infer<typeof TipsFile>["tips"];
   fatigue: z.infer<typeof FatigueFile>["tips"];
+  lifestyle: z.infer<typeof LifestyleFile>["tips"];
 }
 
 /** Reads and validates data/clinical/nutrition. */
@@ -40,5 +45,6 @@ export function loadNutritionContent({ root = NUTRITION_ROOT } = {}): NutritionC
     hygiene: read("hygiene.yaml", HygieneFile, { items: [] }).items,
     tips: read("tips.yaml", TipsFile, { tips: [] }).tips,
     fatigue: read("../tips/fatigue.yaml", FatigueFile, { tips: [] }).tips,
+    lifestyle: read("../tips/lifestyle.yaml", LifestyleFile, { tips: [] }).tips,
   };
 }

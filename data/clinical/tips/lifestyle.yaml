@@ -1,0 +1,40 @@
+id: lifestyle-tips
+source: "EXEMPLE, à valider par l'équipe médicale. Inspiré de : EULAR 2023, fatigue dans les rhumatismes inflammatoires (https://doi.org/10.1136/ard-2023-224514) ; EULAR 2023, photoprotection (https://pubmed.ncbi.nlm.nih.gov/37433575/) ; IWGDF 2023, pied diabétique ; cahiers de surveillance de l'équipe (data/clinical/diseases, facteurs de poussée)"
+languages: [fr, ar]
+# The "Mes conseils" page shows a tip only when it fits the patient:
+#   profiles: the patient has one of these profiles (absent = any patient);
+#   lowActivity: true = the patient noted under 30 minutes of activity over the last 7 days.
+# General wording only: no amount, no dose, no judgement. Anything about care sends to the doctor.
+tips:
+  - id: lupus-sun
+    profiles: [lupus]
+    text: { fr: "Le soleil peut réveiller le lupus : écran SPF 50+, chapeau et manches longues, même par temps nuageux.", ar: "الشمس تنجم تحرك الذئبة: واقي شمس SPF 50+ وشاشية وكمام طويلة، حتى كي يكون الطقس مغيم." }
+  - id: tobacco
+    profiles: [lupus, rheumatoid-arthritis, spondyloarthritis]
+    text: { fr: "Le tabac aggrave la maladie et rend certains traitements moins efficaces. Votre médecin peut vous aider à arrêter.", ar: "الدخان يزيد المرض ويخلي بعض الأدوية أقل فعالية. طبيبك ينجم يعاونك باش تبطل." }
+  - id: move-fatigue
+    profiles: [lupus, rheumatoid-arthritis, spondyloarthritis, sjogren, sarcoidosis]
+    lowActivity: true
+    text: { fr: "Une activité adaptée, même 10 minutes de marche, peut aider contre la fatigue. Parlez-en à votre médecin.", ar: "نشاط مناسب، حتى 10 دقايق مشي، ينجم يعاون على التعب. احكي مع طبيبك." }
+  - id: spondy-move
+    profiles: [spondyloarthritis]
+    text: { fr: "Bouger chaque jour et refaire les exercices appris avec le kiné aide le dos à rester souple.", ar: "التحرك كل يوم وإعادة التمارين اللي تعلمتها مع الكيني يعاون الظهر يبقى مرن." }
+  - id: sjogren-water
+    profiles: [sjogren]
+    text: { fr: "Bouche sèche : boire par petites gorgées tout au long de la journée, avec une bouteille d'eau toujours sur soi.", ar: "الفم الناشف: اشرب شوية بشوية طول النهار، وخلي قرعة ماء ديما معاك." }
+  - id: cortico-salt-sugar
+    profiles: [corticotherapy]
+    text: { fr: "Avec la cortisone, le sel et le sucre comptent davantage. Suivez les repères fixés par votre médecin.", ar: "مع الكورتيزون، الملح والسكر يحسبوا أكثر. اتبع اللي حددهولك طبيبك." }
+  - id: cortico-never-stop
+    profiles: [corticotherapy]
+    text: { fr: "Ne jamais arrêter la cortisone d'un coup sans l'avis de votre médecin.", ar: "ما تبطلش الكورتيزون فجأة من غير رأي طبيبك." }
+  - id: diabetes-feet
+    profiles: [diabetes-t1, diabetes-t2]
+    text: { fr: "Regardez vos pieds chaque jour, entre les orteils aussi. Une plaie, même petite, se montre au médecin.", ar: "ثبت في ساقيك كل يوم، حتى بين الصوابع. أي جرح، حتى صغير، وريه للطبيب." }
+  - id: diabetes-sugar-on-you
+    profiles: [diabetes-t1]
+    text: { fr: "Gardez toujours du sucre sur vous (morceaux de sucre, jus) en cas d'hypoglycémie.", ar: "خلي ديما معاك سكر (قطع سكر ولا عصير) في حالة هبوط السكر." }
+  - id: diabetes-move
+    profiles: [diabetes-t2]
+    lowActivity: true
+    text: { fr: "Une marche après le repas aide à faire baisser la glycémie. Demandez à votre médecin ce qui vous convient.", ar: "المشي بعد الماكلة يعاون السكر يهبط. اسأل طبيبك شنوة اللي يناسبك." }
