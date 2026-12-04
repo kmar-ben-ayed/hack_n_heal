@@ -25,6 +25,7 @@ import {
   type EnergyResponse,
   type GlucosePoint,
   type Goal,
+  type AdviceTip,
   type HygieneResponse,
   type DoctorNote,
   type LastReview,
@@ -54,6 +55,9 @@ export interface ZoneCRouterOptions {
   weather?: WeatherClient;
   now?: () => Date;
 }
+
+/** Under this many minutes noted over 7 days, the "little activity" tips show. EXAMPLE, to validate by the med team. */
+export const LOW_ACTIVITY_MIN = 30;
 
 /** Hygiene item -> its French name, for the doctor's lines. */
 export const hygieneNames = (c: NutritionContent) => new Map(c.hygiene.map((h) => [h.id, h.name.fr]));
@@ -301,6 +305,38 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       if (!(await remindersOf(journal, ctx.patient.id)).some((r) => r.id === input.reminderId)) return badRequest(reply, "not one of the doctor's reminders");
       const entry = await append(ctx.patient.id, "c.reminder-tick", input);
       return reply.code(201).send({ entryId: entry.id });
+    });
+
+    /**
+     * The tips that fit this patient: by profile, by the week's activity (under LOW_ACTIVITY_MIN minutes noted
+     * over 7 days), and by the doctor's goals. Each says why it is shown. General wording only.
+     */
+    app.get("/advice", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, "c.fatigue-tips", "c.uv-reminder", "c.weather", "c.meal-tips");
+      if (!ctx) return reply;
+      const since = [today()];
+      while (since.length < 7) since.unshift(dayBefore(since[0]!));
+      const weekMinutes = (await journal.list({ patientId: ctx.patient.id, types: ["c.activity"] }))
+        .flatMap((e) => {
+          const p = ActivityInput.safeParse(e.payload);
+          return p.success && dayOf(p.data.doneAt) >= since[0]! ? [p.data.minutes] : [];
+        })
+        .reduce((a, b) => a + b, 0);
+      const mine = ctx.patient.profiles as string[];
+      const out: AdviceTip[] = content.lifestyle.flatMap((t): AdviceTip[] => {
+        const profile = t.profiles ? t.profiles.find((p) => mine.includes(p)) : undefined;
+        if (t.profiles && !profile) return [];
+        if (t.lowActivity) return weekMinutes < LOW_ACTIVITY_MIN ? [{ id: t.id, text: t.text, because: { weekMinutes } }] : [];
+        return profile ? [{ id: t.id, text: t.text, because: { profile } }] : [];
+      });
+      if (ctx.enabledModules.includes("c.meal-tips")) {
+        const goals = (await goalsOf(journal, ctx.patient.id)).map((g) => g.nutrient);
+        for (const t of content.tips) {
+          const goal = t.nutrients.find((n) => goals.includes(n));
+          if (goal) out.push({ id: t.id, text: t.text, because: { goal } });
+        }
+      }
+      return out;
     });
 
     app.get("/energy", patientOnly, async (req, reply) => {

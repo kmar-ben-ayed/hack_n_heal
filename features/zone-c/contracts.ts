@@ -265,6 +265,13 @@ export interface AlarmsResponse {
   /** In time order. */
   reminders: { reminder: Reminder; done: boolean }[];
 }
+/** Why a tip is shown: the patient's profile, their week's activity, or one of the doctor's goals. */
+export type AdviceReason = { profile: string } | { weekMinutes: number } | { goal: GoalNutrient };
+export interface AdviceTip {
+  id: string;
+  text: LocalText;
+  because: AdviceReason;
+}
 export interface EnergyResponse {
   day: string;
   /** The day before: a forgotten answer can still be given. */

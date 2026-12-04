@@ -6,7 +6,7 @@ import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { doctors, patients } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import { makeEntry } from "@hk/journal";
-import type { HygieneResponse, MealInput, ReviewData, TodayResponse } from "../contracts.js";
+import type { AdviceTip, HygieneResponse, MealInput, ReviewData, TodayResponse } from "../contracts.js";
 import { createZoneCRouter, loadNutritionContent } from "../server/index.js";
 import { createWeatherClient, demoWeatherFromEnv } from "../server/weatherClient.js";
 
@@ -194,6 +194,20 @@ describe("zone C API: children, weather, tips, hygiene", () => {
     expect((await call("patient", "GET", "/tips")).json()).toEqual([]);
     await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal] });
     expect((await call("patient", "GET", "/tips")).json()).toHaveLength(2);
+  });
+
+  it("gives the tips that fit the patient, each saying why", async () => {
+    const { call } = await setup();
+    const advice = async () => (await call("patient", "GET", "/advice")).json() as AdviceTip[];
+    const first = await advice();
+    expect(first.find((t) => t.id === "diabetes-feet")?.because).toMatchObject({ profile: expect.stringMatching(/^diabetes-t[12]$/) });
+    expect(first.some((t) => t.id === "lupus-sun")).toBe(false);
+    expect(first.some((t) => t.id === "bread-salt")).toBe(false);
+    await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal] });
+    await call("patient", "POST", "/activity", { doneAt: "2026-12-02T08:00:00.000Z", kind: "walk", minutes: 40 });
+    const then = await advice();
+    expect(then.find((t) => t.id === "bread-salt")?.because).toEqual({ goal: "salt" });
+    expect(then.some((t) => "weekMinutes" in t.because)).toBe(false);
   });
 
   it("offers the foot check to a diabetic patient and records it", async () => {
