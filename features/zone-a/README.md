@@ -19,10 +19,10 @@ Read other zones' data through `core/journal`. Alert levels are decided by `core
 ## Running with Nemotron (AI questions)
 
 Without `NVIDIA_API_KEY` the questionnaires work, just without AI questions. To turn them on, put the key
-in the repository's `.env` (git-ignored) as `NVIDIA_API_KEY=nvapi-...`, then start the API so it reads that file:
+in the repository's `.env` (git-ignored) as `NVIDIA_API_KEY=nvapi-...`, then start the API, which reads that file:
 
 ```powershell
-npx tsx --env-file=.env apps/api/src/server.ts
+pnpm --filter @hk/app-api dev
 ```
 
 Variables already set in the terminal win over `.env`. Leave `CLINIC_ORIGIN` empty in `.env` on your PC,
