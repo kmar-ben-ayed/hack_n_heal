@@ -33,7 +33,7 @@ export const manifest: ZoneManifest = {
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.uv-reminder", component: AdviceScreen, homeLabel: ADVICE_LABEL },
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.fatigue-tips", component: AdviceScreen, homeLabel: ADVICE_LABEL },
     { path: "/hygiene", titleKey: "c.hygiene.title", moduleId: "c.hygiene", component: HygieneScreen },
-    { path: "/alarms", titleKey: "c.alarms.title", moduleId: "c.alarms", component: AlarmsScreen },
+    { path: "/alarms", titleKey: "c.alarms.title", moduleId: "c.alarms", component: AlarmsScreen, homeLabel: { fr: "Mes alarmes", ar: "منبهاتي", "ar-TN": "المنبهات متاعي" } },
   ],
   clinicRoutes: [
     // Both sit on c.doctor-goals, on by default for every profile, so the doctor's answer is always reachable.

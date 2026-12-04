@@ -251,9 +251,6 @@ export interface AlarmsResponse {
   day: string;
   /** In time order. */
   reminders: { reminder: Reminder; done: boolean }[];
-  /** The doctor's max and min goals. */
-  limits: Goal[];
-  totals: Totals | null;
 }
 export interface EnergyResponse {
   day: string;

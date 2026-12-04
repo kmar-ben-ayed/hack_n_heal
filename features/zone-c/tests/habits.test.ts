@@ -62,23 +62,11 @@ describe("reminders and limits", () => {
     expect((await alarms()).reminders[0]!.done).toBe(true);
     expect((await review()).lines.map((l) => l.text)).toContain("Rappels : 1 cochés sur 1 renseignés.");
   });
-  it("shows only limits, beside what was logged, without comparing them", async () => {
-    const { call, meal } = await setup();
-    await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal, avoidGoal] });
-    await meal();
-    const a = (await call("patient", "GET", "/alarms")).json<AlarmsResponse>();
-    expect(a.limits).toEqual([saltGoal]);
-    expect(a.totals!.nutrients.salt.high).toBeGreaterThan(0);
-    expect(Object.keys(a).sort()).toEqual(["day", "limits", "reminders", "totals"]);
-  });
-  it("gives a child no amount", async () => {
-    const { call, db, meal } = await setup();
-    await db.update(patients).set({ ageBand: "child" }).where(eq(patients.id, patientId));
+  it("sends the alarms only: the limits stay on the doctor's plan", async () => {
+    const { call } = await setup();
     await call("doctor", "PUT", `/patients/${patientId}/goals`, { goals: [saltGoal] });
-    await meal();
     const a = (await call("patient", "GET", "/alarms")).json<AlarmsResponse>();
-    expect(a.totals).toBeNull();
-    expect(a.limits[0]).not.toHaveProperty("amount");
+    expect(Object.keys(a).sort()).toEqual(["day", "reminders"]);
   });
   it("refuses bad reminders, unknown ticks, future days and other doctors", async () => {
     const { call } = await setup();
