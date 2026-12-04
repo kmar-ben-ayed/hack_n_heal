@@ -880,7 +880,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
       };
       // Same numbers (to the day) -> same report, without calling the model again.
-      const key = hashKey({ lines: [...renderProgress(computeProgress(input))], since, day: until.slice(0, 10), model: summarizer?.model ?? null });
+      // The patient's profiles, age band and sex shape the narrative: two patients with the same figures don't share one.
+      const key = hashKey({ lines: [...renderProgress(computeProgress(input))], since, day: until.slice(0, 10), patient: forSummary(p), model: summarizer?.model ?? null });
       const withLines = (r: ProgressReport) => ({ ...r, lines: Object.fromEntries(renderProgress(r)) });
       const hit = progressCache.get(key);
       if (hit) return withLines({ ...hit, until });
@@ -917,7 +918,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         ra: { setup: await raSetupOf(pid), labs: await labResults(pid), reference: raRef },
         ...((g) => (g?.weekly ? { weekly: g.weekly } : {}))(analysisGuide(p.patient.profiles, content.references ?? [], weekly, guide)),
       };
-      const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, guide: guide ?? null, model: summarizer?.model ?? null });
+      const key = hashKey({ facts: [...buildFacts(input).facts], since, patient: forSummary(p), guide: guide ?? null, model: summarizer?.model ?? null });
       const hit = analysisCache.get(key);
       if (hit) return hit;
       let running = analysisInflight.get(key);
