@@ -58,9 +58,9 @@ describe("zone B API: plan, doses of the day, reminders, adherence", () => {
     const r = await call("patient", "POST", "/doses", { medicationId: PRED, slot: "2026-12-02T08:00", status: "taken" });
     expect(r.statusCode).toBe(201);
     expect(r.json<DayResponse>().doses[0]!.status).toBe("taken");
-    // Late answers for the two days before, the last answer counts.
-    expect((await call("patient", "POST", "/doses", { medicationId: PRED, slot: "2026-11-30T20:00", status: "taken" })).statusCode).toBe(201);
+    // Late answers for the two days before. One answer per intake: a second one is refused.
     expect((await call("patient", "POST", "/doses", { medicationId: PRED, slot: "2026-11-30T20:00", status: "not-taken" })).statusCode).toBe(201);
+    expect((await call("patient", "POST", "/doses", { medicationId: PRED, slot: "2026-11-30T20:00", status: "taken" })).statusCode).toBe(409);
     expect((await call("patient", "GET", "/today?day=2026-11-30")).json<DayResponse>().doses.map((d) => d.status)).toEqual(["unrecorded", "not-taken"]);
     expect((await call("patient", "POST", "/doses", { medicationId: MTX, slot: "2026-11-29T08:00", status: "taken" })).statusCode).toBe(400); // 3 days back
 
@@ -68,12 +68,17 @@ describe("zone B API: plan, doses of the day, reminders, adherence", () => {
     expect(a.from).toBe("2026-11-26");
     expect(a.lines.find((l) => l.medicationId === MTX)).toMatchObject({ planned: 1, taken: 0, notTaken: 0, unrecorded: 1 });
     // 30th: 2 intakes, 1st: 2, 2nd: 08:00 (20:00 still to come).
-    expect(a.lines.find((l) => l.medicationId === PRED)).toMatchObject({ planned: 5, taken: 1, notTaken: 1, unrecorded: 3 });
+    expect(a.lines.find((l) => l.medicationId === PRED)).toMatchObject({ planned: 5, taken: 1, notTaken: 1, unsure: 0, unrecorded: 3 });
 
     const items = await adherenceSummary(journal, patientId, { from: "2026-11-26T00:00:00.000Z", to: NOW.toISOString() });
     const pred = items.find((i) => i.params.name === "Prednisone")!;
     expect(pred).toMatchObject({ zone: "zone-b", kind: "adherence", messageKey: "b.summary.adherence", priority: 1, params: { planned: 5, taken: 1, notTaken: 1, unrecorded: 3 } });
-    expect(pred.sourceEntryIds).toHaveLength(4); // the plan + three answers
+    expect(pred.sourceEntryIds).toHaveLength(3); // the plan + two answers
+
+    // "Not sure" is its own answer, never counted as taken.
+    expect((await call("patient", "POST", "/doses", { medicationId: PRED, slot: "2026-12-01T08:00", status: "unsure" })).statusCode).toBe(201);
+    const b = (await call("doctor", "GET", `/patients/${patientId}/adherence?days=7`)).json<AdherenceResponse>();
+    expect(b.lines.find((l) => l.medicationId === PRED)).toMatchObject({ planned: 5, taken: 1, notTaken: 1, unsure: 1, unrecorded: 2 });
   });
 
   it("the next seven days, today first", async () => {

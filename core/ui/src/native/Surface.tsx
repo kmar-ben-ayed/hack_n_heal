@@ -43,7 +43,7 @@ export function Page({ children, centered, maxWidth = 560 }: { children: ReactNo
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, padding: space.md, gap: space.sm },
+  card: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.sheet - 4, padding: space.md, gap: space.sm },
   cardPrimary: { backgroundColor: color.primary, borderColor: color.primary },
   cardAccent: { backgroundColor: color.accentSoft, borderColor: color.accentSoft },
   sim: { backgroundColor: color.warningSoft, borderRadius: radius.control, paddingHorizontal: 10, paddingVertical: 4 },

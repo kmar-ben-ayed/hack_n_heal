@@ -66,7 +66,7 @@ export function DietScreen({ ctx, api }: PatientScreenProps) {
     <ZonePage ctx={ctx} title="c.diet.title" ready={!!week.data || week.failed} failed={week.failed && !notes.data} onRetry={week.reload}>
       {week.data && (
         <Card>
-          <Txt ui={ui} variant="h3">{tc(locale, "c.week.title")}</Txt>
+          <Txt ui={ui} variant="h3" serif>{tc(locale, "c.week.title")}</Txt>
           <View style={[row(ui), styles.grid]}>
             {days.map((d) => {
               const isToday = d.day === today;
@@ -93,7 +93,7 @@ export function DietScreen({ ctx, api }: PatientScreenProps) {
 
       {panel === "goals" && checklist.data && (
         <Card>
-          <Txt ui={ui} variant="h3">{tc(locale, "c.diet.goals-today")}</Txt>
+          <Txt ui={ui} variant="h3" serif>{tc(locale, "c.diet.goals-today")}</Txt>
           {checklist.data.items.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.goals.empty")}</Txt>}
           {checklist.data.items.map(({ goal, done }) => (
             <TickRow key={goal.id} ui={ui} label={[goalTitle(goal, locale), goalLine(goal, locale)].filter(Boolean).join(" · ")} done={done} onPress={() => tick(goal.id, !done)} />
@@ -104,7 +104,7 @@ export function DietScreen({ ctx, api }: PatientScreenProps) {
 
       {notes.data && (
         <Card>
-          <Txt ui={ui} variant="h3">{tc(locale, "c.diet.notes")}</Txt>
+          <Txt ui={ui} variant="h3" serif>{tc(locale, "c.diet.notes")}</Txt>
           {notes.data.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.diet.notes-empty")}</Txt>}
           {notes.data.map((n, i) => (
             <View key={`${n.at}-${n.kind}`} style={[row(ui), styles.note]}>

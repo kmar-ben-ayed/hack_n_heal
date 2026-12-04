@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
 import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import type { PatientQuestion } from "../contracts.js";
 import { ta } from "../i18n/index.js";
@@ -59,7 +60,7 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.doctor-question.title")}</Text>
+      <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.doctor-question.title")} art="sprig" />
 
       {crisis && (
         <View accessibilityRole="alert" style={{ backgroundColor: color.dangerSoft, borderColor: color.danger, borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 }}>

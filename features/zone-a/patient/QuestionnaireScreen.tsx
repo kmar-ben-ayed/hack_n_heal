@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
 import { color, AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import { isWeeklyTemplate, type AnswerValue, type LocalizedText, type NextQuestionResponse, type Question, type QuestionnaireDraft, type StaticTemplateId, type TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
@@ -179,12 +180,15 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <View style={[styles.between, rtl && styles.rowReverse]}>
-        <Text style={[font, { fontSize: 21 * theme.fontScale, fontWeight: "600" }, dir]}>{title ? pick(title, locale) : ta(locale, isWeeklyTemplate(templateId) ? "a.weekly.open" : TITLE_KEY[templateId])}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}>
-          <Text style={[font, styles.link]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
+      <Hero ui={patientUi(locale, patient.ageBand)} title={title ? pick(title, locale) : ta(locale, isWeeklyTemplate(templateId) ? "a.weekly.open" : TITLE_KEY[templateId])} art="pulse">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}
+          style={[touch, { alignSelf: rtl ? "flex-end" : "flex-start", justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, backgroundColor: color.surface }]}
+        >
+          <Text style={[font, styles.link]}>{view === "history" ? `← ${ta(locale, "a.back-to-questions")}` : ta(locale, "a.history")}</Text>
         </Pressable>
-      </View>
+      </Hero>
 
       {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
       {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}

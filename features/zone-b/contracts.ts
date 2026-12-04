@@ -45,11 +45,14 @@ export type PrescriptionSet = z.infer<typeof PrescriptionSet>;
 /** One planned intake: drug + Tunisian day + time, e.g. "2026-12-06T08:00". */
 export const SlotKey = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/);
 
-/** The patient's answer for one planned intake. The last answer for a slot counts. */
+/**
+ * The patient's answer for one planned intake, given once: "taken", "not taken", or "not sure" (the patient
+ * does not remember). "Not sure" is never counted as taken.
+ */
 export const DoseRecord = z.object({
   medicationId: z.string().uuid(),
   slot: SlotKey,
-  status: z.enum(["taken", "not-taken"]),
+  status: z.enum(["taken", "not-taken", "unsure"]),
 });
 export type DoseRecord = z.infer<typeof DoseRecord>;
 
@@ -60,7 +63,7 @@ export const EntryTypes = {
 
 // ---------------------------------------------------------------- API responses
 
-export type DoseStatus = "taken" | "not-taken" | "unrecorded";
+export type DoseStatus = "taken" | "not-taken" | "unsure" | "unrecorded";
 
 export interface Dose {
   medicationId: string;
@@ -99,6 +102,8 @@ export interface AdherenceLine {
   planned: number;
   taken: number;
   notTaken: number;
+  /** Answered "not sure": never counted as taken. */
+  unsure: number;
   unrecorded: number;
 }
 

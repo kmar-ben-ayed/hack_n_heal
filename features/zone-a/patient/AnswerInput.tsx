@@ -266,6 +266,6 @@ export const styles = StyleSheet.create({
   /** The page column of zone A screens: centred, at most 560 px wide (as in zones B and C). */
   page: { padding: space.lg, gap: space.md, width: "100%", maxWidth: 560, alignSelf: "center" },
   /** White card with a 1 px border, no shadow (DESIGN.md). */
-  card: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, padding: space.md, gap: space.sm },
+  card: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.sheet - 4, padding: space.md, gap: space.sm },
   link: { color: color.primary, fontWeight: "600" },
 });

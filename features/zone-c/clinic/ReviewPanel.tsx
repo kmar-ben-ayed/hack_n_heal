@@ -99,23 +99,35 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
   }
 
   return (
-    <div className="card stack">
-      <h2>Repas et hygiène de vie</h2>
-      <div className="row">
-        {DAYS.map((d) => (
-          <button key={d} type="button" className={`btn btn-sm ${days === d ? "" : "btn-secondary"}`} aria-pressed={days === d} onClick={() => setDays(d)}>{d} jours</button>
-        ))}
+    <div className="card kit">
+      <div className="kit-head">
+        <div>
+          <h2 className="kit-title">Repas et hygiène de vie</h2>
+          <p className="muted small">Ce que le patient a noté : repas, activité, glycémies après repas. Des estimations, jamais un calcul de dose.</p>
+        </div>
+        <div className="segmented" role="group" aria-label="Période">
+          {DAYS.map((d) => (
+            <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>{d} jours</button>
+          ))}
+        </div>
       </div>
-      {data && data.mealsLogged === 0 && <p>Aucun repas noté sur cette période : les apports sont inconnus.</p>}
+      {data && (
+        <div className="kpis">
+          <div className="kpi kpi-lead"><span className="kpi-n">{data.mealsLogged}</span><span className="kpi-l">repas notés</span></div>
+          <div className="kpi"><span className="kpi-n">{data.days.length}</span><span className="kpi-l">jours avec une saisie</span></div>
+          <div className="kpi"><span className="kpi-n">{data.lines.length}</span><span className="kpi-l">points relevés</span></div>
+        </div>
+      )}
+      {data && data.mealsLogged === 0 && <div className="kit-empty">Aucun repas noté sur cette période : les apports sont inconnus.</div>}
       {data && data.days.length > 0 && (
-        <details open={daysOpen} onToggle={(e) => setDaysOpen(e.currentTarget.open)}>
+        <details className="kit-details" open={daysOpen} onToggle={(e) => setDaysOpen(e.currentTarget.open)}>
           <summary>Jour par jour ({data.days.length})</summary>
           <p className="small muted">Saisies du patient, côte à côte. Glucides estimés par repas, glycémies après repas. Une case vide veut dire : rien de noté.</p>
           <DayTable days={data.days} focus={focus} />
         </details>
       )}
       {data && data.lines.length > 0 && (
-        <ul>
+        <ul className="kit-points">
           {data.lines.map((l) => (
             <li key={l.text}>
               {l.text}
@@ -134,7 +146,7 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
         </ul>
       )}
       {data && data.meals.length > 0 && (
-        <details>
+        <details className="kit-details">
           <summary>Détail des repas ({data.meals.length})</summary>
           <div className="table-wrap">
             <table className="table">

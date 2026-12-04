@@ -27,7 +27,7 @@ function LimitTile({ ui, goal }: { ui: PatientUi; goal: Goal }) {
       <View style={[row(ui), styles.tileHead]}>
         {/* ≤ for a maximum, ≥ for a minimum: the same sign in every language. */}
         <View style={[styles.badge, { width: ui.fs(36), height: ui.fs(36) }]}>
-          <Txt ui={ui} variant="h3">{goal.kind === "max" ? "≤" : "≥"}</Txt>
+          <Txt ui={ui} variant="h3" serif>{goal.kind === "max" ? "≤" : "≥"}</Txt>
         </View>
         <Txt ui={ui} variant="label">{title}</Txt>
       </View>
@@ -51,10 +51,10 @@ function MealDay({ ui, times }: { ui: PatientUi; times: MealTime[] }) {
   const sorted = [...times].sort((a, b) => a.time.localeCompare(b.time));
   return (
     <Card>
-      <Txt ui={ui} variant="h3">{tc(ui.locale, "c.goals.meal-times")}</Txt>
+      <Txt ui={ui} variant="h3" serif>{tc(ui.locale, "c.goals.meal-times")}</Txt>
       {sorted.map((m, i) => (
         <View key={m.slot} style={[row(ui), styles.step]} accessible accessibilityLabel={`${tc(ui.locale, `c.meal.${m.slot}`)} : ${m.time}`}>
-          <Txt ui={ui} variant="h3" style={{ minWidth: ui.fs(64), fontVariant: ["tabular-nums"] }}>{m.time}</Txt>
+          <Txt ui={ui} variant="h3" serif style={{ minWidth: ui.fs(64), fontVariant: ["tabular-nums"] }}>{m.time}</Txt>
           <View style={styles.rail}>
             <View style={styles.dot} />
             {i < sorted.length - 1 && <View style={styles.line} />}
@@ -89,21 +89,21 @@ export function GoalsScreen({ ctx, api }: PatientScreenProps) {
       {data && !empty && (
         <>
           <Card tone="primary">
-            <Txt ui={ui} variant="h2" tone="onPrimary">{tc(locale, "c.goals.plan-title")}</Txt>
+            <Txt ui={ui} variant="h2" serif tone="onPrimary">{tc(locale, "c.goals.plan-title")}</Txt>
             {data.updatedAt && <Txt ui={ui} tone="onPrimary">{tc(locale, "c.goals.updated", { date: formatDay(dayOf(data.updatedAt), locale) })}</Txt>}
             {summary !== "" && <Txt ui={ui} variant="label" tone="onPrimary">{summary}</Txt>}
           </Card>
 
           {limits.length > 0 && (
             <>
-              <Txt ui={ui} variant="h3">{tc(locale, "c.goals.limits")}</Txt>
+              <Txt ui={ui} variant="h3" serif>{tc(locale, "c.goals.limits")}</Txt>
               <Wrap ui={ui}>{limits.map((g) => <LimitTile key={g.id} ui={ui} goal={g} />)}</Wrap>
             </>
           )}
 
           {data.remarks && (
             <Card tone="accent">
-              <Txt ui={ui} variant="h3">{tc(locale, "c.goals.remarks")}</Txt>
+              <Txt ui={ui} variant="h3" serif>{tc(locale, "c.goals.remarks")}</Txt>
               <Txt ui={ui}>{`« ${data.remarks} »`}</Txt>
               {data.updatedAt && <Txt ui={ui} variant="small" tone="inkSoft">{`— ${tc(locale, "c.goals.updated", { date: formatDay(dayOf(data.updatedAt), locale) })}`}</Txt>}
             </Card>
@@ -111,7 +111,7 @@ export function GoalsScreen({ ctx, api }: PatientScreenProps) {
 
           {advice.length > 0 && (
             <Card>
-              <Txt ui={ui} variant="h3">{tc(locale, "c.goals.advice")}</Txt>
+              <Txt ui={ui} variant="h3" serif>{tc(locale, "c.goals.advice")}</Txt>
               {advice.map((g) => (
                 <View key={g.id} style={[row(ui), styles.advice]}>
                   <Tag ui={ui} text={tc(locale, `c.goals.${g.kind}`)} />

@@ -2,9 +2,22 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
-import { DotRing, Icon, Page, Rings, Tag, Txt, patientUi, type IconName } from "@hk/ui/native";
+import { CapsulesArt, DotRing, Icon, Page, PlateArt, PulseArt, Rings, Tag, Txt, patientUi, type IconName } from "@hk/ui/native";
 import { homeSections, type HomeTile } from "../lib/home";
 import { zones } from "../zones";
+
+const ART = 124;
+
+/** The picture in a zone's banner: a heartbeat trace for follow-up, capsules for treatment, a plate for lifestyle. */
+function ZoneArt({ zone, side }: { zone: "a" | "b" | "c"; side: "left" | "right" }) {
+  const props = { color: color.accent, soft: "rgba(255,255,255,0.10)", size: ART, side, opacity: 0.8 };
+  // Top corner, above the title: the title keeps the card's full width.
+  return (
+    <View style={{ position: "absolute", top: space.xs, [side]: space.lg, width: ART, height: ART }} pointerEvents="none">
+      {zone === "a" ? <PulseArt {...props} /> : zone === "b" ? <CapsulesArt {...props} /> : <PlateArt {...props} />}
+    </View>
+  );
+}
 
 export const ZONE_ICON: Record<"a" | "b" | "c", IconName> = { a: "pulse", b: "capsule", c: "leaf" };
 
@@ -21,16 +34,17 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
 
   return (
     <Page>
-      <View style={[styles.head, { flexDirection: row }]}>
-        <Rings color={color.primary} size={200} corner="topRight" opacity={0.1} />
-        <DotRing done={ready} total={modules.length} size={76} dots={16} on={color.primary} off={color.line}>
+      <View style={[styles.head, { alignItems: ui.rtl ? "flex-end" : "flex-start" }]}>
+        <ZoneArt zone={zone} side={ui.rtl ? "left" : "right"} />
+        <Rings color={color.surface} size={130} corner={ui.rtl ? "bottomRight" : "bottomLeft"} opacity={0.07} />
+        <DotRing done={ready} total={modules.length} size={76} dots={16} on={color.accent} off="rgba(255,255,255,0.2)">
           <View style={styles.badge}>
             <Icon name={ZONE_ICON[zone]} color={color.primary} size={24} />
           </View>
         </DotRing>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt ui={ui} variant="h1">{t(locale, `home.zone.${zone}`)}</Txt>
-          <Txt ui={ui} tone="muted">{t(locale, `zone.intro.${zone}`)}</Txt>
+        <View style={{ gap: 2, alignSelf: "stretch" }}>
+          <Txt ui={ui} variant="display" tone="onPrimary" serif>{t(locale, `home.zone.${zone}`)}</Txt>
+          <Txt ui={ui} tone="onPrimary" style={{ opacity: 0.85 }}>{t(locale, `zone.intro.${zone}`)}</Txt>
         </View>
       </View>
 
@@ -81,7 +95,7 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
 }
 
 const styles = StyleSheet.create({
-  head: { alignItems: "center", gap: space.sm, marginBottom: space.xs, padding: space.md, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
+  head: { alignItems: "center", gap: space.sm, marginBottom: space.xs, padding: space.lg, paddingTop: space.lg, paddingBottom: space.xl, borderRadius: radius.sheet + 4, backgroundColor: color.primary, overflow: "hidden" },
   badge: { width: 52, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
   grid: { flexWrap: "wrap", justifyContent: "space-between", rowGap: space.sm },
   card: { justifyContent: "space-between", gap: space.sm, padding: space.md, overflow: "hidden", borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },

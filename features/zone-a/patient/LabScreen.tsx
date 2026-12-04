@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
 import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { LAB_FIELDS, type LabField, type LabResult } from "../ra.js";
 import type { LabScanResult, ScannedValue } from "../labScanTypes.js";
@@ -104,8 +105,7 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
 
   return (
     <View style={{ gap: 8 }}>
-      <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.labs.title")}</Text>
-      <Text style={[styles.muted, dir]}>{ta(locale, "a.labs.intro")}</Text>
+      <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.labs.title")} sub={ta(locale, "a.labs.intro")} art="pulse" />
 
       <Pressable accessibilityRole="button" disabled={reading} onPress={attach} style={[styles.chip, touch, { alignSelf: rtl ? "flex-end" : "flex-start" }, reading && styles.disabled]}>
         <Text style={[font, { color: color.primary }]}>{reading ? ta(locale, "a.labs.reading") : ta(locale, "a.labs.attach")}</Text>

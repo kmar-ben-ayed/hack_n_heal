@@ -39,7 +39,7 @@ const active = (m: Medication, day: string) => m.startDate <= day && (!m.endDate
 const timesOn = (m: Medication, day: string): string[] =>
   m.schedule.kind === "daily" ? [...m.schedule.times].sort() : m.schedule.weekday === weekdayOf(day) ? [m.schedule.time] : [];
 
-/** The latest answer per drug and intake (the journal is append-only: a later answer replaces an earlier one). */
+/** The answer per drug and intake. The API takes one answer per intake; were there several, the last counts. */
 export function latestRecords(records: readonly RecordEntry[]): Map<string, RecordEntry> {
   const byKey = new Map<string, RecordEntry>();
   for (const r of [...records].sort((a, b) => a.at.localeCompare(b.at))) byKey.set(`${r.record.medicationId}|${r.record.slot}`, r);
@@ -87,12 +87,13 @@ export function adherence(versions: readonly PlanVersion[], records: Map<string,
   for (let day = fromDay; day <= today; day = addDays(day, 1)) doses.push(...dosesOn(versions, records, day).filter((d) => Date.parse(d.at) <= now.getTime()));
   const lines = new Map<string, AdherenceLine>();
   for (const d of doses) {
-    const l = lines.get(d.medicationId) ?? { medicationId: d.medicationId, name: d.name, dose: d.dose, planned: 0, taken: 0, notTaken: 0, unrecorded: 0 };
+    const l = lines.get(d.medicationId) ?? { medicationId: d.medicationId, name: d.name, dose: d.dose, planned: 0, taken: 0, notTaken: 0, unsure: 0, unrecorded: 0 };
     l.name = d.name;
     l.dose = d.dose;
     l.planned++;
     if (d.status === "taken") l.taken++;
     else if (d.status === "not-taken") l.notTaken++;
+    else if (d.status === "unsure") l.unsure++;
     else l.unrecorded++;
     lines.set(d.medicationId, l);
   }
