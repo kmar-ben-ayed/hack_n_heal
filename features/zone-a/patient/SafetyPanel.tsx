@@ -21,7 +21,7 @@ export function SafetyPanel({ kind, locale, theme, rtl }: { kind: "crisis" | 2 |
   const title = kind === "crisis" ? ta(locale, "a.crisis.title") : kind === 3 ? ta(locale, "a.safety.level3.title") : ta(locale, "a.safety.level2.title");
   const body = kind === "crisis" ? ta(locale, "a.crisis.body") : kind === 3 ? ta(locale, "a.safety.level3.body") : ta(locale, "a.safety.level2.body");
   return (
-    <View accessibilityRole="alert" style={{ backgroundColor: c.bg, borderColor: c.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
+    <View accessibilityRole="alert" style={{ backgroundColor: c.bg, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 }}>
       <Text style={[font, { fontWeight: "700", color: c.text }, dir]}>{title}</Text>
       <Text style={[font, { color: c.text }, dir]}>{body}</Text>
       {urgent && (

@@ -1,6 +1,6 @@
 ---
 name: HackNHeal
-status: chosen (palette A, font pair 1). Source of truth for every value: core/ui/src/tokens.ts
+status: chosen (palette E, font pair 1). Source of truth for every value: core/ui/src/tokens.ts
 # Switch palette or fonts by changing ACTIVE_PALETTE / ACTIVE_FONTS in core/ui/src/tokens.ts.
 # All four palettes (A-D) and font pairs (1-4) from the design brief live there and pass the
 # WCAG tests in core/ui/tests/tokens.test.ts.
@@ -48,6 +48,10 @@ Visual system for the patient app (Expo / React Native, mobile first) and the cl
 this file is about how screens look.
 
 ## Status: chosen
+
+Since 2026-12-04 the active palette is **E · Sauge et menthe** (soft sage page, deep forest green,
+mint fills), with rounder corners (cards 20 px, controls 12 px), after Marwen's reference boards.
+The front matter above still lists palette A's values; `core/ui/src/tokens.ts` is the source of truth.
 
 Palette **A · Jasmin et olive** and font pair **1 · IBM Plex Sans + Plex Sans Arabic** were picked
 on 2026-12-01 (proposed by Claude while Kmar had not chosen; switchable in one line).

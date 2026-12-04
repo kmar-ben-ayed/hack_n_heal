@@ -4,7 +4,7 @@ import type { ModuleId } from "@hk/contracts";
 import type { PatientQuestion, TemplateId, ZoneAlert } from "../contracts.js";
 import type { MetricInfo } from "../thresholds.js";
 import { subscribeLive } from "../liveShared.js";
-import { AlertBanner } from "./AlertBanner.js";
+import { AlertBanner, HandledAlerts } from "./AlertBanner.js";
 import { AnalysisPanel } from "./AnalysisPanel.js";
 import { DailyCheckinFollowUp, makeFollowUpPage, RaFlareFollowUp, RaHaqFollowUp, RaWeeklyFollowUp, SymptomReportFollowUp } from "./FollowUpPage.js";
 import { GlucosePage } from "./GlucosePage.js";
@@ -12,7 +12,7 @@ import { SynthesisPage } from "./OverviewPage.js";
 import { PatientQuestionsPage } from "./PatientQuestionsPage.js";
 import { LabsPage, RaSetupPage } from "./RaPages.js";
 
-type SectionId = "synthese" | "analyse" | "questionnaires" | "bilans" | "glycemies" | "questions";
+type SectionId = "synthese" | "analyse" | "questionnaires" | "bilans" | "glycemies" | "questions" | "alertes";
 interface Section {
   id: SectionId;
   label: string;
@@ -50,6 +50,7 @@ const ICONS = {
   bilans: "M9 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L15 9V3M8 3h8M7 14h10",
   glycemies: "M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11Z",
   questions: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z",
+  alertes: "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01",
 } as const;
 
 /** The open section lives in the address (#zone-a=analyse), so the back button and a shared link land on it. */
@@ -77,10 +78,11 @@ function Workspace(props: ClinicPageProps) {
   const on = (m: ModuleId) => modules.split(",").includes(m);
   const [weekly, setWeekly] = useState<WeeklyOffered[]>([]);
   const [openAlerts, setOpenAlerts] = useState(0);
+  const [handledAlerts, setHandledAlerts] = useState(0);
   const [openQuestions, setOpenQuestions] = useState(0);
 
   const loadCounts = useCallback(() => {
-    api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then((a) => setOpenAlerts(a.filter((x) => !x.acknowledgedAt).length), () => undefined);
+    api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then((a) => (setOpenAlerts(a.filter((x) => !x.acknowledgedAt).length), setHandledAlerts(a.filter((x) => x.acknowledgedAt).length)), () => undefined);
     if (on("a.doctor-question"))
       api.get<PatientQuestion[]>(`/zone-a/patients/${pid}/patient-questions`).then((q) => setOpenQuestions(q.filter((x) => !x.answeredAt).length), () => undefined);
   }, [api, pid, modules]);
@@ -126,6 +128,9 @@ function Workspace(props: ClinicPageProps) {
     ...(has(props, "a.glucose-postprandial") ? [{ id: "glycemies" as const, label: "Glycémies", hint: "Après les repas", icon: <Icon d={ICONS.glycemies} />, render: () => <GlucosePage {...props} /> }] : []),
     ...(has(props, "a.doctor-question")
       ? [{ id: "questions" as const, label: "Questions du patient", hint: "À lire et répondre", icon: <Icon d={ICONS.questions} />, count: openQuestions, render: () => <PatientQuestionsPage {...props} /> }]
+      : []),
+    ...(handledAlerts > 0
+      ? [{ id: "alertes" as const, label: "Alertes traitées", hint: `${handledAlerts} prise(s) en charge`, icon: <Icon d={ICONS.alertes} />, render: () => <HandledAlerts {...props} /> }]
       : []),
   ];
 
@@ -216,7 +221,8 @@ const CSS = `
 .za-nav { position: sticky; top: var(--s-lg); display: flex; flex-direction: column; gap: 2px; padding: var(--s-xs); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-card); }
 .za-nav-item { display: flex; align-items: center; gap: var(--s-sm); width: 100%; min-height: 52px; padding: 8px var(--s-sm); border: 0; border-radius: var(--r-control); background: none; font: inherit; color: var(--c-ink-soft); text-align: left; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .za-nav-item:hover { background: var(--c-surface-sunken); color: var(--c-ink); }
-.za-nav-item[aria-current="page"] { background: var(--c-primary-soft); color: var(--c-primary); }
+.za-nav-item[aria-current="page"] { background: var(--c-primary); color: var(--c-on-primary); }
+.za-nav-item[aria-current="page"] .za-nav-hint { color: var(--c-on-primary); opacity: 0.8; }
 .za-nav-item[aria-current="page"] .za-nav-label { font-weight: 600; }
 .za-nav-icon { display: inline-flex; flex: none; }
 .za-nav-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -234,8 +240,69 @@ const CSS = `
 .za-body h4 { font-size: 15px; margin-top: var(--s-md); }
 .za-body ul { padding-left: 1.2em; margin: 4px 0; }
 .za-body li + li { margin-top: 2px; }
-.za-body details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
-.za-body details[open] > summary { margin-bottom: var(--s-xs); }
+/* Openable blocks: a bordered row with a turning chevron, not the bare browser arrow. */
+.za-body details { border: 1px solid var(--c-line); border-radius: var(--r-control); background: var(--c-surface); }
+.za-body details > summary { list-style: none; display: flex; align-items: center; gap: var(--s-sm); min-height: 44px; padding: 8px var(--s-md); cursor: pointer; font-weight: 600; border-radius: var(--r-control); transition: background-color 150ms ease; }
+.za-body details > summary::-webkit-details-marker { display: none; }
+.za-body details > summary::after { content: ""; margin-left: auto; flex: none; width: 16px; height: 16px; background: currentColor; color: var(--c-muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; transition: transform 150ms ease; }
+.za-body details > summary:hover { background: var(--c-surface-sunken); }
+.za-body details[open] > summary { border-bottom: 1px solid var(--c-line); border-radius: var(--r-control) var(--r-control) 0 0; }
+.za-body details[open] > summary::after { transform: rotate(180deg); }
+.za-body details > :not(summary) { margin-left: var(--s-md); margin-right: var(--s-md); }
+.za-body details > :last-child:not(summary) { margin-bottom: var(--s-sm); }
+/* "Sources" pill: says what opens and how many; the panel opens on its own line under it. */
+.za-disc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.za-disc { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--c-line-strong); border-radius: var(--r-pill); background: var(--c-surface); color: var(--c-ink-soft); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
+.za-disc:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.za-disc[aria-expanded="true"] { background: var(--c-primary-soft); border-color: var(--c-primary-soft); color: var(--c-primary); }
+.za-disc:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.za-disc-count { min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); background: var(--c-surface-sunken); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.za-disc[aria-expanded="true"] .za-disc-count { background: var(--c-surface); }
+.za-disc-chev { transition: transform 150ms ease; }
+.za-disc[aria-expanded="true"] .za-disc-chev { transform: rotate(180deg); }
+.za-disc-panel { flex-basis: 100%; padding: 8px var(--s-sm); border-left: 3px solid var(--c-primary); border-radius: 0 var(--r-control) var(--r-control) 0; background: var(--c-surface); font-size: 13.5px; color: var(--c-ink-soft); animation: za-in 150ms ease-out; }
+.za-disc-panel ul { margin: 0 !important; }
+@keyframes za-in { from { opacity: 0; transform: translateY(-4px); } }
+/* AI highlights: a badge says it is AI, one line per point, sources on demand. */
+.za-ai { padding: var(--s-sm) var(--s-md); border-radius: var(--r-control); background: var(--c-surface-sunken); }
+.za-ai-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px !important; }
+.za-ai-badge { padding: 1px 8px; border-radius: var(--r-pill); background: var(--c-primary); color: var(--c-on-primary); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; }
+.za-ai-note { font-size: 12.5px; color: var(--c-muted); }
+.za-ai-points { list-style: none; padding: 0 !important; margin: 0 !important; display: flex; flex-direction: column; }
+.za-ai-points > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-sm); padding: 8px 0; margin: 0 !important; }
+.za-ai-points > li + li { border-top: 1px solid var(--c-line); }
+.za-ai-text { flex: 1 1 260px; min-width: 0; }
+/* Synthèse with the appointments calendar beside it */
+.za-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s-md); align-items: start; }
+.za-cal-card { position: sticky; top: var(--s-lg); padding: var(--s-md) !important; }
+.za-cal { display: flex; flex-direction: column; gap: var(--s-sm); }
+.za-cal-next { display: flex; flex-direction: column; gap: 2px; padding: var(--s-sm); border-radius: var(--r-control); background: var(--c-primary-soft); }
+.za-cal-next strong { color: var(--c-primary); font-size: 16px; text-transform: capitalize; }
+.za-cal-next .muted { font-size: 13px; }
+.za-cal-eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-primary); }
+.za-cal-head { display: flex; align-items: center; justify-content: space-between; }
+.za-cal-title { font-size: 15px; text-transform: capitalize; }
+.za-cal-nav { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--c-line); border-radius: var(--r-pill); background: var(--c-surface); color: var(--c-ink-soft); cursor: pointer; }
+.za-cal-nav:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.za-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.za-cal-wd { text-align: center; font-size: 11.5px; font-weight: 600; color: var(--c-muted); padding: 4px 0; }
+.za-cal-day { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--c-ink); cursor: pointer; transition: background-color 120ms ease; }
+.za-cal-day:hover { background: var(--c-surface-sunken); }
+.za-cal-day[data-today] { box-shadow: inset 0 0 0 1.5px var(--c-line-strong); font-weight: 600; }
+.za-cal-day[data-last] { background: var(--c-ink-soft); color: var(--c-surface); font-weight: 600; }
+.za-cal-day[data-next] { background: var(--c-primary); color: var(--c-on-primary); font-weight: 600; }
+.za-cal-day[aria-pressed="true"] { outline: 2px solid var(--c-primary); outline-offset: 1px; }
+.za-cal-dot { position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--c-primary); }
+.za-cal-day[data-last] .za-cal-dot, .za-cal-day[data-next] .za-cal-dot { background: currentColor; }
+.za-cal-act { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: var(--s-sm); border: 1px solid var(--c-line); border-radius: var(--r-control); animation: za-in 150ms ease-out; }
+.za-cal-act strong { font-size: 14px; text-transform: capitalize; }
+.za-cal-legend { list-style: none; padding: 0 !important; margin: 0 !important; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--c-muted); }
+.za-cal-legend li { display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; }
+.za-key { width: 10px; height: 10px; border-radius: 50%; }
+.za-key-last { background: var(--c-ink-soft); }
+.za-key-next { background: var(--c-primary); }
+.za-key-dot { width: 6px; height: 6px; background: var(--c-primary); }
+@media (max-width: 1279px) { .za-split { grid-template-columns: 1fr; } .za-cal-card { position: static; order: -1; } }
 .za-body table { margin-top: var(--s-xs); }
 .za-body table td:first-child, .za-body table th:first-child { min-width: 180px; }
 .za-body table th { white-space: normal; }
@@ -284,6 +351,12 @@ const CSS = `
 .za-qa dt { color: var(--c-ink-soft); }
 .za-qa dd { margin: 0; font-weight: 600; }
 .za-origin { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500; background: var(--c-primary-soft); color: var(--c-primary); vertical-align: 1px; }
+/* Handled alerts */
+.za-alog { list-style: none; padding: 0 !important; margin: 0 !important; display: flex; flex-direction: column; gap: var(--s-xs); }
+.za-alog li { display: flex; gap: var(--s-md); align-items: flex-start; padding: 12px var(--s-md); margin: 0 !important; border: 1px solid var(--c-line); border-radius: var(--r-control); background: var(--c-surface); }
+.za-alog-level { flex: none; padding: 2px 10px; border: 1px solid; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; }
+.za-alog-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.za-alog-body .muted { font-size: 13px; }
 /* Doctor's own questions */
 .za-questions { display: flex; flex-direction: column; gap: var(--s-md); }
 .za-qlist { list-style: none; padding: 0 !important; margin: 0 !important; border: 1px solid var(--c-line); border-radius: var(--r-control); }
@@ -304,5 +377,8 @@ const CSS = `
   .za-nav-item { width: auto; flex: none; min-height: 44px; }
   .za-nav-hint { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .za-nav-item, .za-tab, .za-entry-head, .za-chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .za-nav-item, .za-tab, .za-entry-head, .za-chev, .za-disc, .za-disc-chev, .za-cal-day, .za-body details > summary, .za-body details > summary::after { transition: none; }
+  .za-disc-panel, .za-cal-act { animation: none; }
+}
 `;

@@ -62,7 +62,7 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
       <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.doctor-question.title")}</Text>
 
       {crisis && (
-        <View accessibilityRole="alert" style={{ backgroundColor: color.dangerSoft, borderColor: color.danger, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
+        <View accessibilityRole="alert" style={{ backgroundColor: color.dangerSoft, borderColor: color.danger, borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 }}>
           <Text style={[font, { fontWeight: "700", color: color.danger }, dir]}>{ta(locale, "a.crisis.title")}</Text>
           <Text style={[font, { color: color.danger }, dir]}>{ta(locale, "a.crisis.body")}</Text>
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: color.danger, marginTop: 4 }]}>
@@ -92,7 +92,7 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
       <Text style={[font, { fontWeight: "700", marginTop: 12 }, dir]}>{ta(locale, "a.doctor-question.mine")}</Text>
       {items?.length === 0 && <Text style={[styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>}
       {items?.map((q) => (
-        <View key={q.entryId} style={{ padding: 12, borderRadius: 10, backgroundColor: color.surfaceSunken, gap: 4 }}>
+        <View key={q.entryId} style={{ padding: 12, borderRadius: 16, backgroundColor: color.surfaceSunken, gap: 4 }}>
           <Text style={[styles.muted, dir]}>{when(q.askedAt)}</Text>
           <Text style={[font, dir]}>{q.text}</Text>
           {!q.answeredAt && <Text style={[styles.muted, dir]}>{ta(locale, "a.doctor-question.waiting")}</Text>}

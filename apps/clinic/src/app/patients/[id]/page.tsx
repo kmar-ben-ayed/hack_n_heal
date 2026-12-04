@@ -85,6 +85,7 @@ export default function PatientPage() {
     <>
       <BackLink />
       <div className="identity">
+        <span className="avatar" aria-hidden="true">{patient.displayName.slice(0, 1).toUpperCase()}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1>{patient.displayName}</h1>
           <div className="meta">

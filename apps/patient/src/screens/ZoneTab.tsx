@@ -1,0 +1,92 @@
+import { Pressable, StyleSheet, View } from "react-native";
+import type { PatientWithModules } from "@hk/contracts";
+import { MODULE_LABELS, t } from "@hk/i18n";
+import { color, radius, space } from "@hk/ui";
+import { DotRing, Icon, Page, Rings, Tag, Txt, patientUi, type IconName } from "@hk/ui/native";
+import { homeSections } from "../lib/home";
+import { zones } from "../zones";
+
+export const ZONE_ICON: Record<"a" | "b" | "c", IconName> = { a: "pulse", b: "capsule", c: "leaf" };
+
+/** One zone's tab: its title, one line on what it is for, and a large card per module the doctor switched on. */
+export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: "a" | "b" | "c"; onOpen: (path: string) => void }) {
+  const { locale, ageBand } = ctx.patient;
+  const ui = patientUi(locale, ageBand);
+  const modules = homeSections(zones, ctx.enabledModules).find((s) => s.zone === zone)?.modules ?? [];
+  const row = ui.rtl ? "row-reverse" : "row";
+  const twoColumns = ui.fontScale < 1.2;
+  const ready = modules.filter((m) => m.path).length;
+
+  return (
+    <Page>
+      <View style={[styles.head, { flexDirection: row }]}>
+        <Rings color={color.primary} size={200} corner="topRight" opacity={0.1} />
+        <DotRing done={ready} total={modules.length} size={76} dots={16} on={color.primary} off={color.line}>
+          <View style={styles.badge}>
+            <Icon name={ZONE_ICON[zone]} color={color.primary} size={24} />
+          </View>
+        </DotRing>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt ui={ui} variant="h1">{t(locale, `home.zone.${zone}`)}</Txt>
+          <Txt ui={ui} tone="muted">{t(locale, `zone.intro.${zone}`)}</Txt>
+        </View>
+      </View>
+
+      {modules.length === 0 ? (
+        <View style={styles.empty}>
+          <Txt ui={ui} tone="inkSoft" center>{t(locale, "zone.empty")}</Txt>
+        </View>
+      ) : (
+        <View style={[styles.grid, { flexDirection: row }]} accessibilityRole="list">
+          {modules.map((m, i) => (
+            <Pressable
+              key={m.moduleId}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !m.path }}
+              accessibilityHint={m.path ? undefined : t(locale, "home.soon")}
+              disabled={!m.path}
+              onPress={() => m.path && onOpen(m.path)}
+              style={({ pressed }) => [
+                styles.card,
+                { width: twoColumns ? "48%" : "100%", minHeight: ui.minTouch * 2.6 },
+                i === 0 && m.path && styles.cardLead,
+                !m.path && styles.cardOff,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              {i === 0 && m.path && <Rings color={color.accent} size={150} corner="bottomRight" opacity={0.25} />}
+              <View style={[styles.cardIcon, i === 0 && m.path && { backgroundColor: color.accent }]}>
+                <Icon name={ZONE_ICON[zone]} color={color.primary} />
+              </View>
+              <Txt ui={ui} variant="label" tone={i === 0 && m.path ? "onPrimary" : m.path ? "ink" : "inkSoft"}>
+                {MODULE_LABELS[locale][m.moduleId]}
+              </Txt>
+              <View style={[styles.foot, { flexDirection: row }]}>
+                {m.path ? (
+                  <View style={[styles.go, i === 0 && { backgroundColor: color.surface }]}>
+                    <Icon name={ui.rtl ? "back" : "next"} color={color.primary} size={18} />
+                  </View>
+                ) : (
+                  <Tag ui={ui} text={t(locale, "home.soon")} />
+                )}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Page>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { alignItems: "center", gap: space.sm, marginBottom: space.xs, padding: space.md, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
+  badge: { width: 52, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
+  grid: { flexWrap: "wrap", justifyContent: "space-between", rowGap: space.sm },
+  card: { justifyContent: "space-between", gap: space.sm, padding: space.md, overflow: "hidden", borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
+  cardLead: { backgroundColor: color.primary, borderColor: color.primary },
+  cardOff: { backgroundColor: color.surfaceSunken, borderColor: color.surfaceSunken },
+  cardIcon: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
+  foot: { justifyContent: "flex-end" },
+  go: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.primarySoft },
+  empty: { padding: space.xl, borderRadius: radius.sheet, backgroundColor: color.surfaceSunken },
+});

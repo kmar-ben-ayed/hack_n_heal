@@ -59,6 +59,8 @@ a:hover { color: var(--c-primary-hover); }
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--s-sm); }
 .content { min-width: 0; padding: var(--s-xl) var(--s-xxl) var(--s-xxxl); }
 .content-inner { max-width: 1120px; margin: 0 auto; }
+/* The patient page uses the whole width: menu, synthèse and calendar side by side. */
+.content-inner:has(.ptabs) { max-width: 1680px; }
 
 /* Tablet and phone: the sidebar becomes a top bar; nav stays visible (two destinations only). */
 @media (max-width: 1023px) {
@@ -246,20 +248,22 @@ legend + * { margin-top: 6px; }
 /* ---------- Patient header ------------------------------------------------------------ */
 .identity { display: flex; gap: var(--s-md); align-items: center; flex-wrap: wrap; margin-bottom: var(--s-lg); }
 .identity h1 { font-size: 32px; }
+.identity .avatar { flex: none; width: 64px; height: 64px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; background: var(--c-accent-soft); color: var(--c-primary); font-family: var(--f-heading); font-size: 26px; font-weight: 600; border: 3px solid var(--c-surface); }
 .identity .meta { display: flex; gap: 6px var(--s-xs); flex-wrap: wrap; align-items: center; margin-top: var(--s-xs); color: var(--c-muted); }
 
 /* ---------- Patient page: one section open at a time ----------------------------------- */
-.ptabs { display: flex; gap: var(--s-xxs); border-bottom: 1px solid var(--c-line); margin-bottom: var(--s-lg); overflow-x: auto; scrollbar-width: none; }
+/* Section tabs as one pill bar, like the patient app's tab bar: the open one is a dark pill. */
+.ptabs { display: flex; gap: 6px; padding: 6px; margin-bottom: var(--s-lg); overflow-x: auto; scrollbar-width: none; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-pill); }
 .ptabs::-webkit-scrollbar { display: none; }
 .ptab {
   display: inline-flex; align-items: center; gap: var(--s-xs); flex: none;
-  min-height: var(--touch-desktop); padding: 0 var(--s-md); margin-bottom: -1px;
+  min-height: var(--touch-desktop); padding: 0 var(--s-md);
   font: inherit; font-weight: 500; color: var(--c-ink-soft); background: none; cursor: pointer;
-  border: 0; border-bottom: 2px solid transparent; border-radius: var(--r-control) var(--r-control) 0 0;
+  border: 0; border-radius: var(--r-pill);
   transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
 }
 .ptab:hover { color: var(--c-ink); background: var(--c-surface-sunken); }
-.ptab[aria-current="page"] { color: var(--c-primary); border-bottom-color: var(--c-primary); font-weight: 600; }
+.ptab[aria-current="page"] { color: var(--c-on-primary); background: var(--c-primary); font-weight: 600; }
 .ptab-end { margin-left: auto; }
 .settings-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-md); align-items: start; }
 .settings-grid > .card + .card { margin-top: 0; }
@@ -271,7 +275,7 @@ legend + * { margin-top: 6px; }
   border: 0; border-radius: var(--r-control); background: none; transition: background-color 150ms ease, color 150ms ease;
 }
 .subnav-item:hover { background: var(--c-surface-sunken); color: var(--c-ink); }
-.subnav-item[aria-current="page"] { background: var(--c-primary-soft); color: var(--c-primary); font-weight: 600; }
+.subnav-item[aria-current="page"] { background: var(--c-primary); color: var(--c-on-primary); font-weight: 600; }
 .zone-page { min-width: 0; }
 .zone-page > * + * { margin-top: var(--s-md); }
 @media (max-width: 1023px) {

@@ -14,6 +14,7 @@ import {
   DoctorQuestionInput,
   FromCatalogInput,
   LastVisitInput,
+  NextVisitInput,
   SUMMARY_FORMAT,
   NextQuestionRequest,
   type DoctorSummary,
@@ -48,7 +49,7 @@ import { flareCard, flareExcerpt, jointEntries, RA_FLARE_RULE, RA_RED_FLAG_RULE,
 import { describeReadingFr } from "../glucose.js";
 import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS, type MetricInfo } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
-import { accessLog, alerts, doctorQuestions, patientVisits, photos, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
+import { accessLog, alerts, doctorQuestions, nextVisits, patientVisits, photos, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
 import { LAB_ENTRY_TYPE, LAB_MODULE, LabResultInput, RaSetup, type LabResult } from "../ra.js";
 import { scanLabReport, ScanInput, SCAN_MAX_BYTES } from "./labScan.js";
 
@@ -427,9 +428,15 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       return row ? row.lastVisitAt.toISOString() : null;
     }
 
+    async function nextVisit(patientId: string): Promise<string | null> {
+      const [row] = await s.db.select().from(nextVisits).where(eq(nextVisits.patientId, patientId));
+      return row ? row.nextVisitAt.toISOString() : null;
+    }
+
     /** Everything since the last appointment (or the last 30 days), summarized once per set of submissions. */
     async function overview(p: PatientWithModules): Promise<Overview> {
       const lastVisitAt = await lastVisit(p.patient.id);
+      const nextVisitAt = await nextVisit(p.patient.id);
       const since = lastVisitAt ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
       const entries = (await history(p.patient.id)).filter((h) => h.submittedAt >= since);
       const glucose = (await glucoseReadings(p.patient.id)).filter((g) => g.measuredAt >= since);
@@ -438,8 +445,8 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         return extra.length ? { ...sum, points: [...sum.points, ...extra], entryIds: [...sum.entryIds, ...glucose.map((g) => g.entryId)] } : sum;
       };
       if (!entries.length) {
-        if (!glucose.length) return { lastVisitAt, since, count: 0, summary: null };
-        return { lastVisitAt, since, count: glucose.length, summary: withGlucose({ kind: "facts", points: [], entryIds: [], generatedAt: now().toISOString(), dropped: 0 }) };
+        if (!glucose.length) return { lastVisitAt, nextVisitAt, since, count: 0, summary: null };
+        return { lastVisitAt, nextVisitAt, since, count: glucose.length, summary: withGlucose({ kind: "facts", points: [], entryIds: [], generatedAt: now().toISOString(), dropped: 0 }) };
       }
       const key = hashKey({ ids: entries.map((e) => e.entryId), since, model: summarizer?.model ?? null });
       let summary = overviewCache.get(key);
@@ -452,7 +459,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         summary = await running;
         overviewCache.set(key, summary);
       }
-      return { lastVisitAt, since, count: entries.length + glucose.length, summary: withGlucose(summary) };
+      return { lastVisitAt, nextVisitAt, since, count: entries.length + glucose.length, summary: withGlucose(summary) };
     }
 
     /** The calling patient, if this questionnaire is switched on for them. */
@@ -642,6 +649,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     });
 
     app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
+
+    /** The next appointment the doctor planned, for the patient's home. */
+    app.get("/next-visit", patientOnly, async (req) => ({ nextVisitAt: await nextVisit((await s.currentPatient(req))!.patient.id) }));
 
     // ---------------------------------------------------------------- "Question pour mon médecin"
 
@@ -940,6 +950,24 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       await s.db.insert(patientVisits).values(values).onConflictDoUpdate({ target: patientVisits.patientId, set: { lastVisitAt: values.lastVisitAt, updatedAt: values.updatedAt } });
       live.publish(p.patient.id, { type: "visit", data: {} });
       return { lastVisitAt: values.lastVisitAt.toISOString() };
+    });
+
+    /** The doctor plans the next appointment (today or later), or clears it with null. */
+    app.put("/patients/:patientId/next-visit", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const { at } = NextVisitInput.parse(req.body);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      if (at === null) {
+        await s.db.delete(nextVisits).where(eq(nextVisits.patientId, p.patient.id));
+      } else {
+        // A day of margin: a date picked "today" at midnight in Tunis is still accepted.
+        if (new Date(at).getTime() < now().getTime() - 86_400_000) return reply.code(400).send({ error: "invalid-request", detail: "the next appointment cannot be in the past" });
+        const values = { patientId: p.patient.id, nextVisitAt: new Date(at), updatedAt: now() };
+        await s.db.insert(nextVisits).values(values).onConflictDoUpdate({ target: nextVisits.patientId, set: { nextVisitAt: values.nextVisitAt, updatedAt: values.updatedAt } });
+      }
+      live.publish(p.patient.id, { type: "visit", data: {} });
+      return { nextVisitAt: at };
     });
 
     /** The doctor views a photo the patient sent with a questionnaire. Each view is written to the access log. */

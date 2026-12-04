@@ -612,6 +612,8 @@ export const SummaryOutput = z.object({
 /** The overview the doctor sees: everything since the last appointment. */
 export const Overview = z.object({
   lastVisitAt: z.string().datetime().nullable(),
+  /** The next appointment the doctor planned, if any. */
+  nextVisitAt: z.string().datetime().nullable(),
   /** Start of the period covered: the last appointment, or 30 days back when none is set. */
   since: z.string().datetime(),
   count: z.number().int(),
@@ -620,6 +622,8 @@ export const Overview = z.object({
 export type Overview = z.infer<typeof Overview>;
 
 export const LastVisitInput = z.object({ at: z.string().datetime() });
+/** The next appointment; null clears it. */
+export const NextVisitInput = z.object({ at: z.string().datetime().nullable() });
 
 /** An alert shown to the doctor (level from core/safety). */
 export const ZoneAlert = z.object({

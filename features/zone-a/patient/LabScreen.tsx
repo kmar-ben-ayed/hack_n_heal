@@ -113,7 +113,7 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
       <Text style={[styles.muted, dir]}>{ta(locale, "a.labs.privacy")}</Text>
       {scanNotice && <Text style={[{ color: color.danger }, dir]}>{ta(locale, `a.labs.scan.${scanNotice}`)}</Text>}
       {fromDocument && (
-        <View style={{ padding: 10, borderRadius: 8, backgroundColor: color.warningSoft }}>
+        <View style={{ padding: 10, borderRadius: 16, backgroundColor: color.warningSoft }}>
           <Text style={[font, dir]}>{ta(locale, "a.labs.check")}</Text>
         </View>
       )}

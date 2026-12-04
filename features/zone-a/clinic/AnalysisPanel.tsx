@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Disclosure } from "./Disclosure.js";
 import { color, type ZoneApi } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { subscribeLive } from "../liveShared.js";
@@ -134,13 +135,14 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
             <p style={{ margin: "4px 0" }}><strong>{it.hypothesis_fr}</strong></p>
             {it.rationale_fr && <p style={{ margin: "4px 0" }}>{it.rationale_fr}</p>}
             {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>{it.missing_fr.startsWith("réponse manquante") ? "À vérifier, données manquantes :" : "Critère du cahier non rempli :"}</strong> {it.missing_fr}</p>}
-            <details>
-              <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
-              <ul className="muted">
-                {it.basis.map((b) => <li key={b}>{report.facts[b] ?? b}</li>)}
-                <li>Critères du cahier : {it.criteria_fr}</li>
-              </ul>
-            </details>
+            <div className="za-disc-row">
+              <Disclosure label="Sources" count={it.basis.length + 1}>
+                <ul>
+                  {it.basis.map((b) => <li key={b}>{report.facts[b] ?? b}</li>)}
+                  <li>Critères du cahier : {it.criteria_fr}</li>
+                </ul>
+              </Disclosure>
+            </div>
             {it.suggestions.length > 0 && (
               <>
                 <p style={{ margin: "6px 0 2px" }} className="muted">Suggestions du cahier :</p>
@@ -181,21 +183,23 @@ function GuideScores({ report }: { report: AnalysisReport }) {
                 <strong>{s.name_fr} : {num(s.value!)}</strong> ({s.band})
                 {s.previous !== null && `, précédent ${num(s.previous)} (${change(s.value!, s.previous)})`}
                 {s.relevantChange !== null && <span className="muted"> · variation pertinente selon le cahier : {num(s.relevantChange)}</span>}
-                <details>
-                  <summary className="muted" style={{ cursor: "pointer" }}>Calcul (pré-calculé par l'application, à confirmer)</summary>
-                  <ul className="muted">
-                    {s.inputs.map((i) => <li key={i.label_fr}>{i.label_fr} : {i.value}</li>)}
-                    <li>Lecture du cahier : {s.thresholds_fr}</li>
-                  </ul>
-                </details>
+                <div className="za-disc-row">
+                  <Disclosure label="Calcul (pré-calculé, à confirmer)" count={s.inputs.length}>
+                    <ul>
+                      {s.inputs.map((i) => <li key={i.label_fr}>{i.label_fr} : {i.value}</li>)}
+                      <li>Lecture du cahier : {s.thresholds_fr}</li>
+                    </ul>
+                  </Disclosure>
+                </div>
               </>
             ) : (
               <>
                 {s.name_fr} <span className="badge badge-warning" style={{ marginLeft: 6 }}>non calculable</span>
-                <details>
-                  <summary className="muted" style={{ cursor: "pointer", fontWeight: 400 }}>Ce qui manque</summary>
-                  <ul className="muted">{s.missing.map((m) => <li key={m}>{m}</li>)}</ul>
-                </details>
+                <div className="za-disc-row">
+                  <Disclosure label="Ce qui manque" count={s.missing.length}>
+                    <ul>{s.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                  </Disclosure>
+                </div>
               </>
             )}
           </li>

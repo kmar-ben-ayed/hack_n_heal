@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import type { Overview } from "../contracts.js";
 import { AnalysisPanel } from "./AnalysisPanel.js";
 import { ProgressPanel } from "./ProgressPanel.js";
 import { SummaryView } from "./SummaryView.js";
+import { dayKey, VisitCalendar } from "./VisitCalendar.js";
 import { subscribeLive } from "../liveShared.js";
 
-const toInputDate = (iso: string) => iso.slice(0, 10);
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("fr-TN", { day: "2-digit", month: "long", year: "numeric" });
 
 /**
@@ -20,14 +20,13 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
   const [dates, setDates] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [visitDate, setVisitDate] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
     api.get<Overview>(`/zone-a/patients/${pid}/overview`).then(
       (o) => {
         setData(o);
-        setVisitDate(o.lastVisitAt ? toInputDate(o.lastVisitAt) : "");
         setError(null);
         setLoading(false);
       },
@@ -43,38 +42,48 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
     });
   }, [api, pid, load]);
 
-  async function saveVisit(at: string) {
+  async function save(path: "last-visit" | "next-visit", at: string | null, refused: string) {
+    setBusy(true);
     try {
-      await api.put(`/zone-a/patients/${pid}/last-visit`, { at });
+      await api.put(`/zone-a/patients/${pid}/${path}`, { at });
+      setError(null);
       load();
     } catch {
-      setError("Date refusée (elle ne peut pas être dans le futur).");
+      setError(refused);
+    } finally {
+      setBusy(false);
     }
   }
+  const atMidnight = (key: string) => new Date(`${key}T00:00:00`).toISOString();
+  const activity = useMemo(() => new Set([...dates.values()].map((d) => dayKey(new Date(d)))), [dates]);
 
   return (
-    <div className="card">
-      <h2>Depuis le dernier rendez-vous</h2>
-      <p className="muted">
-        {data?.lastVisitAt ? `Dernier rendez-vous : ${longDate(data.lastVisitAt)}.` : "Aucun rendez-vous enregistré : résumé des 30 derniers jours."}{" "}
-        {data && `${data.count} réponse(s) depuis le ${longDate(data.since)}.`}
-      </p>
-      <p>
-        <label htmlFor={`visit-${pid}`}>Date du dernier rendez-vous</label>{" "}
-        <input className="input" style={{ width: "auto" }} id={`visit-${pid}`} type="date" value={visitDate} max={toInputDate(new Date().toISOString())} onChange={(e) => setVisitDate(e.target.value)} />{" "}
-        <button className="btn btn-secondary btn-sm" disabled={!visitDate} onClick={() => saveVisit(new Date(`${visitDate}T00:00:00`).toISOString())}>
-          Enregistrer
-        </button>{" "}
-        <button className="btn btn-sm" onClick={() => saveVisit(new Date().toISOString())}>Consultation aujourd'hui</button>
-      </p>
-      {error && <p className="field-error">{error}</p>}
-      {analysis && <AnalysisPanel api={api} patientId={pid} />}
-      <ProgressPanel api={api} patientId={pid} />
-      <h3>Résumé des réponses</h3>
-      {loading && !data && <p className="muted">Rédaction du résumé…</p>}
-      {data && data.count === 0 && <p className="muted">Pas de nouvelle réponse depuis le dernier rendez-vous.</p>}
-      {data?.summary && <SummaryView summary={data.summary} dates={dates} />}
-      {loading && data && <p className="muted">Mise à jour…</p>}
+    <div className="za-split">
+      <div className="card">
+        <h2>Depuis le dernier rendez-vous</h2>
+        <p className="muted">
+          {data?.lastVisitAt ? `Dernier rendez-vous : ${longDate(data.lastVisitAt)}.` : "Aucun rendez-vous enregistré : résumé des 30 derniers jours."}{" "}
+          {data && `${data.count} réponse(s) depuis le ${longDate(data.since)}.`}
+        </p>
+        {error && <p className="field-error">{error}</p>}
+        {analysis && <AnalysisPanel api={api} patientId={pid} />}
+        <ProgressPanel api={api} patientId={pid} />
+        <h3>Résumé des réponses</h3>
+        {loading && !data && <p className="muted">Rédaction du résumé…</p>}
+        {data && data.count === 0 && <p className="muted">Pas de nouvelle réponse depuis le dernier rendez-vous.</p>}
+        {data?.summary && <SummaryView summary={data.summary} dates={dates} />}
+        {loading && data && <p className="muted">Mise à jour…</p>}
+      </div>
+      <aside className="card za-cal-card" aria-label="Calendrier des rendez-vous">
+        <VisitCalendar
+          lastVisitAt={data?.lastVisitAt ?? null}
+          nextVisitAt={data?.nextVisitAt ?? null}
+          activity={activity}
+          busy={busy}
+          onSetLast={(k) => save("last-visit", k === dayKey(new Date()) ? new Date().toISOString() : atMidnight(k), "Date refusée : le dernier rendez-vous ne peut pas être dans le futur.")}
+          onSetNext={(k) => save("next-visit", k && atMidnight(k), "Date refusée : le prochain rendez-vous ne peut pas être passé.")}
+        />
+      </aside>
     </div>
   );
 }

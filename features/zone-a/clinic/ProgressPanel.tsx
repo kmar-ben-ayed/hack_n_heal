@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { color, type ZoneApi } from "@hk/ui";
+import type { ZoneApi } from "@hk/ui";
+import { Disclosure } from "./Disclosure.js";
 import { subscribeLive } from "../liveShared.js";
 import type { Direction, ProgressReport, ProgressRow } from "../progressTypes.js";
 
@@ -49,19 +50,22 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       </p>
 
       {report.narrative.kind === "ai" && report.narrative.points.length > 0 && (
-        <div style={{ background: color.surfaceSunken, borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
-          <p className="muted" style={{ margin: "0 0 4px" }}>
-            Points saillants rédigés par l'assistant IA ({report.narrative.model}) à partir du tableau ci-dessous uniquement · sans interprétation
-            {report.narrative.dropped > 0 && ` · ${report.narrative.dropped} point(s) écarté(s) par les contrôles`}
+        <div className="za-ai">
+          <p className="za-ai-head">
+            <span className="za-ai-badge">IA</span>
+            <strong>Points saillants</strong>
+            <span className="za-ai-note" title={`Modèle : ${report.narrative.model}`}>
+              rédigés à partir du tableau, sans interprétation
+              {report.narrative.dropped > 0 && ` · ${report.narrative.dropped} écarté(s) par les contrôles`}
+            </span>
           </p>
-          <ul style={{ margin: 0 }}>
+          <ul className="za-ai-points">
             {report.narrative.points.map((p, i) => (
               <li key={i}>
-                {p.text_fr}
-                <details style={{ display: "inline-block", marginLeft: 8 }}>
-                  <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
-                  <ul className="muted">{p.basis.map((b) => <li key={b}>{report.lines[b] ?? b}</li>)}</ul>
-                </details>
+                <span className="za-ai-text">{p.text_fr}</span>
+                <Disclosure label="Sources" count={p.basis.length}>
+                  <ul>{p.basis.map((b) => <li key={b}>{report.lines[b] ?? b}</li>)}</ul>
+                </Disclosure>
               </li>
             ))}
           </ul>

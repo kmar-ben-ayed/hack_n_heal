@@ -85,6 +85,10 @@ describe("core API", () => {
 
     const me = await app.inject({ method: "GET", url: "/core/me", headers: auth(session.token) });
     expect(me.json<PatientWithModules>().enabledModules).toEqual(["a.daily-checkin", "b.injection-sites"]);
+    const activity = await app.inject({ method: "GET", url: "/core/activity", headers: auth(session.token) });
+    expect(activity.statusCode).toBe(200);
+    expect(activity.json()).toEqual([]);
+    expect((await app.inject({ method: "GET", url: "/core/activity" })).statusCode).toBe(401);
 
     const again = await app.inject({ method: "POST", url: "/core/activate", payload: { code: body.activation.code } });
     expect(again.statusCode).toBe(400);

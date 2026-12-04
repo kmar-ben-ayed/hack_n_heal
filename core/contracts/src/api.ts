@@ -69,3 +69,11 @@ export type PatientSessionResponse = z.infer<typeof PatientSessionResponse>;
 
 export const ApiError = z.object({ error: z.string(), detail: z.unknown().optional() });
 export type ApiError = z.infer<typeof ApiError>;
+
+/**
+ * What the patient sent recently, across every zone: entry types and times only, never the content.
+ * The patient home draws its week chart and its "today" list from it.
+ */
+export const ActivityItem = z.object({ type: z.string(), submittedAt: z.string().datetime() });
+export type ActivityItem = z.infer<typeof ActivityItem>;
+export const ACTIVITY_DAYS = 14;

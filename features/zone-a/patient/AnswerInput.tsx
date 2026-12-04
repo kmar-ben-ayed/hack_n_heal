@@ -159,7 +159,7 @@ function PhotoAnswer({ locale, theme, rtl, onAnswer, upload }: Omit<Props, "spec
   return (
     <View style={{ gap: 10 }}>
       <Text style={[styles.muted, dir]}>{ta(locale, "a.photo.note")}</Text>
-      {photo && <Image accessibilityIgnoresInvertColors source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={{ width: "100%", height: 260, borderRadius: 8 }} resizeMode="contain" />}
+      {photo && <Image accessibilityIgnoresInvertColors source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={{ width: "100%", height: 260, borderRadius: 16 }} resizeMode="contain" />}
       <View style={[styles.wrap, rtl && styles.rowReverse]}>
         {(["camera", "library"] as const).map((source) => (
           <Pressable key={source} accessibilityRole="button" onPress={() => choose(source)} style={[photo ? styles.chip : styles.primary, touch, { justifyContent: "center", flexGrow: 1 }]}>
@@ -239,8 +239,8 @@ function ScaleSlider({ spec, locale, theme, rtl, onAnswer }: Props & { spec: Ext
 }
 
 export const styles = StyleSheet.create({
-  track: { height: 8, borderRadius: 4, backgroundColor: color.line, overflow: "hidden" },
-  fill: { height: 8, backgroundColor: color.primary },
+  track: { height: 10, borderRadius: 5, backgroundColor: color.line, overflow: "hidden" },
+  fill: { height: 10, borderRadius: 5, backgroundColor: color.primary },
   thumb: { position: "absolute", width: 28, height: 28, marginLeft: -14, marginRight: -14, borderRadius: 14, backgroundColor: color.surface, borderWidth: 3, borderColor: color.primary },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -250,12 +250,12 @@ export const styles = StyleSheet.create({
    */
   rowReverse: { flexDirection: Platform.OS === "web" ? "row" : "row-reverse" },
   between: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-  chip: { paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.surface },
+  chip: { paddingHorizontal: 16, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.surface },
   /** 0-10 scale: equal widths, six per row, so the rows line up. */
   scaleChip: { flexGrow: 1, flexBasis: "14%", maxWidth: "16%", alignItems: "center", paddingHorizontal: 0 },
   chipOn: { backgroundColor: color.primary, borderColor: color.primary },
   chipOnText: { color: color.surface },
-  primary: { marginTop: space.md, borderRadius: radius.control, backgroundColor: color.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  primary: { marginTop: space.md, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   primaryText: { color: color.surface, fontWeight: "600" },
   disabled: { opacity: 0.4 },
   input: { borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.control, paddingHorizontal: 12, marginBottom: 8, backgroundColor: color.surface, color: color.ink, fontFamily: familyFor(true) },

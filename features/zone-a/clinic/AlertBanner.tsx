@@ -26,7 +26,6 @@ const COLORS: Record<number, { border: string; bg: string; text: string }> = {
 function Banner({ patient, api }: ClinicPageProps) {
   const pid = patient.patient.id;
   const [items, setItems] = useState<ZoneAlert[]>([]);
-  const [showLog, setShowLog] = useState(false);
   const load = useCallback(() => {
     api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then(setItems, () => undefined);
   }, [api, pid]);
@@ -44,8 +43,7 @@ function Banner({ patient, api }: ClinicPageProps) {
   }
 
   const open = items.filter((a) => !a.acknowledgedAt);
-  const done = items.filter((a) => a.acknowledgedAt);
-  if (!items.length) return null;
+  if (!open.length) return null;
   return (
     <>
       {open.map((a) => (
@@ -102,20 +100,53 @@ function Banner({ patient, api }: ClinicPageProps) {
           <button className="btn btn-sm" style={{ flex: "none" }} onClick={() => ack(a)}>J'ai pris en charge</button>
         </div>
       ))}
-      {done.length > 0 && (
-        <p className="muted">
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowLog((v) => !v)}>
-            {showLog ? "Masquer" : "Voir"} les alertes traitées ({done.length})
-          </button>
-          {showLog &&
-            done.map((a) => (
-              <span key={a.id} style={{ display: "block" }}>
-                {when(a.createdAt)} · {reason(a.ruleId)} · {a.ruleId === "a.ra-flare" ? (a.excerpt.split("\n")[1] ?? a.excerpt) : a.excerpt} · traitée le {when(a.acknowledgedAt!)}
-              </span>
-            ))}
-        </p>
-      )}
     </>
+  );
+}
+
+/**
+ * The alerts the doctor already handled, newest first: their own section of the workspace, so the open
+ * alerts on top stay alone there.
+ */
+export function HandledAlerts({ patient, api }: ClinicPageProps) {
+  const pid = patient.patient.id;
+  const [items, setItems] = useState<ZoneAlert[] | null>(null);
+  const load = useCallback(() => {
+    api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then((a) => setItems(a.filter((x) => x.acknowledgedAt).reverse()), () => setItems([]));
+  }, [api, pid]);
+  useEffect(() => {
+    load();
+    return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
+      if (e.type === "alert" || e.type === "reconnected" || e.type === "poll") load();
+    });
+  }, [api, pid, load]);
+
+  return (
+    <div className="card">
+      <h2>Alertes traitées</h2>
+      <p className="muted">Les alertes que vous avez prises en charge. Les alertes ouvertes restent toujours en haut de la page.</p>
+      {items === null ? (
+        <p className="muted">Chargement…</p>
+      ) : items.length === 0 ? (
+        <div className="za-empty">Aucune alerte traitée pour l'instant.</div>
+      ) : (
+        <ul className="za-alog">
+          {items.map((a) => {
+            const c = COLORS[a.level] ?? COLORS[1]!;
+            return (
+              <li key={a.id}>
+                <span className="za-alog-level" style={{ background: c.bg, color: c.text, borderColor: c.border }}>Niv. {a.level}</span>
+                <div className="za-alog-body">
+                  <strong>{reason(a.ruleId)}</strong>
+                  <span>{a.ruleId === "a.ra-flare" ? (a.excerpt.split("\n")[1] ?? a.excerpt) : a.excerpt}</span>
+                  <span className="muted">Envoyée le {when(a.createdAt)} · traitée le {when(a.acknowledgedAt!)}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
