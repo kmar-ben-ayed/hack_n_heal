@@ -31,7 +31,8 @@ export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: st
     { prefix: "/core" },
   );
   // Each zone router gets the database, the journal and the login checks (see ZoneServices in @hk/auth).
-  const services = createZoneServices(db);
+  // Zones refuse the patient's data (and every external AI call) until the current consent is accepted.
+  const services = createZoneServices(db, { requireConsent: true });
   for (const z of zones) {
     if (z.apiRouter) await app.register((z.apiRouter as ZoneApiRouter)(services), { prefix: `/${z.id}` });
   }

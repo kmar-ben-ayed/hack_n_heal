@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type { AlertCandidate, PatientId, PatientWithModules, ThresholdRule } from "@hk/contracts";
-import type { Db } from "@hk/db";
+import { CONSENT_VERSION } from "@hk/contracts";
+import { consents, type Db } from "@hk/db";
+import { and, eq } from "drizzle-orm";
 import { createPostgresJournal, type JournalStore } from "@hk/journal";
 import { raiseAlert, type RaisedAlert, type RaiseAlertOptions } from "./alerts.js";
 import { actionOf, logAccess } from "./access.js";
@@ -22,6 +24,23 @@ export function requireRole(db: Db, role: Role) {
     const session = token ? await resolveSession(db, token) : null;
     if (!session || session.role !== role) return reply.code(401).send({ error: "unauthorized" });
     req.session = session;
+  };
+}
+
+/**
+ * Fastify preHandler: like requireRole(db, "patient"), then 403 "consent-required" until the patient has accepted
+ * the current consent text. No zone stores the patient's data, or sends it to the external AI, before consent.
+ */
+export function requireConsentingPatient(db: Db) {
+  const patient = requireRole(db, "patient");
+  return async (req: FastifyRequest, reply: FastifyReply) => {
+    await patient(req, reply);
+    if (reply.sent || !req.session) return reply; // already answered 401
+    const [row] = await db
+      .select({ at: consents.acceptedAt })
+      .from(consents)
+      .where(and(eq(consents.patientId, req.session.subjectId), eq(consents.version, CONSENT_VERSION)));
+    if (!row) return reply.code(403).send({ error: "consent-required", version: CONSENT_VERSION });
   };
 }
 
@@ -51,11 +70,15 @@ export interface ZoneServices {
 /** A zone's `apiRouter`: given the services, returns the Fastify plugin mounted at /<zone-id>. */
 export type ZoneApiRouter = (services: ZoneServices) => FastifyPluginAsync;
 
-export function createZoneServices(db: Db): ZoneServices {
+/**
+ * requireConsent: patient routes answer 403 until the current consent is accepted. The API always turns it on
+ * (apps/api buildApp); zone unit tests may leave it off.
+ */
+export function createZoneServices(db: Db, opts: { requireConsent?: boolean } = {}): ZoneServices {
   return {
     db,
     journal: createPostgresJournal(db),
-    requirePatient: requireRole(db, "patient"),
+    requirePatient: opts.requireConsent ? requireConsentingPatient(db) : requireRole(db, "patient"),
     requireDoctor: requireRole(db, "doctor"),
     async currentPatient(req) {
       if (req.session?.role !== "patient") return null;

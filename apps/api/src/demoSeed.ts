@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { parse } from "yaml";
-import type { DiseaseProfile, PatientId } from "@hk/contracts";
-import { createPatient, createZoneServices, defaultModulesFor, ensureDemoDoctor, issueActivationCode, setModules, setPatientCredentials } from "@hk/auth";
+import { CONSENT_VERSION, type DiseaseProfile, type PatientId } from "@hk/contracts";
+import { acceptConsent, createPatient, createZoneServices, defaultModulesFor, ensureDemoDoctor, issueActivationCode, setModules, setPatientCredentials } from "@hk/auth";
 import { doctors, patients, type Db } from "@hk/db";
 import { makeEntry, type JournalStore, type NewEntry } from "@hk/journal";
 import { checkMissedDoses } from "@hk/zone-b/server";
@@ -106,6 +106,8 @@ export async function seedDemo(db: Db, opts: { doctorEmail: string; doctorPasswo
   const patientId = patient.id as PatientId;
   await setModules(db, patientId, [...defaultModulesFor(sc.patient.profiles), "b.taper-calendar", "b.dont-stop", "b.emergency-card", "b.side-effects", "b.sick-day-plan", "b.prescription-photo", "c.activity", "c.meal-log"]);
   await setPatientCredentials(db, patientId, sc.patient.email, sc.patient.password);
+  // The fictitious patient has used the app for weeks: they accepted the consent text when they activated.
+  await acceptConsent(db, patientId, CONSENT_VERSION);
   const code = await issueActivationCode(db, patientId);
 
   const services = createZoneServices(db);

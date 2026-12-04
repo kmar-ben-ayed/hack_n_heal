@@ -197,6 +197,20 @@ describe("core API", () => {
     expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(401);
   });
 
+  it("zones refuse the patient's data until the current consent is accepted", async () => {
+    const doctor = await login();
+    const created = (await app.inject({ method: "POST", url: "/core/patients", headers: auth(doctor), payload: newPatient })).json<CreatePatientResponse>();
+    const setup = (await app.inject({ method: "POST", url: "/core/activate", payload: { code: created.activation.code } })).json<ActivateResponse>();
+    const session = (await setCredentials(setup.token, "consent@example.test", "un-mot-de-passe")).json<PatientSessionResponse>();
+    const glucose = () =>
+      app.inject({ method: "GET", url: "/zone-a/glucose", headers: auth(session.token) });
+    expect((await glucose()).statusCode).toBe(403);
+    expect((await glucose()).json().error).toBe("consent-required");
+    const version = (await app.inject({ url: "/core/me/consent", headers: auth(session.token) })).json().version;
+    expect((await app.inject({ method: "POST", url: "/core/me/consent", headers: auth(session.token), payload: { version } })).statusCode).toBe(200);
+    expect((await glucose()).statusCode).toBe(200);
+  });
+
   it("has no doctor signup unless the demo flag is on", async () => {
     const r = await app.inject({ method: "POST", url: "/core/doctor-signup/sms", payload: { phone: "+216 20 000 000" } });
     expect(r.statusCode).toBe(404);
