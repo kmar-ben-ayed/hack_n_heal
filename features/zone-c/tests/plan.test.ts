@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ModuleId, PatientId } from "@hk/contracts";
 import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { createTestDb } from "@hk/db/testing";
-import { Goal, type GoalsResponse } from "../contracts.js";
+import { Goal, type DoctorNote, type GoalsResponse } from "../contracts.js";
 import { foodLists } from "../domain/lists.js";
 import { goalAmount } from "../domain/units.js";
 import { createZoneCRouter, loadNutritionContent } from "../server/index.js";
@@ -33,7 +33,7 @@ async function setup() {
     patient: `Bearer ${(await createSession(t.db, "patient", patientId)).token}`,
     doctor: `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`,
   };
-  return (who: keyof typeof auth, method: "GET" | "PUT", url: string, payload?: object) =>
+  return (who: keyof typeof auth, method: "GET" | "PUT" | "POST", url: string, payload?: object) =>
     app.inject({ method, url: `/zone-c${url}`, headers: { authorization: auth[who] }, payload });
 }
 
@@ -89,5 +89,19 @@ describe("meal clocks", () => {
     expect(turn(toMinutes("23:59"), 59, 1)).toBe("00:01");
     expect(turn(toMinutes("00:02"), 2, 58)).toBe("23:58");
     expect([partOfDay(toMinutes("04:00")), partOfDay(toMinutes("07:30")), partOfDay(toMinutes("13:00")), partOfDay(toMinutes("20:00"))]).toEqual(["nuit", "matin", "après-midi", "soir"]);
+  });
+});
+
+describe("the doctor's messages about the diet", () => {
+  it("keeps every plan and every answer, newest first, in the doctor's words", async () => {
+    const call = await setup();
+    const patient = `/patients/${patientId}`;
+    expect((await call("patient", "GET", "/doctor-notes")).json()).toEqual([]);
+    await call("doctor", "PUT", `${patient}/goals`, { goals: [saltTsp], remarks: "Moins de pain le soir." });
+    const period = { from: "2026-11-25T23:00:00.000Z", to: "2026-12-02T22:59:59.000Z" };
+    expect((await call("doctor", "POST", `${patient}/review-response`, { ...period, answer: "no-change" })).statusCode).toBe(201);
+    await call("doctor", "POST", `${patient}/review-response`, { ...period, answer: "message", message: "Continuez ainsi." });
+    const notes = (await call("patient", "GET", "/doctor-notes")).json<DoctorNote[]>();
+    expect(notes.map((n) => [n.kind, n.message])).toEqual([["message", "Continuez ainsi."], ["no-change", undefined], ["plan", "Moins de pain le soir."]]);
   });
 });

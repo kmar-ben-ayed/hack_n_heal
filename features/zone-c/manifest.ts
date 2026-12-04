@@ -5,11 +5,12 @@ import { RemindersEditor } from "./clinic/RemindersEditor.js";
 import { ReviewPanel } from "./clinic/ReviewPanel.js";
 import { AdviceScreen } from "./patient/AdviceScreen.js";
 import { AlarmsScreen } from "./patient/AlarmsScreen.js";
-import { ActivityScreen, ChecklistScreen, HygieneScreen } from "./patient/FollowScreens.js";
+import { DietScreen } from "./patient/DietScreen.js";
+import { ActivityScreen, HygieneScreen } from "./patient/FollowScreens.js";
 import { GoalsScreen } from "./patient/GoalsScreen.js";
-import { MealScreen } from "./patient/MealScreen.js";
-import { TodayScreen } from "./patient/TodayScreen.js";
 
+/** The home tile for the diet page, whichever of its modules are on. */
+const DIET_LABEL = { fr: "Régime alimentaire", ar: "نظامي الغذائي", "ar-TN": "نظام الماكلة متاعي" };
 /** The home tile for the advice page, whichever of its modules are on. */
 const ADVICE_LABEL = { fr: "Mes conseils", ar: "نصائحي", "ar-TN": "النصايح متاعي" };
 
@@ -21,9 +22,10 @@ export const manifest: ZoneManifest = {
   ...baseManifest,
   patientRoutes: [
     { path: "/goals", titleKey: "c.goals.title", moduleId: "c.doctor-goals", component: GoalsScreen },
-    { path: "/checklist", titleKey: "c.checklist.title", moduleId: "c.nutrition-checklist", component: ChecklistScreen },
-    { path: "/meals", titleKey: "c.meal.title", moduleId: "c.meal-log", component: MealScreen },
-    { path: "/today", titleKey: "c.today.title", moduleId: "c.calories-needs", component: TodayScreen },
+    // One diet page, one home tile: meals, the day's goals to tick, the estimate and the week.
+    { path: "/regime", titleKey: "c.diet.title", moduleId: "c.meal-log", component: DietScreen, homeLabel: DIET_LABEL },
+    { path: "/regime", titleKey: "c.diet.title", moduleId: "c.nutrition-checklist", component: DietScreen, homeLabel: DIET_LABEL },
+    { path: "/regime", titleKey: "c.diet.title", moduleId: "c.calories-needs", component: DietScreen, homeLabel: DIET_LABEL },
     { path: "/activity", titleKey: "c.activity.title", moduleId: "c.activity", component: ActivityScreen },
     // One advice page, one home tile: each of its modules opens it, and it shows the sections of the modules switched on.
     { path: "/conseils", titleKey: "c.advice.title", moduleId: "c.meal-tips", component: AdviceScreen, homeLabel: ADVICE_LABEL },
