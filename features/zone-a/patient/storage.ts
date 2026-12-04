@@ -47,3 +47,33 @@ export async function saveJson(store: KeyValueStore, key: string, value: unknown
     /* storage full or unavailable: the app keeps working without the cache */
   }
 }
+
+/** What zone A keeps on the phone: drafts, history copies. The outbox (answers not sent yet) is kept apart. */
+export const ZONE_A_PREFIX = "hk.zone-a.";
+const OUTBOX_PREFIX = "hk.zone-a.outbox.";
+
+/**
+ * On logout: removes zone A's drafts and history copies from this device, so the next person on a shared
+ * phone or browser finds none of them. Answers not sent yet (the outbox) stay: deleting them would lose what
+ * the patient reported; they are sent at the patient's next login.
+ */
+export async function clearZoneACaches(): Promise<number> {
+  const ls = (globalThis as { localStorage?: Storage }).localStorage;
+  const drop = (k: string) => k.startsWith(ZONE_A_PREFIX) && !k.startsWith(OUTBOX_PREFIX);
+  try {
+    if (ls) {
+      const keys = Array.from({ length: ls.length }, (_, i) => ls.key(i)).filter((k): k is string => !!k && drop(k));
+      keys.forEach((k) => ls.removeItem(k));
+      return keys.length;
+    }
+    const as = require("@react-native-async-storage/async-storage").default as {
+      getAllKeys(): Promise<readonly string[]>;
+      multiRemove(keys: readonly string[]): Promise<void>;
+    };
+    const keys = (await as.getAllKeys()).filter(drop);
+    if (keys.length) await as.multiRemove(keys);
+    return keys.length;
+  } catch {
+    return 0; // storage unavailable: nothing to clear
+  }
+}

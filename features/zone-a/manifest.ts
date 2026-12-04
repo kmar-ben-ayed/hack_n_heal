@@ -7,6 +7,9 @@ import { GlucoseScreen } from "./patient/GlucoseScreen.js";
 import { DailyCheckinScreen, SymptomReportScreen } from "./patient/QuestionnaireScreen.js";
 import { LabScreen } from "./patient/LabScreen.js";
 
+/** For the patient app's logout: zone A's drafts and history copies leave the device. */
+export { clearZoneACaches } from "./patient/storage.js";
+
 /**
  * Zone A for the patient and clinic apps: the base manifest plus the screens and pages.
  * Server code is NOT imported here (see server/index.ts).
