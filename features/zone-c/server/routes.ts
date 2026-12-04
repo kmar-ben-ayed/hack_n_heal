@@ -46,6 +46,7 @@ import { totalsOf } from "../domain/totals.js";
 import { numbersVisible } from "../domain/visibility.js";
 import { weatherCard } from "../domain/weather.js";
 import { loadNutritionContent, type NutritionContent } from "./content.js";
+import { migrateZoneC, photoStore } from "./photos.js";
 import { createWeatherClient, demoWeatherFromEnv, type WeatherClient } from "./weatherClient.js";
 
 export interface ZoneCRouterOptions {
@@ -93,6 +94,15 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     const patientOnly = { preHandler: s.requirePatient };
     const doctorOnly = { preHandler: s.requireDoctor };
     const { journal } = s;
+    await migrateZoneC(s.db);
+    const photos = photoStore(s.db);
+    /** A meal photo of this patient: in zone C's table, or (photos sent before it existed) in the journal. */
+    async function photoOf(patientId: PatientId, id: string): Promise<{ mime: string; dataBase64: string } | null> {
+      const stored = await photos.get(patientId, id);
+      if (stored) return stored;
+      const legacy = await journal.get(id as EntryId);
+      return legacy && legacy.patientId === patientId && legacy.type === "c.meal-photo" ? (legacy.payload as { mime: string; dataBase64: string }) : null;
+    }
 
     app.setErrorHandler((err, _req, reply) => {
       if (err instanceof ZodError) return reply.code(400).send({ error: "invalid-request", detail: err.issues });
@@ -153,10 +163,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       if (isFuture(input.eatenAt)) return badRequest(reply, "eatenAt is in the future");
       if (isNotToday(input.eatenAt)) return badRequest(reply, "only today");
       if (!input.items.every((i) => isKnownItem(content.foods, i))) return badRequest(reply, "unknown food or measure");
-      if (input.photoRef) {
-        const photo = await journal.get(input.photoRef as EntryId);
-        if (!photo || photo.patientId !== ctx.patient.id || photo.type !== "c.meal-photo") return badRequest(reply, "unknown photo");
-      }
+      if (input.photoRef && !(await photoOf(ctx.patient.id, input.photoRef))) return badRequest(reply, "unknown photo");
       const meal: Meal = { ...input, photoRef: input.photoRef ?? null, verification: "unverified" };
       const entry = await append(ctx.patient.id, "c.meal", meal, input.eatenAt);
       return reply.code(201).send({ entryId: entry.id });
@@ -174,8 +181,11 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const recent = (photosSent.get(ctx.patient.id) ?? []).filter((t) => t > hour);
       if (recent.length >= PHOTOS_PER_HOUR) return reply.code(429).send({ error: "too-many-photos" });
       photosSent.set(ctx.patient.id, [...recent, now().getTime()]);
-      const entry = await append(ctx.patient.id, "c.meal-photo", { mime: input.mime, dataBase64: bytes.toString("base64") });
-      return reply.code(201).send({ photoId: entry.id });
+      // Photos no meal names are deleted after a while; the others stay with their meal.
+      const used = new Set(mealsIn(await journal.list({ patientId: ctx.patient.id, types: MEAL_TYPES })).flatMap((m) => (m.meal.photoRef ? [m.meal.photoRef] : [])));
+      await photos.purgeUnused(ctx.patient.id, used, now());
+      const photoId = await photos.add(ctx.patient.id, input.mime, bytes, now());
+      return reply.code(201).send({ photoId });
     });
 
     /** The meals of the day to offer, by the rhythm the doctor set. */
@@ -472,9 +482,8 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await followed(req, reply);
       if (!ctx) return reply;
       const { photoId } = z.object({ photoId: z.string().uuid() }).parse(req.params);
-      const photo = await journal.get(photoId as EntryId);
-      if (!photo || photo.patientId !== ctx.patient.id || photo.type !== "c.meal-photo") return reply.code(404).send({ error: "not-found" });
-      return MealPhoto.parse(photo.payload);
+      const photo = await photoOf(ctx.patient.id, photoId);
+      return photo ? MealPhoto.parse(photo) : reply.code(404).send({ error: "not-found" });
     });
 
     app.get("/patients/:id/review", doctorOnly, async (req, reply) => {

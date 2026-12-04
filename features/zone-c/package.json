@@ -9,14 +9,19 @@
     ".": "./manifest.ts",
     "./server": "./server/index.ts"
   },
-  "scripts": { "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
   "dependencies": {
     "@hk/auth": "workspace:*",
     "@hk/contracts": "workspace:*",
+    "@hk/db": "workspace:*",
     "@hk/i18n": "workspace:*",
     "@hk/journal": "workspace:*",
     "@hk/safety": "workspace:*",
     "@hk/ui": "workspace:*",
+    "drizzle-orm": "^0.38.3",
     "expo-document-picker": "~13.1.6",
     "fastify": "^5.2.0",
     "yaml": "^2.6.1",
@@ -28,9 +33,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.2.15",
-    "@hk/db": "workspace:*",
     "@types/react": "~19.0.10",
-    "drizzle-orm": "^0.38.3",
     "react": "19.0.0",
     "react-native": "0.79.7"
   }
