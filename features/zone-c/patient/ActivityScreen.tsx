@@ -1,18 +1,25 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
-import { Button, Card, Txt, type PatientUi } from "@hk/ui/native";
+import { Button, Card, TextField, Txt, type PatientUi } from "@hk/ui/native";
 import { SPORTS, type ActivityInput } from "../contracts.js";
 import { dayBefore, dayOf } from "../domain/day.js";
 import { tc } from "../i18n/index.js";
-import { Chip, ErrorCard, formatDay, useLoad, useUi, ZonePage } from "./parts.js";
+import { ErrorCard, formatDay, useLoad, useUi, ZonePage } from "./parts.js";
 
 type Activity = ActivityInput & { entryId: string };
 
 /** Days of history shown before "show more". */
 const DAYS_SHOWN = 5;
-/** 5 to 180 minutes, by 5. */
-const MINUTES = Array.from({ length: 36 }, (_, i) => (i + 1) * 5);
+const STEP = 5;
+const MAX_MINUTES = 600;
+/** "Marche", "la natation " -> "marche", "natation": to file a typed activity under a known sport. */
+const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(la|le|l'|du|de la) /, "");
+/** The known sport the patient typed, in any of the app's languages, else "other". */
+const kindOf = (text: string): ActivityInput["kind"] => {
+  const t = norm(text);
+  return SPORTS.find((k) => (["fr", "ar", "ar-TN"] as const).some((l) => norm(tc(l, `c.activity.${k}`)) === t)) ?? "other";
+};
 const BAR_HEIGHT = 96;
 
 /** Rows follow the reading direction; `direction` is pinned so the web page's dir=rtl does not flip them twice. */
@@ -51,8 +58,8 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
   const { locale } = ui;
   const { data, failed, reload } = useLoad<Activity[]>(api, "/zone-c/activity");
-  const [kind, setKind] = useState<ActivityInput["kind"]>("walk");
-  const [minutes, setMinutes] = useState(20);
+  const [name, setName] = useState("");
+  const [minutes, setMinutes] = useState(30);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | null>(null);
   const [all, setAll] = useState(false);
@@ -68,13 +75,15 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
   const allDays = [...new Set((data ?? []).map((a) => dayOf(a.doneAt)))].sort().reverse();
   const byDay = all ? allDays : allDays.slice(0, DAYS_SHOWN);
   const dayName = (d: string) => (d === today ? tc(locale, "c.activity.today") : d === dayBefore(today) ? tc(locale, "c.meal.yesterday") : formatDay(d, locale));
-  const what = `${tc(locale, `c.activity.${kind}`)} · ${minutes} ${tc(locale, "c.unit.min")}`;
+  const shown = (a: Activity) => a.name ?? tc(locale, `c.activity.${a.kind}`);
+  const step = (by: number) => setMinutes((m) => Math.min(MAX_MINUTES, Math.max(STEP, m + by)));
 
   async function save() {
     setBusy(true);
     setNotice(null);
     try {
-      await api.post("/zone-c/activity", { doneAt: new Date().toISOString(), kind, minutes } satisfies ActivityInput);
+      await api.post("/zone-c/activity", { doneAt: new Date().toISOString(), kind: kindOf(name), name: name.trim(), minutes } satisfies ActivityInput);
+      setName("");
       setNotice("saved");
       void reload();
     } catch {
@@ -102,24 +111,34 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
 
       <Card>
         <Txt ui={ui} variant="h3">{tc(locale, "c.activity.add")}</Txt>
-        <View style={[row(ui), styles.kinds]}>
-          {SPORTS.map((k) => (
-            <Pressable
-              key={k}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: kind === k }}
-              onPress={() => setKind(k)}
-              style={({ pressed }) => [styles.kind, { minHeight: ui.minTouch + 8, minWidth: ui.fs(110) }, kind === k && styles.kindOn, pressed && { opacity: 0.85 }]}
-            >
-              <Txt ui={ui} variant="label" tone={kind === k ? "onPrimary" : "ink"}>{tc(locale, `c.activity.${k}`)}</Txt>
+        <TextField
+          ui={ui}
+          label={tc(locale, "c.activity.what")}
+          placeholder={tc(locale, "c.activity.what-example")}
+          value={name}
+          onChangeText={(t) => {
+            setNotice(null);
+            setName(t);
+          }}
+          maxLength={40}
+        />
+        {/* The duration, as a fitness app's: the minutes large, minus and plus by 5. */}
+        <View style={{ gap: space.xs }}>
+          <Txt ui={ui} variant="label">{tc(locale, "c.activity.duration")}</Txt>
+          <View style={[row(ui), styles.stepper]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`- ${STEP} ${tc(locale, "c.unit.min")}`} disabled={minutes <= STEP} onPress={() => step(-STEP)} style={({ pressed }) => [styles.round, minutes <= STEP && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
+              <Txt ui={ui} variant="h2" tone="primary">−</Txt>
             </Pressable>
-          ))}
+            <View style={[row(ui), styles.big, { flex: 1, justifyContent: "center" }]} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${minutes} ${tc(locale, "c.unit.min")}`}>
+              <Txt ui={ui} variant="display" style={{ fontVariant: ["tabular-nums"] }}>{String(minutes)}</Txt>
+              <Txt ui={ui} tone="inkSoft">{tc(locale, "c.unit.min")}</Txt>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`+ ${STEP} ${tc(locale, "c.unit.min")}`} disabled={minutes >= MAX_MINUTES} onPress={() => step(STEP)} style={({ pressed }) => [styles.round, pressed && { opacity: 0.7 }]}>
+              <Txt ui={ui} variant="h2" tone="primary">+</Txt>
+            </Pressable>
+          </View>
         </View>
-        {/* The duration scrolls sideways, 5 to 180 minutes. */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[row(ui), styles.minutes]} accessibilityRole="radiogroup">
-          {MINUTES.map((m) => <Chip key={m} ui={ui} label={`${m} ${tc(locale, "c.unit.min")}`} on={minutes === m} onPress={() => setMinutes(m)} />)}
-        </ScrollView>
-        <Button ui={ui} label={`${tc(locale, "c.activity.save")} · ${what}`} onPress={save} busy={busy} />
+        <Button ui={ui} label={tc(locale, "c.activity.save")} onPress={save} busy={busy} disabled={!name.trim()} />
         {notice === "saved" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.saved")}</Txt>}
         {notice === "error" && <ErrorCard ui={ui} />}
       </Card>
@@ -131,7 +150,7 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
           <Card style={styles.dayList}>
             {(data ?? []).filter((a) => dayOf(a.doneAt) === d).map((a, i) => (
               <View key={a.entryId} style={[row(ui), styles.entry, i > 0 && styles.divider]}>
-                <Txt ui={ui} style={{ flex: 1 }}>{tc(locale, `c.activity.${a.kind}`)}</Txt>
+                <Txt ui={ui} style={{ flex: 1 }}>{shown(a)}</Txt>
                 <Txt ui={ui} variant="label" style={{ fontVariant: ["tabular-nums"] }}>{`${a.minutes} ${tc(locale, "c.unit.min")}`}</Txt>
                 {d === today && <Txt ui={ui} variant="small" tone="muted">{clockOf(a.doneAt)}</Txt>}
               </View>
@@ -152,10 +171,8 @@ const styles = StyleSheet.create({
   barTrack: { width: "100%", maxWidth: 36, justifyContent: "flex-end" },
   bar: { width: "100%", borderRadius: 6, backgroundColor: color.primary },
   barEmpty: { backgroundColor: color.line },
-  kinds: { flexWrap: "wrap", gap: space.sm },
-  minutes: { gap: space.sm, paddingVertical: space.xxs },
-  kind: { flexGrow: 1, flexBasis: 0, alignItems: "center", justifyContent: "center", padding: space.sm, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, backgroundColor: color.surface },
-  kindOn: { backgroundColor: color.primary, borderColor: color.primary },
+  stepper: { alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.card, backgroundColor: color.surfaceSunken },
+  round: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
   dayList: { paddingVertical: 0, gap: 0 },
   entry: { alignItems: "center", gap: space.md, paddingVertical: space.sm },
   divider: { borderTopWidth: 1, borderTopColor: color.line },
