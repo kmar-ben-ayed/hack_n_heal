@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
 import { Button, Card, Tag, TextField, Txt, type PatientUi } from "@hk/ui/native";
-import { ClockTime, SLOTS, type FoodOption, type GoalsResponse, type MealInput, type MealRecord, type MealSlot } from "../contracts.js";
+import { ClockTime, SLOTS, type FoodOption, type GoalsResponse, type MealInput, type MealRecognition, type MealRecord, type MealSlot } from "../contracts.js";
 import { atTunisianHour, dayOf } from "../domain/day.js";
 import { pick, tc } from "../i18n/index.js";
 import { ErrorCard, useLoad, useUi } from "./parts.js";
@@ -55,6 +55,10 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [photoProblem, setPhotoProblem] = useState(false);
+  // The AI reads the photo only when the patient asks; what it saw fills the text, which they correct.
+  const ai = useLoad<{ on: boolean }>(api, "/zone-c/meal-photos/ai");
+  const [seeing, setSeeing] = useState(false);
+  const [seen, setSeen] = useState<"filled" | "nothing" | "failed" | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"sent" | "removed" | "error" | null>(null);
@@ -83,12 +87,36 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
     setText("");
     setPhoto(null);
     setPhotoProblem(false);
+    setSeen(null);
   };
 
   async function takePhoto() {
     const r = await pickPhoto();
-    if (r.ok) setPhoto({ mime: r.mime, dataBase64: r.dataBase64 });
+    if (r.ok) {
+      setPhoto({ mime: r.mime, dataBase64: r.dataBase64 });
+      setSeen(null);
+    }
     setPhotoProblem(!r.ok && r.reason !== "canceled");
+  }
+
+  async function recognize() {
+    if (!photo) return;
+    setSeeing(true);
+    setSeen(null);
+    try {
+      const r = await api.post<MealRecognition>("/zone-c/meal-photos/recognize", photo);
+      if (r.status !== "ok") setSeen("failed");
+      else if (!r.items.length) setSeen("nothing");
+      else {
+        // Added to what the patient already wrote, never in place of it.
+        setText((cur) => [cur.trim(), r.items.join(", ")].filter(Boolean).join(", "));
+        setSeen("filled");
+      }
+    } catch {
+      setSeen("failed");
+    } finally {
+      setSeeing(false);
+    }
   }
 
   async function remove(entryId: string) {
@@ -139,17 +167,6 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
         </View>
       )}
 
-      <TextField
-        ui={ui}
-        label={tc(locale, "c.meal.what")}
-        placeholder={tc(locale, "c.meal.what-example")}
-        error={textOk ? null : tc(locale, "c.meal.text-long")}
-        value={text}
-        onChangeText={setText}
-        multiline
-        maxLength={400}
-      />
-
       {photo ? (
         <View style={[row(ui), styles.photoRow]}>
           <Image source={{ uri: `data:${photo.mime};base64,${photo.dataBase64}` }} style={[styles.photo, { width: ui.fs(96), height: ui.fs(96) }]} accessibilityLabel={tc(locale, "c.meal.photo-tag")} />
@@ -162,6 +179,28 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
         <Button ui={ui} variant="secondary" label={tc(locale, "c.meal.photo")} onPress={takePhoto} />
       )}
       {photoProblem && <Txt ui={ui} tone="danger">{tc(locale, "c.meal.photo-problem")}</Txt>}
+      {photo && ai.data?.on && (
+        <View style={styles.ai}>
+          <Button ui={ui} label={tc(locale, "c.meal.ai")} onPress={recognize} busy={seeing} />
+          <Txt ui={ui} variant="small" tone="muted">{tc(locale, "c.meal.ai-note")}</Txt>
+        </View>
+      )}
+
+      <TextField
+        ui={ui}
+        label={tc(locale, "c.meal.what")}
+        placeholder={tc(locale, "c.meal.what-example")}
+        error={textOk ? null : tc(locale, "c.meal.text-long")}
+        value={text}
+        onChangeText={setText}
+        multiline
+        maxLength={400}
+      />
+      {seen && (
+        <Txt ui={ui} variant="small" tone={seen === "filled" ? "primary" : "muted"} accessibilityRole="alert">
+          {tc(locale, `c.meal.ai-${seen}`)}
+        </Txt>
+      )}
 
       <View style={[row(ui), styles.actions]}>
         <View style={{ flex: 1 }}>
@@ -265,6 +304,7 @@ const styles = StyleSheet.create({
   head: { alignItems: "baseline", gap: space.sm },
   logged: { alignItems: "center", gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
   editor: { gap: space.md },
+  ai: { gap: space.xs, padding: space.sm, borderRadius: radius.card, backgroundColor: color.primarySoft },
   photoRow: { alignItems: "center", gap: space.md },
   photo: { borderRadius: radius.card, backgroundColor: color.line },
   actions: { alignItems: "center", gap: space.sm },

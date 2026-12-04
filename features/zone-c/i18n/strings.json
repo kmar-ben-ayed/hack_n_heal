@@ -166,7 +166,12 @@
     "c.profile.spondyloarthritis": "Spondyloarthrite",
     "c.profile.diabetes-t1": "Diabète de type 1",
     "c.profile.diabetes-t2": "Diabète de type 2",
-    "c.profile.corticotherapy": "Cortisone"
+    "c.profile.corticotherapy": "Cortisone",
+    "c.meal.ai": "Reconnaître le repas avec l’IA",
+    "c.meal.ai-note": "La photo est envoyée à un service d’IA (NVIDIA), sans votre nom, pour nommer ce qu’elle montre.",
+    "c.meal.ai-filled": "Proposé par l’IA d’après la photo : vérifiez et corrigez avant d’enregistrer.",
+    "c.meal.ai-nothing": "L’IA n’a reconnu aucun plat sur cette photo. Écrivez votre repas.",
+    "c.meal.ai-failed": "La reconnaissance n’a pas marché. Écrivez votre repas."
   },
   "ar": {
     "c.meal.title": "وجباتي",
@@ -335,7 +340,12 @@
     "c.profile.spondyloarthritis": "التهاب الفقار",
     "c.profile.diabetes-t1": "السكري من النوع 1",
     "c.profile.diabetes-t2": "السكري من النوع 2",
-    "c.profile.corticotherapy": "الكورتيزون"
+    "c.profile.corticotherapy": "الكورتيزون",
+    "c.meal.ai": "تعرّف على الوجبة بالذكاء الاصطناعي",
+    "c.meal.ai-note": "تُرسل الصورة إلى خدمة ذكاء اصطناعي (NVIDIA)، دون اسمك، لتسمية ما فيها.",
+    "c.meal.ai-filled": "اقتراح الذكاء الاصطناعي من الصورة: تحقّق وصحّح قبل الحفظ.",
+    "c.meal.ai-nothing": "لم يتعرّف الذكاء الاصطناعي على أي طبق في هذه الصورة. اكتب وجبتك.",
+    "c.meal.ai-failed": "لم ينجح التعرّف. اكتب وجبتك."
   },
   "ar-TN": {
     "c.meal.title": "الماكلة متاعي",
@@ -504,6 +514,11 @@
     "c.profile.spondyloarthritis": "التهاب الفقار",
     "c.profile.diabetes-t1": "السكري نوع 1",
     "c.profile.diabetes-t2": "السكري نوع 2",
-    "c.profile.corticotherapy": "الكورتيزون"
+    "c.profile.corticotherapy": "الكورتيزون",
+    "c.meal.ai": "خلي الذكاء الاصطناعي يعرف الماكلة",
+    "c.meal.ai-note": "الصورة تتبعث لخدمة ذكاء اصطناعي (NVIDIA)، من غير إسمك، باش يسمّي شنوة فيها.",
+    "c.meal.ai-filled": "هذا اقتراح الذكاء الاصطناعي من الصورة: ثبّت وصلّح قبل ما تسجّل.",
+    "c.meal.ai-nothing": "الذكاء الاصطناعي ما عرف حتى صحن في الصورة هذي. اكتب ماكلتك.",
+    "c.meal.ai-failed": "التعرّف ما خدمش. اكتب ماكلتك."
   }
 }

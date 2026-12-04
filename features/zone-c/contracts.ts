@@ -265,6 +265,11 @@ export interface AlarmsResponse {
   /** In time order. */
   reminders: { reminder: Reminder; done: boolean }[];
 }
+/** What the AI saw on a meal photo. "off": no AI on this server; "unavailable": it failed, the patient types. */
+export interface MealRecognition {
+  status: "ok" | "off" | "unavailable";
+  items: string[];
+}
 /** Why a tip is shown: the patient's profile, their week's activity, or one of the doctor's goals. */
 export type AdviceReason = { profile: string } | { weekMinutes: number } | { goal: GoalNutrient };
 export interface AdviceTip {

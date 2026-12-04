@@ -38,7 +38,8 @@ describe("before-consultation page (K2)", () => {
     const plan = { medications: [{ id: PRED, name: "Prednisone", dose: "5 mg", schedule: { kind: "daily", times: ["00:00"] }, startDate: day(-3) }] };
     expect((await app.inject({ method: "PUT", url: `/zone-b/patients/${patientId}/plan`, headers: doctor, payload: plan })).statusCode).toBe(200);
     expect((await app.inject({ method: "POST", url: "/zone-b/doses", headers: patient, payload: { medicationId: PRED, slot: `${day(-1)}T00:00`, status: "taken" } })).statusCode).toBe(201);
-    const doneAt = new Date(Date.now() - 3_600_000).toISOString();
+    // Activities are noted the same Tunisian day: "now" is always today, at any hour.
+    const doneAt = new Date().toISOString();
     expect((await app.inject({ method: "POST", url: "/zone-c/activity", headers: patient, payload: { doneAt, kind: "walk", minutes: 30 } })).statusCode).toBe(201);
 
     const r = await app.inject({ url: `/core/patients/${patientId}/summary`, headers: doctor });
