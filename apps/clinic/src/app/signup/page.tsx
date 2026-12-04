@@ -135,7 +135,7 @@ export default function Signup() {
         <Link href="/login" className="back"><Icon name="arrowLeft" size={16} /> Connexion</Link>
         <div className="row" style={{ marginBottom: "var(--s-md)" }}>
           <BrandMark />
-          <span className="brand-name">HackNHeal<span className="brand-sub">Espace médecin</span></span>
+          <span className="brand-name">TabA3ni<span className="brand-sub">Espace médecin</span></span>
         </div>
 
         {app ? (

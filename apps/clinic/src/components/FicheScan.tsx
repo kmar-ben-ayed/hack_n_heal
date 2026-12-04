@@ -16,8 +16,8 @@ export interface FicheFields {
 type Field = { key: string; label: string; value: string | null; box: [number, number, number, number] };
 
 const FIELDS: Field[] = [
-  { key: "name", label: "Nom et prénom", value: "Mounira Trabelsi", box: [96, 92, 250, 30] },
-  { key: "birth", label: "Date de naissance", value: "12/03/1968 · tranche d'âge : adulte", box: [150, 134, 130, 30] },
+  { key: "name", label: "Nom et prénom", value: "Zohra Ben Ammar", box: [96, 92, 250, 30] },
+  { key: "birth", label: "Date de naissance", value: "05/06/1955 · tranche d'âge : senior", box: [150, 134, 130, 30] },
   { key: "sex", label: "Sexe", value: null, box: [72, 176, 90, 30] },
   { key: "lang", label: "Langue parlée", value: null, box: [180, 176, 166, 30] },
 ];
@@ -39,8 +39,8 @@ function Fiche({ active }: { active: string | null }) {
           <text x="32" y="300">Traitement en cours :</text>
         </g>
         <g fontSize="15" {...hand}>
-          <text x="104" y="113">Mounira Trabelsi</text>
-          <text x="158" y="155">12/03/1968</text>
+          <text x="104" y="113">Zohra Ben Ammar</text>
+          <text x="158" y="155">05/06/1955</text>
           {/* Smudged writing: the reading says it could not read it. */}
           <text x="80" y="197" opacity="0.35" style={{ filter: "blur(1.4px)" }}>F?</text>
           <text x="224" y="197" opacity="0.3" style={{ filter: "blur(1.6px)" }}>arabe/tun.</text>
@@ -124,7 +124,7 @@ export function FicheScan({ onConfirm, onCancel }: { onConfirm: (f: FicheFields)
           </div>
           <div className="form-foot">
             <button type="button" className="btn btn-ghost" onClick={onCancel}>Remplir sans la fiche</button>
-            <button type="button" className="btn" onClick={() => onConfirm({ displayName: "Mounira Trabelsi", ageBand: "adult" })}>
+            <button type="button" className="btn" onClick={() => onConfirm({ displayName: "Zohra Ben Ammar", ageBand: "senior" })}>
               <Icon name="check" size={16} /> Utiliser ces valeurs dans le formulaire
             </button>
           </div>

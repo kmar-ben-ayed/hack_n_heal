@@ -3,7 +3,7 @@ import { cssVariables, googleFontsHref } from "@hk/ui";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
 
-export const metadata = { title: "HackNHeal · Espace médecin" };
+export const metadata = { title: "TabA3ni · تبعني · Espace médecin" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -38,11 +38,11 @@ export default function Login() {
 
   return (
     <div className="auth">
-      <section className="auth-panel" aria-label="HackNHeal">
+      <section className="auth-panel" aria-label="TabA3ni">
         <TilePattern />
         <span className="brand">
           <BrandMark onDark />
-          <span className="brand-name">HackNHeal<span className="brand-sub">Espace médecin</span></span>
+          <span className="brand-name">TabA3ni<span className="brand-sub">Espace médecin</span></span>
         </span>
         <p className="auth-promise">Ce que vit le patient entre deux consultations, enfin visible.</p>
         <ul className="auth-points">

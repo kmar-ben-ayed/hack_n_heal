@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ClinicPageProps } from "@hk/ui";
 import { PILL_COLORS, PILL_SHAPES, PrescriptionSet, type Medication, type PlanResponse } from "../contracts.js";
 import { addDays } from "../domain/schedule.js";
+import { ordonnanceHtml } from "./ordonnance.js";
 
 const SHAPE_FR: Record<(typeof PILL_SHAPES)[number], string> = { round: "Comprimé rond", oval: "Comprimé ovale", capsule: "Gélule", injection: "Injection", sachet: "Sachet", drops: "Gouttes" };
 const COLOR_FR: Record<(typeof PILL_COLORS)[number], string> = { white: "Blanc", yellow: "Jaune", orange: "Orange", pink: "Rose", red: "Rouge", blue: "Bleu", green: "Vert", brown: "Marron" };
@@ -195,6 +196,19 @@ export function PrescriptionEditor({ patient, api }: ClinicPageProps) {
     }
   }
 
+  /** Opens the printable prescription of the plan as typed (the print dialog saves it as PDF). */
+  async function ordonnance() {
+    const parsed = PrescriptionSet.safeParse({ medications: list!.map(fromDraft) });
+    if (!parsed.success || parsed.data.medications.length === 0) return setNotice("invalid");
+    const w = window.open("", "_blank");
+    if (!w) return setNotice("error");
+    const doctor = await api.get<{ displayName: string; phone: string | null }>("/core/doctor/profile").catch(() => null);
+    w.document.write(ordonnanceHtml(parsed.data.medications, { patientName: patient.patient.displayName, simulated: !!patient.patient.simulated, doctorName: doctor?.displayName ?? null, doctorPhone: doctor?.phone ?? null }, today()));
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  }
+
   return (
     <div className="card kit">
       <div className="kit-head">
@@ -218,6 +232,7 @@ export function PrescriptionEditor({ patient, api }: ClinicPageProps) {
             <button type="button" className="btn btn-secondary" disabled={list.length >= 20} onClick={() => { setNotice(null); setList([...list, blank()]); }}>+ Ajouter un médicament</button>
             <span className="spacer" />
             {notice === "saved" && <span role="status" className="badge badge-success">✓ Plan enregistré. Le patient le voit maintenant.</span>}
+            <button type="button" className="btn btn-secondary" disabled={list.length === 0} onClick={ordonnance}>Générer l&apos;ordonnance (PDF)</button>
             <button type="button" className="btn" onClick={save}>Enregistrer le plan</button>
           </div>
         </>

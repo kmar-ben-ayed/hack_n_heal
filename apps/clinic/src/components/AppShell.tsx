@@ -27,10 +27,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <header className="sidebar">
-        <Link href="/patients" className="brand" aria-label="HackNHeal, espace médecin : mes patients">
+        <Link href="/patients" className="brand" aria-label="TabA3ni, espace médecin : mes patients">
           <BrandMark />
           <span className="brand-name">
-            HackNHeal
+            TabA3ni
             <span className="brand-sub">Espace médecin</span>
           </span>
         </Link>
