@@ -7,3 +7,5 @@
   code validity, age-band bounds, consent rules for minors, age-adapted scales, weather advice beyond UV.
 
 Add sources and decisions here as Markdown. Anything a patient sees must trace back to a reviewed source.
+
+What is met, partial, simulated or not built, function by function: [verification.md](verification.md).

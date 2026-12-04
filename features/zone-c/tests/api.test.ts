@@ -8,7 +8,7 @@ import { createTestDb } from "@hk/db/testing";
 import { makeEntry } from "@hk/journal";
 import type { MealInput, ReviewData, TodayResponse } from "../contracts.js";
 import { createZoneCRouter, loadNutritionContent } from "../server/index.js";
-import { createWeatherClient } from "../server/weatherClient.js";
+import { createWeatherClient, demoWeatherFromEnv } from "../server/weatherClient.js";
 
 // Fixture rows: patient 1 is an adult with type 2 diabetes, followed by doctor ...001.
 const patientId = "11111111-1111-4111-8111-111111111111" as PatientId;
@@ -153,6 +153,21 @@ describe("zone C API: children, weather, tips, hygiene", () => {
     await on.call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: "tozeur", showNumbersToMinor: false });
     expect((await on.call("patient", "GET", "/weather")).json()).toMatchObject({ status: "card", kinds: ["heat"] });
     expect(on.weather).toHaveBeenCalledWith("tozeur", "2026-12-02");
+  });
+
+  it("uses the doctor's own threshold for this patient, and says when the forecast is the demo one", async () => {
+    const { call } = await setup(ALL, { forecast: async () => ({ uv: 9, tempMax: 37, simulated: true }) as never });
+    await call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: "sfax", showNumbersToMinor: false });
+    expect((await call("patient", "GET", "/weather")).json().status).toBe("not-configured");
+    const set = await call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: "sfax", showNumbersToMinor: false, heatMaxC: 36 });
+    expect(set.json()).toMatchObject({ heatMaxC: 36, uvIndexMax: null });
+    expect((await call("patient", "GET", "/weather")).json()).toMatchObject({ status: "card", kinds: ["heat"], simulated: true });
+    expect((await call("doctor", "PUT", `/patients/${patientId}/settings`, { governorate: "sfax", showNumbersToMinor: false, heatMaxC: 99 })).statusCode).toBe(400);
+  });
+
+  it("reads the demo forecast from ZONE_C_DEMO_WEATHER only when it is set", async () => {
+    expect(demoWeatherFromEnv({})).toBeUndefined();
+    expect(await demoWeatherFromEnv({ ZONE_C_DEMO_WEATHER: "uv=8, temp=36.5" })!("tunis", "2026-12-02")).toEqual({ uv: 8, tempMax: 36.5, simulated: true });
   });
 
   it("survives a weather failure", async () => {

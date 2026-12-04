@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Summarizer } from "../server/aiSummary.js";
-import { checkModelValues, parseNumber, pdfText, readLine, readSampleDate, retrieve, scanLabReport, sniff, toOurUnit } from "../server/labScan.js";
+import { checkModelValues, imageText, parseNumber, pdfText, readLine, readSampleDate, retrieve, scanLabReport, sniff, toOurUnit } from "../server/labScan.js";
 
 const pdf = readFileSync(new URL("./fixtures/bilan-fictif.pdf", import.meta.url));
 const b64 = (b: Uint8Array | string) => Buffer.from(b).toString("base64");
@@ -57,6 +57,36 @@ describe("reading a lab report", () => {
       ["hb", 11.2],
       ["plaquettes", 140],
     ]);
+  });
+});
+
+describe("realistic scans, read by the real OCR (fictitious reports, tests/fixtures)", () => {
+  const scanOf = async (file: string) => {
+    const buf = readFileSync(new URL(`./fixtures/${file}`, import.meta.url));
+    return scanLabReport({ today: "2026-12-04", imageText }, { mime: "image/jpeg", data: buf.toString("base64") });
+  };
+  const values = (r: Awaited<ReturnType<typeof scanOf>>) => Object.fromEntries(r.values.map((v) => [v.field, v.value]));
+
+  it("an office scan (tilted, blurred, specks): the results column, never the previous results or the birth date", async () => {
+    const r = await scanOf("bilan-scan-fictif.jpg");
+    expect(r.sampledOn).toBe("2026-11-25");
+    // Antériorité column (5 100, 201 000, 4,1...) is never taken; clearance and HbA1c are other tests.
+    expect(values(r)).toEqual({ crp: 9.6, vs: 38, gb: 4.2, plaquettes: 186, asat: 31, alat: 44, creatinine: 68.95 });
+    // The OCR put a stray "8" before 11,9 on the haemoglobin line: not read rather than read wrong.
+    expect(r.missing).toEqual(["hb", "proteinurie"]);
+  }, 60_000);
+
+  it("a phone photo (shadow, tilt, other units): units converted, 24 h is not a value, the 2nd-hour VS is not the VS", async () => {
+    const r = await scanOf("bilan-photo-fictif.jpg");
+    expect(r.sampledOn).toBe("2026-11-20");
+    expect(values(r)).toEqual({ crp: 21, gb: 7.3, hb: 12.8, plaquettes: 254, creatinine: 76, proteinurie: 0.32 });
+    expect(r.missing).toEqual(["vs", "asat", "alat"]);
+  }, 60_000);
+
+  it("the same two traps without OCR", () => {
+    expect(readLine(retrieve("Protéinurie des 24 h 320 mg/24h")[0]!)).toMatchObject({ field: "proteinurie", value: 0.32 });
+    expect(readLine(retrieve("Hémoglobine 8 11,9 g/dl 12-16")[0]!)).toBeNull();
+    expect(readLine(retrieve("Leucocytes 4 200 5 100")[0]!)).toBeNull();
   });
 });
 

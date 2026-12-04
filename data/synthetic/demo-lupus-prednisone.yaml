@@ -1,0 +1,59 @@
+id: demo-lupus-prednisone
+source: "Fictitious demo scenario written by the team for the 4-5 minute video. Not a real patient, not medical guidance."
+simulated: true
+
+# Loaded by `pnpm db:seed` (apps/api/src/seed.ts). Dates are relative to the day the seed runs,
+# so the demo always shows the last 4 weeks.
+patient:
+  displayName: "Leïla B. (fictive)"
+  ageBand: adult
+  sex: female
+  locale: fr
+  profiles: [lupus, corticotherapy]
+  # Demo login for the patient app (fictitious).
+  email: leila.demo@hacknheal.test
+  password: demo-leila-2026
+
+doctor:
+  phone: "+216 71 000 000"
+  secretaryPhone: "+216 71 000 001"
+
+days: 28
+
+treatment:
+  # The taper is read from this test case, so the demo and B1's tests use the same steps.
+  taper_case: taper-example.yaml
+  # Today falls in the taper's third step.
+  taper_started_days_ago: 15
+  prednisone:
+    times: ["08:00"]
+    dont_stop: "Votre corps a besoin de temps pour refaire sa propre cortisone : la dose baisse lentement, palier par palier. N'arrêtez pas d'un coup."
+  hydroxychloroquine:
+    dose: "200 mg"
+    times: ["20:00"]
+    # Fictitious rule set by the demo doctor: 2 missed in 3 days gives level 2.
+    missed_rule: { count: 2, windowDays: 3, level: 2 }
+    # Side effects the demo doctor asks the patient to report (fictitious list, doctor's words).
+    watch_effects: ["Troubles de la vue", "Nausées"]
+  # The demo doctor's sick-day plan, shown as written (fictitious text, not medical guidance).
+  sick_day_plan: "Texte fictif pour la démo : appelez le cabinet le jour même. Ne changez aucune dose sans avoir parlé à votre médecin."
+  # Share of past intakes answered "taken"; the others are split between "not taken" and no answer.
+  taken_share: 0.85
+  # The last two evenings of hydroxychloroquine are "not taken", so the missed-dose rule is met in the demo.
+  missed_last_evenings: 2
+
+checkin:
+  # Daily check-in (zone A), answered about 5 days out of 7. Scales 0-10.
+  answer_share: 0.7
+  fatigue: { start: 4, end: 7 }   # fatigue rises over the 4 weeks (what the doctor should notice)
+  pain: { start: 3, end: 4 }
+  day: { start: 7, end: 5 }
+
+lifestyle:
+  meal_share: 0.6
+  activity_days_per_week: 3
+  energy_share: 0.6
+  # Zone C settings typed by the demo doctor: her region and a sun-card threshold for this patient.
+  # DEMO VALUE, not validated by the med team: say so in the demo.
+  governorate: tunis
+  uv_index_max: 6

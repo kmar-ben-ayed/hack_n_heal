@@ -8,6 +8,7 @@ import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/lab
 import { useDoctor } from "@/lib/useDoctor";
 import { Icon } from "@/components/Icon";
 import { FieldError } from "@/components/States";
+import { FicheScan, type FicheFields } from "@/components/FicheScan";
 
 const AGE_HINTS: Record<AgeBand, string> = { child: "moins de 13 ans", teen: "13 à 17 ans", adult: "18 à 64 ans", senior: "65 ans et plus" };
 const LOCALE_HINTS: Record<Locale, string> = { fr: "Français", ar: "Arabe", "ar-TN": "Tounsi (darija)" };
@@ -24,6 +25,15 @@ export default function NewPatient() {
   const [profileError, setProfileError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"form" | "scan">("form");
+  const [fromFiche, setFromFiche] = useState(false);
+
+  function applyFiche(f: FicheFields) {
+    setName(f.displayName);
+    setAge(f.ageBand);
+    setFromFiche(true);
+    setMode("form");
+  }
 
   const toggle = (p: DiseaseProfile) => {
     setProfileError(false);
@@ -60,7 +70,25 @@ export default function NewPatient() {
         </div>
       </div>
 
+      <div className="choices" role="radiogroup" aria-label="Comment saisir le patient" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", marginBottom: "var(--s-md)" }}>
+        {([["form", "Remplir le formulaire", "edit"], ["scan", "Scanner une fiche patient papier", "camera"]] as const).map(([m, label, icon]) => (
+          <label key={m} className="choice">
+            <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} />
+            <Icon name={icon} />
+            <span>{label}{m === "scan" && <span className="sub">Simulation pour la démo</span>}</span>
+          </label>
+        ))}
+      </div>
+
+      {mode === "scan" ? (
+        <FicheScan onConfirm={applyFiche} onCancel={() => setMode("form")} />
+      ) : (
       <form className="card" onSubmit={submit}>
+        {fromFiche && (
+          <p className="sim-label" style={{ whiteSpace: "normal", marginBottom: "var(--s-md)" }} role="status">
+            <Icon name="info" size={14} /> Nom et tranche d'âge repris de la fiche scannée (simulation). Vérifiez-les, puis remplissez le reste.
+          </p>
+        )}
         <p className="note" style={{ marginBottom: "var(--s-lg)" }}>
           <Icon name="shield" />
           <span>
@@ -144,6 +172,7 @@ export default function NewPatient() {
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 }

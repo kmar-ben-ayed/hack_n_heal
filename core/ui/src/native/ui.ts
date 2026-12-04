@@ -14,6 +14,8 @@ export interface PatientUi {
   fontScale: number;
   minTouch: number;
   showPictograms: boolean;
+  /** Seniors and children: screens with a listen button read themselves once when they open (task K8). */
+  readAloudByDefault: boolean;
   /** Scales a base size by the age band. */
   fs: (n: number) => number;
   /** The font family for a weight in this language (custom fonts carry their own weight). */
@@ -29,6 +31,7 @@ export function patientUi(locale: Locale, ageBand: AgeBand = "adult"): PatientUi
     fontScale: t.fontScale,
     minTouch: t.minTouch,
     showPictograms: t.showPictograms,
+    readAloudByDefault: t.readAloudByDefault,
     fs: (n) => Math.round(n * t.fontScale),
     family: (w = "regular") => familyFor(rtl, w),
   };

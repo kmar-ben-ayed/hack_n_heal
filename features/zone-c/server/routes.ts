@@ -46,7 +46,7 @@ import { totalsOf } from "../domain/totals.js";
 import { numbersVisible } from "../domain/visibility.js";
 import { weatherCard } from "../domain/weather.js";
 import { loadNutritionContent, type NutritionContent } from "./content.js";
-import { createWeatherClient, type WeatherClient } from "./weatherClient.js";
+import { createWeatherClient, demoWeatherFromEnv, type WeatherClient } from "./weatherClient.js";
 
 export interface ZoneCRouterOptions {
   content?: NutritionContent;
@@ -86,7 +86,7 @@ async function lastReview(j: JournalStore, id: PatientId): Promise<LastReview | 
 
 export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter {
   const content = opts.content ?? defaultContent();
-  const weather = opts.weather ?? createWeatherClient();
+  const weather = opts.weather ?? demoWeatherFromEnv() ?? createWeatherClient();
   const now = opts.now ?? (() => new Date());
 
   return (s) => async (app) => {
@@ -409,14 +409,16 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     app.get("/weather", patientOnly, async (req, reply) => {
       const ctx = await patientWith(req, reply, "c.uv-reminder", "c.weather");
       if (!ctx) return reply;
-      const { governorate } = await settingsOf(journal, ctx.patient.id);
+      const settings = await settingsOf(journal, ctx.patient.id);
+      const { governorate } = settings;
       const empty = (status: WeatherResponse["status"]): WeatherResponse => ({ status, kinds: [], advice: [] });
       if (!governorate) return empty("no-location");
-      const card = (f: { uv: number | null; tempMax: number | null }) => weatherCard(f, ctx.enabledModules, ctx.patient.profiles, content.weather);
+      const card = (f: { uv: number | null; tempMax: number | null }) => weatherCard(f, ctx.enabledModules, ctx.patient.profiles, content.weather, settings);
       // Nothing to compare with: do not call the weather service.
       if (card({ uv: null, tempMax: null }).status === "not-configured") return empty("not-configured");
       try {
-        return card(await weather(governorate, today()));
+        const forecast = await weather(governorate, today());
+        return forecast.simulated ? { ...card(forecast), simulated: true } : card(forecast);
       } catch (e) {
         app.log.warn(`weather unavailable: ${String(e)}`);
         return empty("unavailable");

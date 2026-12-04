@@ -29,3 +29,19 @@ export { defaultModulesFor } from "./profiles.js";
 export { createSession, deleteSession, deleteSessionsOf, resolveSession, type Role, type Session } from "./sessions.js";
 export { hashPassword, verifyPassword } from "./password.js";
 export { createZoneServices, requireRole, type ZoneApiRouter, type ZoneServices } from "./zone.js";
+export { alertSummaries, listAlerts, markAlertSeen, raiseAlert, type RaiseAlertOptions, type RaisedAlert } from "./alerts.js";
+export { coreSummaryRoutes, type SummaryRoutesOptions } from "./summary.js";
+export { corePhoneRoutes, type PhoneRoutesOptions } from "./phone.js";
+export { agendaSlots, appointmentReminders, coreAppointmentRoutes } from "./appointments.js";
+export { doctorSignupRoutes, pendingApplication } from "./signup.js";
+export { accessLogDays, actionOf, doctorOpensPatient, logAccess } from "./access.js";
+export {
+  acceptConsent,
+  addCaregiver,
+  caregiverByCode,
+  consentStatus,
+  corePrivacyRoutes,
+  listCaregivers,
+  revokeCaregiver,
+  updateCaregiver,
+} from "./privacy.js";

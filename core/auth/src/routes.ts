@@ -8,7 +8,10 @@ import {
   PatientCredentialsRequest,
   PatientLoginRequest,
   SetModulesRequest,
+  UpdateDoctorProfileRequest,
   type ActivateResponse,
+  type CareTeam,
+  type DoctorProfile,
   type CreatePatientResponse,
   type DoctorId,
   type PatientId,
@@ -16,9 +19,11 @@ import {
   ACTIVITY_DAYS,
   type ActivityItem,
 } from "@hk/contracts";
-import { doctors, type Db } from "@hk/db";
 import { createPostgresJournal } from "@hk/journal";
+import { doctors, patients, type Db } from "@hk/db";
+import { doctorOpensPatient } from "./access.js";
 import { ActivationError, issueActivationCode, redeemActivationCode } from "./activation.js";
+import { alertSummaries, listAlerts, markAlertSeen } from "./alerts.js";
 import { verifyPassword } from "./password.js";
 import {
   createPatient,
@@ -32,6 +37,7 @@ import {
   verifyPatientLogin,
 } from "./patients.js";
 import { createSession, deleteSession, deleteSessionsOf } from "./sessions.js";
+import { pendingApplication } from "./signup.js";
 import { requireRole as requireRoleFor } from "./zone.js";
 
 const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -70,9 +76,21 @@ export function coreAuthRoutes(db: Db) {
       const body = DoctorLoginRequest.parse(req.body);
       const [doc] = await db.select().from(doctors).where(eq(doctors.email, body.email));
       if (!doc?.passwordHash || !(await verifyPassword(body.password, doc.passwordHash)))
-        return reply.code(401).send({ error: "wrong-credentials" });
+        return reply.code(401).send({ error: !doc && (await pendingApplication(db, body.email)) ? "pending-verification" : "wrong-credentials" });
       const s = await createSession(db, "doctor", doc.id);
       return { token: s.token, expiresAt: s.expiresAt.toISOString() };
+    });
+
+    // The doctor's practice numbers, for the patient's emergency sheet (task K7).
+    const profileOf = async (doctorId: string): Promise<DoctorProfile | null> => {
+      const [d] = await db.select().from(doctors).where(eq(doctors.id, doctorId));
+      return d ? { displayName: d.displayName, phone: d.phone, secretaryPhone: d.secretaryPhone } : null;
+    };
+    app.get("/doctor/profile", doctorOnly, async (req, reply) => (await profileOf(req.session!.subjectId)) ?? reply.code(404).send({ error: "not-found" }));
+    app.put("/doctor/profile", doctorOnly, async (req, reply) => {
+      const body = UpdateDoctorProfileRequest.parse(req.body);
+      await db.update(doctors).set({ phone: body.phone, secretaryPhone: body.secretaryPhone }).where(eq(doctors.id, req.session!.subjectId));
+      return (await profileOf(req.session!.subjectId)) ?? reply.code(404).send({ error: "not-found" });
     });
 
     app.get("/patients", doctorOnly, async (req) => listPatients(db, req.session!.subjectId));
@@ -86,7 +104,7 @@ export function coreAuthRoutes(db: Db) {
     });
 
     app.get<{ Params: { id: string } }>("/patients/:id", doctorOnly, async (req, reply) => {
-      const p = await getPatientForDoctor(db, req.session!.subjectId, req.params.id);
+      const p = await doctorOpensPatient(db, req, req.params.id);
       return p ?? reply.code(404).send({ error: "not-found" });
     });
 
@@ -102,6 +120,21 @@ export function coreAuthRoutes(db: Db) {
       if (!p) return reply.code(404).send({ error: "not-found" });
       const c = await issueActivationCode(db, p.patient.id);
       return { code: c.code, expiresAt: c.expiresAt.toISOString() };
+    });
+
+    // Alerts raised by any zone through ZoneServices.raiseAlert (task K1).
+    app.get("/alerts", doctorOnly, async (req) => alertSummaries(db, req.session!.subjectId));
+
+    app.get<{ Params: { id: string } }>("/patients/:id/alerts", doctorOnly, async (req, reply) => {
+      const p = await doctorOpensPatient(db, req, req.params.id);
+      return p ? listAlerts(db, p.patient.id) : reply.code(404).send({ error: "not-found" });
+    });
+
+    app.put<{ Params: { id: string; alertId: string } }>("/patients/:id/alerts/:alertId/seen", doctorOnly, async (req, reply) => {
+      const p = await getPatientForDoctor(db, req.session!.subjectId, req.params.id);
+      if (!p || !/^[0-9a-f-]{36}$/i.test(req.params.alertId)) return reply.code(404).send({ error: "not-found" });
+      const a = await markAlertSeen(db, p.patient.id, req.params.alertId, req.session!.subjectId);
+      return a ?? reply.code(404).send({ error: "not-found" });
     });
 
     app.post("/activate", async (req) => {
@@ -144,6 +177,16 @@ export function coreAuthRoutes(db: Db) {
     app.post("/patient/logout", patientOnly, async (req, reply) => {
       await deleteSession(db, bearer(req)!);
       return reply.code(204).send();
+    });
+
+    /** The patient's own doctor's numbers (emergency sheet). Null numbers: the sheet says they are not filled in. */
+    app.get("/me/care-team", patientOnly, async (req, reply) => {
+      const [row] = await db
+        .select({ doctorName: doctors.displayName, doctorPhone: doctors.phone, secretaryPhone: doctors.secretaryPhone })
+        .from(patients)
+        .innerJoin(doctors, eq(doctors.id, patients.doctorId))
+        .where(eq(patients.id, req.session!.subjectId));
+      return row ? (row satisfies CareTeam) : reply.code(404).send({ error: "not-found" });
     });
 
     app.get("/me", patientOnly, async (req, reply) => {

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { routesFor, type ActivityItem, type ModuleId, type PatientWithModules } from "@hk/contracts";
+import { routesFor, type ActivityItem, type CareTeam, type ModuleId, type PatientWithModules } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
 import { color, createZoneApi, radius, space } from "@hk/ui";
-import { DotRing, Icon, Meter, Page, Rings, SimLabel, Sprig, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
+import { DotRing, Icon, ListenButton, Meter, Page, Rings, SimLabel, Sprig, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
 import { API_URL } from "../lib/config";
 import { buildDashboard, type FeedItem } from "../lib/dashboard";
 import { tokenStore } from "../lib/storage";
@@ -27,12 +27,15 @@ export function HomeScreen({
   onOpen,
   onTab,
   onTodo,
+  loadCareTeam,
 }: {
   ctx: PatientWithModules;
   onOpen: (path: string) => void;
   onTab: (zone: "a" | "b" | "c") => void;
   /** Reports what is left to do today, per zone, for the tab bar's counts. */
   onTodo?: (todo: Record<"a" | "b" | "c", number>) => void;
+  /** The doctor's numbers for the emergency sheet. */
+  loadCareTeam?: () => Promise<CareTeam>;
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
@@ -91,6 +94,16 @@ export function HomeScreen({
             <Txt ui={ui} variant="h1" tone="onPrimary" serif>{firstName.slice(0, 1).toUpperCase()}</Txt>
           </View>
         </View>
+
+        <ListenButton
+          ui={ui}
+          lines={[
+            `${L("home.greeting")} ${firstName}`,
+            today(locale),
+            L("home.today"),
+            ...(dash.feed.length === 0 ? [L("home.today-empty")] : dash.feed.filter((f) => f.state !== "done").slice(0, ui.showPictograms ? 1 : 3).map((f) => L(`feed.${f.kind}` as PatientStringKey))),
+          ]}
+        />
 
         {/* My day: what is done today, as a ring of dots and one meter per zone */}
         {tasks.length > 0 && (
@@ -220,7 +233,7 @@ export function HomeScreen({
           <Txt ui={ui} variant="h3" tone="inkSoft" serif style={{ flex: 1, paddingTop: space.xs }}>{L("home.note")}</Txt>
         </View>
       </Page>
-      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} />
+      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} loadCareTeam={loadCareTeam} />
     </>
   );
 }

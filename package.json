@@ -12,7 +12,7 @@
     "validate:data": "tsx tooling/validate-data.ts",
     "check:wording": "tsx tooling/check-safety-wording.ts",
     "db:up": "docker compose up -d db",
-    "db:seed": "tsx data/seed/seed.ts"
+    "db:seed": "pnpm --filter @hk/app-api seed"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

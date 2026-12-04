@@ -2,7 +2,7 @@
 
 Owner: see `.github/CODEOWNERS`. PDF page: 5.
 
-Doctor writes the plan (drug, dose, rhythm, taper steps); dose of the day and taper calendar with fixed rules, no AI; reminders with pill shape and colour; adherence (taken/missed); side effects to watch per drug; 3D body model for injection sites; "don't stop on your own". Optional: emergency steroid card, sick-day plan, prescription photo fallback. Limit: the app never changes a dose. Taper logic is tested against the med team's cases in data/test-cases/.
+Doctor writes the plan (drug, dose, rhythm, taper steps); dose of the day and taper calendar with fixed rules, no AI; reminders with pill shape and colour; adherence (taken/missed); side effects to watch per drug; a personal 3D body for injection sites (blended from the height, weight and sex with the Anny model; 2D drawing as fallback; regenerate the body with tooling/bake-anny-body.py); "don't stop on your own". Optional: emergency steroid card, sick-day plan, prescription photo fallback. Limit: the app never changes a dose. Taper logic is tested against the med team's cases in data/test-cases/.
 
 | Folder | What goes here |
 | --- | --- |

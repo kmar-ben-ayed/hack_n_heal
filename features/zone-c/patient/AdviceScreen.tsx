@@ -62,6 +62,7 @@ export function AdviceScreen({ ctx, api }: PatientScreenProps) {
       {today && (
         <Section ui={ui} title={today.kinds.map((k) => tc(locale, `c.weather.${k}`)).join(" · ")}>
           {today.advice.map((a) => <Point key={a.fr} ui={ui} text={pick(a, locale)} />)}
+          {today.simulated && <Txt ui={ui} variant="small" tone="muted">{tc(locale, "c.weather.simulated")}</Txt>}
         </Section>
       )}
 

@@ -118,6 +118,16 @@ describe("weather card", () => {
     const unset = { ...content, thresholds: { uv_index_max: null, temperature_max_c: null } };
     expect(weatherCard(hot, ["c.uv-reminder", "c.weather"], ["lupus", "diabetes-t1"], unset).status).toBe("not-configured");
   });
+  it("uses this patient's thresholds when the doctor set them, else the med team's", () => {
+    const unset = { ...content, thresholds: { uv_index_max: null, temperature_max_c: null } };
+    expect(weatherCard({ uv: 7, tempMax: 30 }, ["c.uv-reminder"], ["lupus"], unset, { uvIndexMax: 7, heatMaxC: null })).toMatchObject({ status: "card", kinds: ["uv"] });
+    expect(weatherCard({ uv: 6, tempMax: 30 }, ["c.uv-reminder"], ["lupus"], unset, { uvIndexMax: 7, heatMaxC: null }).status).toBe("none");
+    // The doctor's value wins over the med team's, both ways.
+    expect(weatherCard({ uv: 7, tempMax: 30 }, ["c.uv-reminder"], ["lupus"], content, { uvIndexMax: 8, heatMaxC: null }).status).toBe("none");
+    expect(weatherCard({ uv: 3, tempMax: 30 }, ["c.uv-reminder"], ["lupus"], content, { uvIndexMax: 3, heatMaxC: null }).status).toBe("card");
+    // A heat threshold does nothing for a patient without diabetes.
+    expect(weatherCard(hot, ["c.weather"], ["lupus"], unset, { uvIndexMax: null, heatMaxC: 30 }).status).toBe("not-configured");
+  });
 });
 
 describe("summary", () => {

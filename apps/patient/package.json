@@ -19,18 +19,24 @@
     "@hk/contracts": "workspace:*",
     "@hk/i18n": "workspace:*",
     "@hk/ui": "workspace:*",
+    "@hk/voice": "workspace:*",
     "@hk/zone-a": "workspace:*",
     "@hk/zone-b": "workspace:*",
     "@hk/zone-c": "workspace:*",
     "expo": "~53.0.27",
     "expo-constants": "~17.1.8",
     "expo-font": "~13.3.2",
+    "expo-gl": "~15.1.7",
+    "expo-notifications": "~0.31.4",
     "expo-secure-store": "~14.2.4",
+    "expo-speech": "~13.1.7",
     "expo-status-bar": "~2.2.3",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-native": "0.79.7",
-    "react-native-web": "~0.20.0"
+    "react-native-svg": "15.11.2",
+    "react-native-web": "~0.20.0",
+    "three": "0.170.0"
   },
   "devDependencies": {
     "@types/react": "~19.0.10"

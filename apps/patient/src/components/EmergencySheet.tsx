@@ -1,15 +1,22 @@
+import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, StyleSheet, View } from "react-native";
+import type { CareTeam } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
 import { Button, Txt, type PatientUi } from "@hk/ui/native";
 
 /**
  * Emergency sheet. Order is fixed by PRODUCT.md: SAMU 190 first and largest, then the doctor,
- * then the secretary. The doctor's and secretary's numbers are not in the data yet, so those two
- * rows say so instead of calling a made-up number.
+ * then the secretary, with the numbers the doctor saved (task K7). A number the doctor has not filled in
+ * (or that could not be loaded) says so instead of calling a made-up number. SAMU never waits for the load.
  */
-export function EmergencySheet({ ui, open, onClose }: { ui: PatientUi; open: boolean; onClose: () => void }) {
+export function EmergencySheet({ ui, open, onClose, loadCareTeam }: { ui: PatientUi; open: boolean; onClose: () => void; loadCareTeam?: () => Promise<CareTeam> }) {
   const L = (k: Parameters<typeof t>[1]) => t(ui.locale, k);
+  const [team, setTeam] = useState<CareTeam | null>(null);
+  useEffect(() => {
+    if (open && loadCareTeam) loadCareTeam().then(setTeam, () => setTeam(null));
+  }, [open, loadCareTeam]);
+  const numbers = { "emergency.doctor": team?.doctorPhone ?? null, "emergency.secretary": team?.secretaryPhone ?? null } as const;
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={L("emergency.close")} />
@@ -23,12 +30,26 @@ export function EmergencySheet({ ui, open, onClose }: { ui: PatientUi; open: boo
         >
           <Txt ui={ui} variant="h2" tone="onPrimary" center>{L("emergency.samu")}</Txt>
         </Pressable>
-        {(["emergency.doctor", "emergency.secretary"] as const).map((k) => (
-          <View key={k} style={[styles.row, { minHeight: ui.minTouch, flexDirection: ui.rtl ? "row-reverse" : "row" }]} accessible>
-            <Txt ui={ui} variant="label" style={{ flex: 1 }}>{L(k)}</Txt>
-            <Txt ui={ui} variant="small" tone="muted">{L("emergency.soon")}</Txt>
-          </View>
-        ))}
+        {(["emergency.doctor", "emergency.secretary"] as const).map((k) => {
+          const number = numbers[k];
+          return number ? (
+            <Pressable
+              key={k}
+              accessibilityRole="button"
+              accessibilityLabel={`${L(k)} ${number}`}
+              onPress={() => Linking.openURL(`tel:${number.replace(/\s+/g, "")}`)}
+              style={({ pressed }) => [styles.row, { minHeight: ui.minTouch, flexDirection: ui.rtl ? "row-reverse" : "row" }, pressed && { opacity: 0.85 }]}
+            >
+              <Txt ui={ui} variant="label" style={{ flex: 1 }}>{L(k)}</Txt>
+              <Txt ui={ui} variant="label" tone="primary">{number}</Txt>
+            </Pressable>
+          ) : (
+            <View key={k} style={[styles.row, { minHeight: ui.minTouch, flexDirection: ui.rtl ? "row-reverse" : "row" }]} accessible>
+              <Txt ui={ui} variant="label" style={{ flex: 1 }}>{L(k)}</Txt>
+              <Txt ui={ui} variant="small" tone="muted">{L("emergency.soon")}</Txt>
+            </View>
+          );
+        })}
         <Button ui={ui} variant="secondary" label={L("emergency.close")} onPress={onClose} />
       </View>
     </Modal>

@@ -17,7 +17,13 @@
     "@hk/journal": "workspace:*",
     "@hk/safety": "workspace:*",
     "@hk/ui": "workspace:*",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "expo-gl": "~15.1.7",
+    "expo-image-picker": "~16.1.4",
     "fastify": "^5.2.0",
+    "react-native-svg": "15.11.2",
+    "tesseract.js": "^7.0.0",
+    "three": "0.170.0",
     "zod": "^3.24.1"
   },
   "peerDependencies": {
@@ -28,8 +34,10 @@
     "@electric-sql/pglite": "^0.2.15",
     "@hk/db": "workspace:*",
     "@types/react": "~19.0.10",
+    "@types/three": "0.170.0",
     "drizzle-orm": "^0.38.3",
     "react": "19.0.0",
-    "react-native": "0.79.7"
+    "react-native": "0.79.7",
+    "yaml": "^2.6.1"
   }
 }

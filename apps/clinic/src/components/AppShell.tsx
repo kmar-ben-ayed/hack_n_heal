@@ -9,13 +9,15 @@ import { Icon, type IconName } from "./Icon";
 const NAV: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
   { href: "/patients", label: "Mes patients", icon: "users", match: (p) => p === "/patients" || (p.startsWith("/patients/") && p !== "/patients/new") },
   { href: "/patients/new", label: "Nouveau patient", icon: "userPlus", match: (p) => p === "/patients/new" },
+  { href: "/appointments", label: "Rendez-vous", icon: "calendar", match: (p) => p === "/appointments" },
+  { href: "/profile", label: "Mon cabinet", icon: "phone", match: (p) => p === "/profile" },
 ];
 
 /** Sidebar on desktop, top bar on tablet and phone. The login page has its own full-screen layout. */
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "/";
   const router = useRouter();
-  if (path === "/login") return <>{children}</>;
+  if (path === "/login" || path === "/signup") return <>{children}</>;
 
   function logout() {
     session.clear();

@@ -4,7 +4,7 @@ import type { ModuleId, PatientId } from "@hk/contracts";
 import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { doctors } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
-import type { AdherenceResponse, DayResponse, PlanResponse, UpcomingResponse } from "../contracts.js";
+import type { AdherenceResponse, DayResponse, PlanResponse, TaperResponse, UpcomingResponse } from "../contracts.js";
 import { adherenceSummary, createZoneBRouter } from "../server/index.js";
 
 // Fixture rows: patient 1 is followed by doctor ...001.
@@ -108,5 +108,37 @@ describe("zone B API: plan, doses of the day, reminders, adherence", () => {
     expect((await call("other", "PUT", `/patients/${patientId}/plan`, plan)).statusCode).toBe(404);
     expect((await call("other", "GET", `/patients/${patientId}/adherence`)).statusCode).toBe(404);
     expect((await call("patient", "PUT", `/patients/${patientId}/plan`, plan)).statusCode).toBe(401);
+  });
+
+  it("taper: the doctor writes the steps, the patient sees today's step dose on the calendar and on the dose of the day", async () => {
+    const { call } = await setup([...ALL, "b.taper-calendar"]);
+    // Started 28 November: 20 mg for 3 days, then 15 mg for 4 days, then 10 mg for 2 days (fictitious).
+    const taperPlan = {
+      medications: [
+        plan.medications[0],
+        { id: PRED, name: "Prednisone", dose: "20 mg", schedule: { kind: "daily", times: ["08:00"] }, startDate: "2026-11-28", taper: { steps: [{ dose: "20 mg", days: 3 }, { dose: "15 mg", days: 4 }, { dose: "10 mg", days: 2 }] } },
+      ],
+    };
+    expect((await call("doctor", "PUT", `/patients/${patientId}/plan`, taperPlan)).statusCode).toBe(200);
+    const t = (await call("patient", "GET", "/taper")).json<TaperResponse>();
+    expect(t.day).toBe("2026-12-02");
+    expect(t.tapers).toHaveLength(1);
+    expect(t.tapers[0]).toMatchObject({ name: "Prednisone", startDate: "2026-11-28", endDate: "2026-12-06", today: { kind: "step", dose: "15 mg", step: 2, steps: 3, dayInStep: 2, stepDays: 4 } });
+    expect(t.tapers[0]!.next.slice(4, 6)).toEqual([{ day: "2026-12-06", dose: "10 mg" }, { day: "2026-12-07", dose: null }]);
+    expect((await call("doctor", "GET", `/patients/${patientId}/taper`)).json<TaperResponse>().tapers[0]!.today).toMatchObject({ dose: "15 mg" });
+
+    const today = (await call("patient", "GET", "/today")).json<DayResponse>();
+    expect(today.doses.map((d) => `${d.name} ${d.dose}`)).toEqual(["Prednisone 15 mg"]);
+    expect(today.doses[0]!.taper).toEqual({ step: 2, steps: 3 });
+    // After the last step, the app gives no dose (the patient asks the doctor).
+    expect((await call("patient", "GET", "/upcoming")).json<UpcomingResponse>().days[5]!.doses.map((d) => d.name)).toEqual([]);
+    // An end date next to a taper is refused: the last step ends it.
+    expect((await call("doctor", "PUT", `/patients/${patientId}/plan`, { medications: [{ ...taperPlan.medications[1], endDate: "2026-12-20" }] })).statusCode).toBe(400);
+  });
+
+  it("taper calendar needs its module", async () => {
+    const { call } = await setup();
+    expect((await call("patient", "GET", "/taper")).statusCode).toBe(403);
+    expect((await call("other", "GET", `/patients/${patientId}/taper`)).statusCode).toBe(404);
   });
 });

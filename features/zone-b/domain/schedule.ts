@@ -1,4 +1,4 @@
-import type { AdherenceLine, Dose, DoseRecord, Medication } from "../contracts.js";
+import type { AdherenceLine, Dose, DoseRecord, Medication, MissedRule, TaperDay, TaperStepView, TaperView } from "../contracts.js";
 
 /** Tunisia is UTC+1 all year. */
 const OFFSET = 3_600_000;
@@ -35,7 +35,62 @@ export function planFor(versions: readonly PlanVersion[], day: string): PlanVers
   return found ?? versions[0] ?? null;
 }
 
-const active = (m: Medication, day: string) => m.startDate <= day && (!m.endDate || day <= m.endDate);
+/** The taper's steps with their dates: the first starts on the drug's start date, each follows the one before. */
+export function taperSteps(m: Medication): TaperStepView[] {
+  if (!m.taper) return [];
+  let from = m.startDate;
+  return m.taper.steps.map((s) => {
+    const step = { dose: s.dose, days: s.days, from, to: addDays(from, s.days - 1) };
+    from = addDays(from, s.days);
+    return step;
+  });
+}
+
+/** Where a day falls in the doctor's taper. Only the doctor's steps give a dose; outside them there is none. */
+export function taperDay(m: Medication, day: string): TaperDay | null {
+  const steps = taperSteps(m);
+  if (!steps.length) return null;
+  if (day < m.startDate) return { kind: "before", startDate: m.startDate };
+  const i = steps.findIndex((s) => s.from <= day && day <= s.to);
+  if (i < 0) return { kind: "ended", lastDay: steps[steps.length - 1]!.to };
+  const s = steps[i]!;
+  const dayInStep = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${s.from}T00:00:00Z`)) / DAY_MS) + 1;
+  return { kind: "step", dose: s.dose, step: i + 1, steps: steps.length, dayInStep, stepDays: s.days };
+}
+
+/** The doctor's dose for that day: the step's dose for a taper, the plan's dose otherwise; null if not on that day. */
+export function doseOn(m: Medication, day: string): string | null {
+  if (!active(m, day)) return null;
+  const t = taperDay(m, day);
+  return t ? (t.kind === "step" ? t.dose : null) : m.dose;
+}
+
+/** A taper as the patient's calendar shows it, from a given day. */
+export function taperView(m: Medication, day: string, nextDays = 14): TaperView {
+  const steps = taperSteps(m);
+  return {
+    medicationId: m.id,
+    name: m.name,
+    ...(m.shape && { shape: m.shape }),
+    ...(m.color && { color: m.color }),
+    ...(m.note && { note: m.note }),
+    schedule: m.schedule,
+    startDate: m.startDate,
+    endDate: steps[steps.length - 1]!.to,
+    steps,
+    today: taperDay(m, day)!,
+    next: Array.from({ length: nextDays }, (_, i) => {
+      const d = addDays(day, i);
+      return { day: d, dose: doseOn(m, d) };
+    }),
+  };
+}
+
+const active = (m: Medication, day: string) => {
+  if (m.startDate > day) return false;
+  if (m.taper) return taperDay(m, day)?.kind === "step";
+  return !m.endDate || day <= m.endDate;
+};
 const timesOn = (m: Medication, day: string): string[] =>
   m.schedule.kind === "daily" ? [...m.schedule.times].sort() : m.schedule.weekday === weekdayOf(day) ? [m.schedule.time] : [];
 
@@ -56,10 +111,12 @@ export function dosesOn(versions: readonly PlanVersion[], records: Map<string, R
       timesOn(m, day).map((time): Dose => {
         const slot = `${day}T${time}`;
         const r = records.get(`${m.id}|${slot}`);
+        const t = taperDay(m, day);
         return {
           medicationId: m.id,
           name: m.name,
-          dose: m.dose,
+          dose: t?.kind === "step" ? t.dose : m.dose,
+          ...(t?.kind === "step" && { taper: { step: t.step, steps: t.steps } }),
           ...(m.shape && { shape: m.shape }),
           ...(m.color && { color: m.color }),
           ...(m.note && { note: m.note }),
@@ -98,4 +155,22 @@ export function adherence(versions: readonly PlanVersion[], records: Map<string,
     lines.set(d.medicationId, l);
   }
   return { lines: [...lines.values()], doses: doses.reverse() };
+}
+
+/**
+ * Missed intakes of one drug over the rule's window (today and the days before), counting only intakes whose
+ * time has passed. "Not taken", "not sure" and "no answer" all count: a missing answer is never good news.
+ */
+export function missedCount(
+  versions: readonly PlanVersion[],
+  records: Map<string, RecordEntry>,
+  medicationId: string,
+  rule: MissedRule,
+  now: Date,
+): { missed: number; notTakenEntryIds: string[] } {
+  const today = dayOf(now.toISOString());
+  const { doses } = adherence(versions, records, addDays(today, -(rule.windowDays - 1)), now);
+  const mine = doses.filter((d) => d.medicationId === medicationId && d.status !== "taken");
+  const ids = mine.flatMap((d) => (d.status === "not-taken" || d.status === "unsure" ? [records.get(`${d.medicationId}|${d.slot}`)?.entryId].filter((x): x is string => !!x) : []));
+  return { missed: mine.length, notTakenEntryIds: ids };
 }

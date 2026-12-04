@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import type { Locale } from "@hk/contracts";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import type { CareTeam, Locale } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
-import { Button, Card, Hero, Icon, Meter, Page, patientUi, SimLabel, Txt, type IconName, type PatientUi } from "@hk/ui/native";
-import type { AdherenceResponse, DayResponse, Dose, DoseStatus, Medication, PlanResponse, UpcomingResponse } from "../contracts.js";
+import { Button, Card, Hero, Icon, ListenButton, Meter, Page, patientUi, phoneNotifier, SimLabel, TextField, Txt, type IconName, type PatientUi } from "@hk/ui/native";
+import { AVATAR_SKINS, AvatarInput, INJECTION_AREAS, SICK_DAY_SIGNS, type AvatarSkin, type EmergencyCardResponse, type InjectionArea, type InjectionSitesResponse, type PhotoReading, type Proposal, type SickDayReportResponse, type SickDayResponse, type SideEffectsResponse } from "../contracts.js";
+import type { AdherenceResponse, DayResponse, DontStopResponse, Dose, DoseStatus, InsulinDoseResponse, InsulinView, Medication, MissedStatus, PlanResponse, TaperResponse, TaperView, UpcomingResponse } from "../contracts.js";
+import { taperSteps } from "../domain/schedule.js";
 import { tb, type ZoneBStringKey } from "../i18n/index.js";
+import { DEFAULT_AVATAR, type AvatarParams, type AvatarSex } from "../domain/avatar.js";
+import { BodyMap, SKIN_TONES, viewOf, type BodyView } from "./BodyMap.js";
+import { Body3D } from "./body3d/Body3D.js";
 
 const useUi = (ctx: PatientScreenProps["ctx"]) => patientUi(ctx.patient.locale, ctx.patient.ageBand);
 
@@ -127,6 +133,7 @@ function DoseCard({ ui, dose, onAnswer, busy }: { ui: PatientUi; dose: Dose; onA
         </View>
         {answered && <StatusPill ui={ui} status={dose.status} />}
       </View>
+      {dose.taper ? <Txt ui={ui} variant="small" tone="muted">{tb(ui.locale, "b.dose.taper-step", dose.taper)}</Txt> : null}
       {dose.note ? (
         <View style={[styles.noteBox, { flexDirection: row }]}>
           <Icon name="chat" color={color.primary} size={16} />
@@ -207,9 +214,20 @@ export function PlanScreen({ ctx, api }: PatientScreenProps) {
         <Empty ui={ui} text={tb(locale, "b.plan.empty")} />
       ) : (
         <>
+          <ListenButton
+            ui={ui}
+            lines={data.medications.flatMap((m) => [
+              `${m.name}, ${m.dose}`,
+              m.schedule.kind === "daily"
+                ? tb(locale, "b.plan.daily", { times: [...m.schedule.times].sort().join(", ") })
+                : tb(locale, "b.plan.weekly", { weekday: weekdayName(m.schedule.weekday, locale), time: m.schedule.time }),
+              m.note && `${tb(locale, "b.plan.note")} : ${m.note}`,
+            ])}
+          />
           {data.medications.map((m) => (
             <View key={m.id} style={styles.dose}>
               <DrugHead ui={ui} m={m} />
+              {m.taper ? <TaperSummary ui={ui} m={m} /> : null}
               <View style={[styles.chips, { flexDirection: row }]}>
                 <View style={styles.rhythm}>
                   <Txt ui={ui} variant="small" tone="onPrimary">
@@ -307,6 +325,21 @@ export function TodayScreen({ ctx, api }: PatientScreenProps) {
     >
       {today.data && (
         <>
+          <ListenButton
+            ui={ui}
+            lines={[
+              tb(locale, "b.today.title"),
+              formatDay(today.data.day, locale),
+              ...(today.data.safety ?? []).flatMap((i) => [tb(locale, `b.safety.${i.level}`), tb(locale, "b.safety.missed", { name: i.name, missed: i.missed, days: i.rule.windowDays })]),
+              ...(today.data.doses.length === 0 ? [tb(locale, "b.today.empty")] : []),
+              ...today.data.doses.flatMap((d) => [
+                `${d.slot.slice(11)}, ${d.name}, ${d.dose}`,
+                d.note && `${tb(locale, "b.plan.note")} : ${d.note}`,
+                tb(locale, STATUS_KEY[d.status]),
+              ]),
+            ]}
+          />
+          {today.data.safety?.length ? <MissedBanner ui={ui} items={today.data.safety} /> : null}
           {notice === "saved" && <Banner ui={ui} text={tb(locale, "b.dose.saved")} />}
           {notice === "already" && <Banner ui={ui} text={tb(locale, "b.dose.already")} />}
           {notice === "error" && <ErrorCard ui={ui} />}
@@ -353,7 +386,17 @@ export function UpcomingScreen({ ctx, api }: PatientScreenProps) {
   const row = ui.rtl ? "row-reverse" : "row";
   const { data, failed, reload } = useLoad<UpcomingResponse>(api, "/zone-b/upcoming");
   return (
-    <ZonePage ctx={ctx} title="b.reminders.title" sub={tb(locale, "b.reminders.note")} ready={!!data} failed={failed} onRetry={reload}>
+    <ZonePage ctx={ctx} title="b.reminders.title" sub={tb(locale, phoneNotifier() ? "b.reminders.note" : "b.reminders.note-web")} ready={!!data} failed={failed} onRetry={reload}>
+      {data && <PhoneOff ui={ui} />}
+      {data && (
+        <ListenButton
+          ui={ui}
+          lines={data.days.flatMap((d, i) => [
+            i === 0 ? `${tb(locale, "b.reminders.today")}, ${formatDay(d.day, locale)}` : formatDay(d.day, locale),
+            ...(d.doses.length === 0 ? [tb(locale, "b.reminders.none")] : d.doses.map((x) => `${x.slot.slice(11)}, ${x.name}, ${x.dose}`)),
+          ])}
+        />
+      )}
       {data && data.days.map((d, i) => (
         <View key={d.day} style={[styles.dayCard, i === 0 && styles.dayCardToday]}>
           <View style={[styles.dayHead, { flexDirection: row }]}>
@@ -420,6 +463,14 @@ export function HistoryScreen({ ctx, api }: PatientScreenProps) {
     <ZonePage ctx={ctx} title="b.history.title" sub={tb(locale, "b.history.days")} ready={!!data} failed={failed} onRetry={reload}>
       {data && (
         <>
+          <ListenButton
+            ui={ui}
+            lines={
+              data.lines.length === 0
+                ? [tb(locale, "b.history.empty")]
+                : data.lines.flatMap((l) => [`${l.name}, ${l.dose}`, tb(locale, "b.history.line", { taken: l.taken, notTaken: l.notTaken, unsure: l.unsure, unrecorded: l.unrecorded, planned: l.planned })])
+            }
+          />
           {data.lines.length === 0 && <Empty ui={ui} text={tb(locale, "b.history.empty")} />}
           {data.lines.map((l) => (
             <View key={l.medicationId} style={styles.dose}>
@@ -450,6 +501,166 @@ export function HistoryScreen({ ctx, api }: PatientScreenProps) {
     </ZonePage>
   );
 }
+
+function TaperSummary({ ui, m }: { ui: PatientUi; m: Medication }) {
+  const steps = taperSteps(m);
+  return (
+    <Txt ui={ui}>
+      {tb(ui.locale, "b.plan.taper", { n: steps.length, from: formatDate(steps[0]!.from, ui.locale), to: formatDate(steps[steps.length - 1]!.to, ui.locale) })}
+    </Txt>
+  );
+}
+
+/**
+ * The taper calendar (task B1): today's dose as the doctor wrote it, the doctor's steps with their dates,
+ * and the coming days. Before the start or after the last step there is no dose, only "ask your doctor".
+ */
+export function TaperScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { data, failed, reload } = useLoad<TaperResponse>(api, "/zone-b/taper");
+  return (
+    <ZonePage ctx={ctx} title="b.taper.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && (data.tapers.length === 0 ? (
+        <Txt ui={ui} tone="muted">{tb(ui.locale, "b.taper.empty")}</Txt>
+      ) : (
+        <>
+          <Txt ui={ui} tone="muted">{tb(ui.locale, "b.from-doctor")}</Txt>
+          <ListenButton ui={ui} lines={[...data.tapers.flatMap((t) => taperLines(ui.locale, t)), tb(ui.locale, "b.taper.dont-change")]} />
+          {data.tapers.map((t) => <TaperCard key={t.medicationId} ui={ui} t={t} />)}
+          <Txt ui={ui} variant="small" tone="muted">{tb(ui.locale, "b.taper.dont-change")}</Txt>
+        </>
+      ))}
+    </ZonePage>
+  );
+}
+
+/** What the listen button reads for one taper: the drug, today's dose or why there is none, and the steps. */
+function taperLines(locale: Locale, t: TaperView): string[] {
+  const today = t.today;
+  return [
+    t.name,
+    today.kind === "step"
+      ? tb(locale, "b.taper.today", { dose: today.dose })
+      : today.kind === "before"
+        ? tb(locale, "b.taper.before", { date: formatDate(today.startDate, locale) })
+        : tb(locale, "b.taper.ended", { date: formatDate(today.lastDay, locale) }),
+    ...t.steps.map((s) => tb(locale, "b.taper.step-line", { from: formatDate(s.from, locale), to: formatDate(s.to, locale), dose: s.dose })),
+  ];
+}
+
+function TaperCard({ ui, t }: { ui: PatientUi; t: TaperView }) {
+  const { locale } = ui;
+  const today = t.today;
+  const current = today.kind === "step" ? today.step - 1 : -1;
+  const times = t.schedule.kind === "daily"
+    ? tb(locale, "b.plan.daily", { times: [...t.schedule.times].sort().join(", ") })
+    : tb(locale, "b.plan.weekly", { weekday: weekdayName(t.schedule.weekday, locale), time: t.schedule.time });
+  return (
+    <>
+      <Card tone={today.kind === "step" ? "primary" : "surface"}>
+        <DrugHead ui={ui} m={{ name: t.name, dose: today.kind === "step" ? today.dose : "—", shape: t.shape, color: t.color }} />
+        {today.kind === "step" ? (
+          <>
+            <Txt ui={ui} variant="h2">{tb(locale, "b.taper.today", { dose: today.dose })}</Txt>
+            <Txt ui={ui}>{times}</Txt>
+            <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.taper.step", { step: today.step, steps: today.steps, day: today.dayInStep, days: today.stepDays })}</Txt>
+          </>
+        ) : today.kind === "before" ? (
+          <Txt ui={ui}>{tb(locale, "b.taper.before", { date: formatDate(today.startDate, locale) })}</Txt>
+        ) : (
+          <Txt ui={ui} tone="warning" accessibilityRole="alert">{tb(locale, "b.taper.ended", { date: formatDate(today.lastDay, locale) })}</Txt>
+        )}
+        {t.note ? <Txt ui={ui} variant="small">{`${tb(locale, "b.plan.note")} : ${t.note}`}</Txt> : null}
+      </Card>
+
+      <Card>
+        <Txt ui={ui} variant="h3">{tb(locale, "b.taper.steps")}</Txt>
+        {t.steps.map((s, i) => (
+          <View key={s.from} style={[styles.row, styles.line, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
+            <View style={{ flex: 1 }}>
+              <Txt ui={ui} variant={i === current ? "label" : "body"}>
+                {tb(locale, "b.taper.step-line", { from: formatDate(s.from, locale), to: formatDate(s.to, locale), dose: s.dose })}
+              </Txt>
+            </View>
+            {i === current && <Txt ui={ui} variant="small" tone="primary">{tb(locale, "b.taper.current")}</Txt>}
+          </View>
+        ))}
+      </Card>
+
+      {today.kind !== "ended" && (
+        <Card>
+          <Txt ui={ui} variant="h3">{tb(locale, "b.taper.next")}</Txt>
+          {t.next.map((d) => (
+            <View key={d.day} style={[styles.row, styles.line, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
+              <View style={{ flex: 1 }}>
+                <Txt ui={ui} variant="small">{formatDay(d.day, locale)}</Txt>
+              </View>
+              <Txt ui={ui} variant={d.dose ? "label" : "small"} tone={d.dose ? "ink" : "muted"}>{d.dose ?? tb(locale, "b.taper.no-dose")}</Txt>
+            </View>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
+/**
+ * A missed-dose rule of the doctor is met (task B2): the fixed message of the level, what was counted, and
+ * that the doctor was told. Never advice on the dose.
+ */
+function MissedBanner({ ui, items }: { ui: PatientUi; items: MissedStatus[] }) {
+  const level = Math.max(...items.map((i) => i.level)) as 1 | 2 | 3;
+  return (
+    <Card tone={level >= 2 ? "accent" : "surface"}>
+      <Txt ui={ui} variant="h3" tone={level === 3 ? "danger" : level === 2 ? "warning" : "ink"} accessibilityRole="alert">{tb(ui.locale, `b.safety.${level}`)}</Txt>
+      {items.map((i) => (
+        <Txt key={i.medicationId} ui={ui}>{tb(ui.locale, "b.safety.missed", { name: i.name, missed: i.missed, days: i.rule.windowDays })}</Txt>
+      ))}
+      {level === 3 && <Button ui={ui} variant="danger" label={tb(ui.locale, "b.safety.call")} onPress={() => void Linking.openURL("tel:190")} />}
+    </Card>
+  );
+}
+
+/** "Don't stop on your own" (task B2): a fixed rule, then each drug with the doctor's explanation as written. */
+export function DontStopScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const { data, failed, reload } = useLoad<DontStopResponse>(api, "/zone-b/dont-stop");
+  return (
+    <ZonePage ctx={ctx} title="b.dont-stop.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && (
+        <>
+          <ListenButton
+            ui={ui}
+            lines={[
+              tb(locale, "b.dont-stop.rule"),
+              ...data.medications.flatMap((m) => [`${m.name}, ${m.dose}`, m.note ?? tb(locale, "b.dont-stop.none"), m.taper ? tb(locale, "b.dont-stop.taper") : null]),
+            ]}
+          />
+          <Card tone="accent">
+            <Txt ui={ui} variant="label">{tb(locale, "b.dont-stop.rule")}</Txt>
+          </Card>
+          {data.medications.length === 0 && <Txt ui={ui} tone="muted">{tb(locale, "b.plan.empty")}</Txt>}
+          {data.medications.map((m) => (
+            <Card key={m.medicationId}>
+              <Txt ui={ui} variant="label">{`${m.name} · ${m.dose}`}</Txt>
+              {m.note ? (
+                <>
+                  <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.dont-stop.doctor")}</Txt>
+                  <Txt ui={ui}>{m.note}</Txt>
+                </>
+              ) : (
+                <Txt ui={ui} tone="muted">{tb(locale, "b.dont-stop.none")}</Txt>
+              )}
+              {m.taper && <Txt ui={ui} variant="small">{tb(locale, "b.dont-stop.taper")}</Txt>}
+            </Card>
+          ))}
+        </>
+      )}
+    </ZonePage>
+  );
+}
+
 
 const styles = StyleSheet.create({
   row: { alignItems: "center", gap: space.sm },
@@ -494,4 +705,670 @@ const styles = StyleSheet.create({
   legend: { flexWrap: "wrap", gap: space.sm },
   legendItem: { alignItems: "center", gap: 6 },
   swatch: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: color.line },
+  line: { paddingVertical: space.xs, borderBottomWidth: 1, borderColor: color.line },
+  pickSwatch: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, borderWidth: 2, borderRadius: radius.pill },
+  swatchDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
 });
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
+const num = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
+
+/**
+ * Task B3: the doctor's insulin rule written out next to the last glucose and meal the patient logged.
+ * The patient types the dose THEY decided. The app shows no computed number, ever. Over the doctor's
+ * maximum or under the floor: "contact your doctor" (the doctor gets an alert).
+ */
+export function InsulinScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const { data, setData, failed, reload } = useLoad<InsulinView>(api, "/zone-b/insulin");
+  const [units, setUnits] = useState("");
+  const [glucose, setGlucose] = useState("");
+  const [carbs, setCarbs] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<InsulinDoseResponse["safety"] | "error" | null>(null);
+
+  async function save() {
+    const u = num(units);
+    if (!u || u <= 0) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await api.post<InsulinDoseResponse>("/zone-b/insulin", { units: u, glucoseMgDl: num(glucose), carbsG: num(carbs) });
+      setData(r.view);
+      setResult(r.safety);
+      setUnits("");
+      setGlucose("");
+      setCarbs("");
+    } catch {
+      setResult("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const rule = data?.rule;
+  const ruleLines = rule
+    ? [
+        `${rule.insulin}`,
+        tb(locale, "b.insulin.carb", { g: rule.carbRatioG }),
+        tb(locale, "b.insulin.correction", { f: rule.correctionFactorMgDl, t: rule.targetMgDl }),
+        tb(locale, "b.insulin.max", { n: rule.maxUnits }),
+        tb(locale, "b.insulin.floor", { n: rule.floorMgDl }),
+      ]
+    : [];
+  const glucoseLine = data && (data.lastGlucose ? tb(locale, "b.insulin.last-glucose", { v: data.lastGlucose.valueMgDl, time: clock(data.lastGlucose.at) }) : tb(locale, "b.insulin.no-glucose"));
+  const mealLine = data?.lastMeal ? tb(locale, "b.insulin.last-meal", { time: clock(data.lastMeal.at) }) : null;
+
+  return (
+    <ZonePage ctx={ctx} title="b.insulin.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && !rule && <Txt ui={ui} tone="muted">{tb(locale, "b.insulin.no-rule")}</Txt>}
+      {data && rule && (
+        <>
+          <ListenButton ui={ui} lines={[tb(locale, "b.insulin.rule"), ...ruleLines, glucoseLine, mealLine, tb(locale, "b.insulin.decide")]} />
+          <Card tone="primary" style={{ gap: space.xs }}>
+            <Txt ui={ui} variant="h3" tone="onPrimary">{tb(locale, "b.insulin.rule")}</Txt>
+            {ruleLines.map((l, i) => (
+              <Txt key={i} ui={ui} tone="onPrimary" variant={i === 0 ? "label" : "body"}>{l}</Txt>
+            ))}
+          </Card>
+          <Card style={{ gap: space.xs }}>
+            <Txt ui={ui}>{glucoseLine}</Txt>
+            {mealLine && <Txt ui={ui}>{mealLine}</Txt>}
+          </Card>
+          <Txt ui={ui} variant="label">{tb(locale, "b.insulin.decide")}</Txt>
+          {result && result !== "error" && (
+            <Card tone={result.level >= 2 ? "accent" : "surface"} style={{ gap: space.xs }}>
+              <Txt ui={ui} variant="h3" tone={result.level >= 2 ? "warning" : "primary"} accessibilityRole="alert">
+                {result.level >= 2 ? tb(locale, "b.safety.2") : tb(locale, "b.insulin.saved")}
+              </Txt>
+              {result.reasons.includes("over-max") && <Txt ui={ui}>{tb(locale, "b.insulin.over-max")}</Txt>}
+              {result.reasons.includes("under-floor") && <Txt ui={ui}>{tb(locale, "b.insulin.under-floor")}</Txt>}
+              {result.reasons.includes("no-glucose") && <Txt ui={ui} tone="muted">{tb(locale, "b.insulin.no-glucose-note")}</Txt>}
+            </Card>
+          )}
+          {result === "error" && <ErrorCard ui={ui} />}
+          <Card style={{ gap: space.sm }}>
+            <TextField ui={ui} label={tb(locale, "b.insulin.units")} value={units} onChangeText={setUnits} keyboardType="decimal-pad" maxLength={5} />
+            <TextField ui={ui} label={tb(locale, "b.insulin.glucose")} value={glucose} onChangeText={setGlucose} keyboardType="number-pad" maxLength={3} />
+            <TextField ui={ui} label={tb(locale, "b.insulin.carbs")} value={carbs} onChangeText={setCarbs} keyboardType="decimal-pad" maxLength={5} />
+            <Button ui={ui} label={tb(locale, "b.insulin.save")} onPress={save} busy={busy} disabled={!num(units)} />
+          </Card>
+          {data.doses.length > 0 && (
+            <>
+              <Txt ui={ui} variant="h2">{tb(locale, "b.insulin.history")}</Txt>
+              <Card style={{ gap: space.xxs }}>
+                {data.doses.map((d) => (
+                  <Txt key={d.at} ui={ui}>{tb(locale, "b.insulin.history-line", { time: `${formatDay(d.at.slice(0, 10), locale)} ${clock(d.at)}`, units: d.units })}</Txt>
+                ))}
+              </Card>
+            </>
+          )}
+        </>
+      )}
+    </ZonePage>
+  );
+}
+
+/** A note when this phone blocks notifications (reminders and the lock-screen card cannot show). */
+function PhoneOff({ ui }: { ui: PatientUi }) {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    const n = phoneNotifier();
+    if (n) void n.allowed().then((ok) => setOff(!ok), () => undefined);
+  }, []);
+  return off ? <Txt ui={ui} variant="small" tone="warning">{tb(ui.locale, "b.phone.off")}</Txt> : null;
+}
+
+/**
+ * Task B6: the corticosteroid card, in Arabic and French, with today's dose from the doctor's plan. On a phone
+ * the patient can keep it on the lock screen (a pinned notification the app refreshes when it opens).
+ */
+export function EmergencyCardScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { data, setData, failed, reload } = useLoad<EmergencyCardResponse>(api, "/zone-b/emergency-card");
+  const [team, setTeam] = useState<CareTeam | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => void api.get<CareTeam>("/core/me/care-team").then(setTeam, () => undefined), [api]);
+  const fr = patientUi("fr", ctx.patient.ageBand);
+  const ar = patientUi("ar", ctx.patient.ageBand);
+  const phone = phoneNotifier();
+  const lines = (l: Locale) =>
+    data?.medications.map((m) => (m.dose ? tb(l, "b.card.dose", { name: m.name, dose: m.dose }) : tb(l, "b.card.no-dose", { name: m.name }))) ?? [];
+  async function lockScreen(on: boolean) {
+    setBusy(true);
+    setError(false);
+    try {
+      setData(await api.post<EmergencyCardResponse>("/zone-b/emergency-card/lock-screen", { on }));
+      await phone?.refresh();
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <ZonePage ctx={ctx} title="b.card.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && (
+        <>
+          {data.medications.length === 0 ? (
+            <Txt ui={ui} tone="muted">{tb(ui.locale, "b.card.empty")}</Txt>
+          ) : (
+            <>
+              <ListenButton ui={ui} autoPlay={false} lines={[tb(ui.locale, "b.card.heading"), tb(ui.locale, "b.card.dont-stop"), ...lines(ui.locale)]} />
+              <Card tone="accent" style={{ gap: space.xs, borderWidth: 2, borderColor: color.danger }}>
+                <Txt ui={fr} variant="h2" tone="danger">{tb("fr", "b.card.heading")}</Txt>
+                <Txt ui={fr} variant="label">{tb("fr", "b.card.dont-stop")}</Txt>
+                {lines("fr").map((l, i) => <Txt key={`fr${i}`} ui={fr}>{l}</Txt>)}
+                <View style={{ height: 1, backgroundColor: color.line, marginVertical: space.xs }} />
+                <Txt ui={ar} variant="h2" tone="danger">{tb("ar", "b.card.heading")}</Txt>
+                <Txt ui={ar} variant="label">{tb("ar", "b.card.dont-stop")}</Txt>
+                {lines("ar").map((l, i) => <Txt key={`ar${i}`} ui={ar}>{l}</Txt>)}
+                {team?.doctorPhone && <Txt ui={fr} variant="label">{tb("fr", "b.card.doctor", { name: team.doctorName, phone: team.doctorPhone })}</Txt>}
+              </Card>
+              {phone ? (
+                <Card style={{ gap: space.xs }}>
+                  {data.lockScreen && <Txt ui={ui} tone="primary">{tb(ui.locale, "b.card.lock-on")}</Txt>}
+                  <PhoneOff ui={ui} />
+                  <Button ui={ui} variant={data.lockScreen ? "secondary" : "primary"} busy={busy} label={tb(ui.locale, data.lockScreen ? "b.card.lock-off" : "b.card.lock")} onPress={() => lockScreen(!data.lockScreen)} />
+                </Card>
+              ) : (
+                <Txt ui={ui} variant="small" tone="muted">{tb(ui.locale, "b.card.web")}</Txt>
+              )}
+              {error && <ErrorCard ui={ui} />}
+            </>
+          )}
+        </>
+      )}
+    </ZonePage>
+  );
+}
+
+/** Task B7: the patient taps a sign; the app shows only the doctor's text and the doctor is told. */
+export function SickDayScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const { data, failed, reload } = useLoad<SickDayResponse>(api, "/zone-b/sick-day");
+  const [sent, setSent] = useState<SickDayReportResponse | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  async function report(sign: (typeof SICK_DAY_SIGNS)[number]) {
+    setBusy(sign);
+    setError(false);
+    try {
+      setSent(await api.post<SickDayReportResponse>("/zone-b/sick-day", { sign }));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <ZonePage ctx={ctx} title="b.sick.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && !sent && (
+        <>
+          <Txt ui={ui} variant="h2">{tb(locale, "b.sick.ask")}</Txt>
+          <ListenButton ui={ui} lines={[tb(locale, "b.sick.ask"), ...SICK_DAY_SIGNS.map((sg) => tb(locale, `b.sick.sign.${sg}`))]} />
+          {SICK_DAY_SIGNS.map((sg) => (
+            <Button key={sg} ui={ui} variant="secondary" busy={busy === sg} label={tb(locale, `b.sick.sign.${sg}`)} onPress={() => report(sg)} />
+          ))}
+          {error && <ErrorCard ui={ui} />}
+        </>
+      )}
+      {sent && (
+        <>
+          <Card tone="accent" style={{ gap: space.xs }}>
+            <Txt ui={ui} variant="h3" tone="warning" accessibilityRole="alert">{tb(locale, "b.safety.2")}</Txt>
+            <Txt ui={ui}>{tb(locale, "b.sick.sent")}</Txt>
+            <Txt ui={ui} variant="label">{tb(locale, "b.sick.no-change")}</Txt>
+          </Card>
+          <Card style={{ gap: space.xs }}>
+            {sent.plan ? (
+              <>
+                <Txt ui={ui} variant="label">{tb(locale, "b.sick.plan")}</Txt>
+                <Txt ui={ui}>{sent.plan.text}</Txt>
+              </>
+            ) : (
+              <Txt ui={ui}>{tb(locale, "b.sick.no-plan")}</Txt>
+            )}
+          </Card>
+          <ListenButton ui={ui} autoPlay={false} lines={[tb(locale, "b.safety.2"), tb(locale, "b.sick.sent"), tb(locale, "b.sick.no-change"), sent.plan ? sent.plan.text : tb(locale, "b.sick.no-plan")]} />
+        </>
+      )}
+    </ZonePage>
+  );
+}
+
+/** Task B4: the effects the doctor asked to watch, per drug; one tap reports one. */
+export function SideEffectsScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const { data, setData, failed, reload } = useLoad<SideEffectsResponse>(api, "/zone-b/side-effects");
+  const [notice, setNotice] = useState<"saved" | "error" | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  async function report(medicationId: string, effect: string) {
+    setBusy(`${medicationId}|${effect}`);
+    setNotice(null);
+    try {
+      setData(await api.post<SideEffectsResponse>("/zone-b/side-effects", { medicationId, effect }));
+      setNotice("saved");
+    } catch {
+      setNotice("error");
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <ZonePage ctx={ctx} title="b.effects.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && (data.medications.length === 0 ? (
+        <Txt ui={ui} tone="muted">{tb(locale, "b.effects.empty")}</Txt>
+      ) : (
+        <>
+          <Txt ui={ui} tone="inkSoft">{tb(locale, "b.effects.intro")}</Txt>
+          <ListenButton ui={ui} lines={[tb(locale, "b.effects.intro"), ...data.medications.flatMap((m) => [m.name, ...m.effects.map((e) => e.effect)])]} />
+          {notice === "saved" && <Txt ui={ui} tone="primary" accessibilityRole="alert">{tb(locale, "b.effects.saved")}</Txt>}
+          {notice === "error" && <ErrorCard ui={ui} />}
+          {data.medications.map((m) => (
+            <Card key={m.medicationId} style={{ gap: space.sm }}>
+              <Txt ui={ui} variant="h3">{m.name}</Txt>
+              {m.effects.map((e) => (
+                <View key={e.effect} style={{ gap: space.xxs }}>
+                  <Button ui={ui} variant="secondary" busy={busy === `${m.medicationId}|${e.effect}`} label={e.effect} onPress={() => report(m.medicationId, e.effect)} />
+                  {e.reportsLast7Days > 0 && <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.effects.count", { n: e.reportsLast7Days })}</Txt>}
+                </View>
+              ))}
+            </Card>
+          ))}
+        </>
+      ))}
+    </ZonePage>
+  );
+}
+
+const PROPOSAL_KEY = { pending: "b.photo.pending", added: "b.photo.added", dismissed: "b.photo.dismissed" } as const;
+const LINE_KEY = { "in-plan": "b.photo.in-plan", new: "b.photo.new", unclear: "b.photo.unclear" } as const;
+
+type PickSource = "camera" | "gallery";
+const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.5, base64: true, exif: false };
+
+/** The chosen photo as base64, or null (cancelled, or the camera is not allowed: "no-camera"). */
+async function pickPhoto(source: PickSource): Promise<{ mime: string; data: string } | "no-camera" | null> {
+  if (source === "camera" && Platform.OS !== "web" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return "no-camera";
+  const r = source === "camera" ? await ImagePicker.launchCameraAsync(PICKER_OPTIONS) : await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
+  const a = r.canceled ? undefined : r.assets[0];
+  if (!a) return null;
+  let data = a.base64 ?? null;
+  let mime = a.mimeType ?? "image/jpeg";
+  if (!data && a.uri.startsWith("data:")) {
+    const comma = a.uri.indexOf(",");
+    mime = a.uri.slice(5, a.uri.indexOf(";"));
+    data = a.uri.slice(comma + 1);
+  }
+  if (!data) return null;
+  if (mime === "image/jpg") mime = "image/jpeg";
+  return { mime: ["image/jpeg", "image/png", "image/webp"].includes(mime) ? mime : "image/jpeg", data };
+}
+
+/**
+ * Task B8: the patient photographs the prescription; our server reads it (or the demo button gives a fixed
+ * example, labelled). The patient checks each line and removes what is wrong; nothing changes in the plan
+ * before the doctor adds it.
+ */
+export function PhotoScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const sent = useLoad<Proposal[]>(api, "/zone-b/prescription-photo");
+  const [reading, setReading] = useState<PhotoReading | null>(null);
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState<"read" | "send" | null>(null);
+  const [notice, setNotice] = useState<"sent" | "error" | "no-camera" | null>(null);
+  const toSend = reading?.lines.filter((l) => l.status !== "in-plan" && !excluded.has(l.id)) ?? [];
+  async function read(image?: { mime: string; data: string }) {
+    setBusy("read");
+    setNotice(null);
+    setExcluded(new Set());
+    try {
+      setReading(await api.post<PhotoReading>("/zone-b/prescription-photo/read", image ? { image } : {}));
+    } catch {
+      setNotice("error");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function photo(source: PickSource) {
+    setNotice(null);
+    try {
+      const p = await pickPhoto(source);
+      if (p === "no-camera") setNotice("no-camera");
+      else if (p) await read(p);
+    } catch {
+      setNotice("error");
+    }
+  }
+  async function send() {
+    if (!reading) return;
+    setBusy("send");
+    try {
+      const body = reading.simulated ? { lineIds: toSend.map((l) => l.id) } : { lines: toSend.map(({ status: _status, ...l }) => l) };
+      sent.setData(await api.post<Proposal[]>("/zone-b/prescription-photo/confirm", body));
+      setReading(null);
+      setNotice("sent");
+    } catch {
+      setNotice("error");
+    } finally {
+      setBusy(null);
+    }
+  }
+  const toggle = (id: string) => setExcluded((x) => (x.has(id) ? new Set([...x].filter((y) => y !== id)) : new Set([...x, id])));
+  const unreadable = tb(locale, "b.photo.unreadable");
+  const lineText = (l: PhotoReading["lines"][number]) => `${l.name ?? unreadable} · ${l.dose ?? unreadable}`;
+  return (
+    <ZonePage ctx={ctx} title="b.photo.title" ready={!!sent.data} failed={sent.failed} onRetry={sent.reload}>
+      <ListenButton
+        ui={ui}
+        lines={
+          reading
+            ? [reading.unreadable ? tb(locale, "b.photo.not-read") : tb(locale, "b.photo.check"), ...reading.lines.flatMap((l) => [lineText(l), l.scheduleText, tb(locale, LINE_KEY[l.status])])]
+            : [tb(locale, "b.photo.intro")]
+        }
+      />
+      {!reading && (
+        <>
+          <Txt ui={ui} tone="inkSoft">{tb(locale, "b.photo.intro")}</Txt>
+          <Button ui={ui} label={tb(locale, "b.photo.camera")} onPress={() => photo("camera")} busy={busy === "read"} />
+          <Button ui={ui} variant="secondary" label={tb(locale, "b.photo.gallery")} onPress={() => photo("gallery")} disabled={busy !== null} />
+          <Button ui={ui} variant="ghost" label={tb(locale, "b.photo.take")} onPress={() => read()} disabled={busy !== null} />
+        </>
+      )}
+      {busy === "read" && <Txt ui={ui} tone="muted">{tb(locale, "b.photo.reading")}</Txt>}
+      {notice === "sent" && <Txt ui={ui} tone="primary" accessibilityRole="alert">{tb(locale, "b.photo.sent")}</Txt>}
+      {notice === "no-camera" && <Txt ui={ui} tone="warning" accessibilityRole="alert">{tb(locale, "b.photo.no-camera")}</Txt>}
+      {notice === "error" && <ErrorCard ui={ui} />}
+      {reading && (
+        <>
+          {reading.simulated && <Txt ui={ui} variant="small" tone="warning">{tb(locale, "b.photo.simulated")}</Txt>}
+          {reading.unreadable ? (
+            <Txt ui={ui} tone="warning" accessibilityRole="alert">{tb(locale, "b.photo.not-read")}</Txt>
+          ) : (
+            <Txt ui={ui} variant="label">{tb(locale, "b.photo.check")}</Txt>
+          )}
+          {reading.lines.map((l) => {
+            const off = excluded.has(l.id);
+            return (
+              <Card key={l.id} style={{ gap: space.xxs, opacity: off ? 0.6 : 1 }}>
+                <Txt ui={ui} variant="label">{lineText(l)}</Txt>
+                <Txt ui={ui} variant="small">{l.scheduleText ?? unreadable}</Txt>
+                {l.schedule?.kind === "daily" && <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.photo.times", { times: l.schedule.times.join(", ") })}</Txt>}
+                <Txt ui={ui} variant="small" tone={off ? "muted" : l.status === "unclear" ? "warning" : l.status === "new" ? "primary" : "muted"}>
+                  {off ? tb(locale, "b.photo.excluded") : tb(locale, LINE_KEY[l.status])}
+                </Txt>
+                {l.status !== "in-plan" && (
+                  <Button ui={ui} variant="ghost" label={tb(locale, off ? "b.photo.include" : "b.photo.exclude")} onPress={() => toggle(l.id)} />
+                )}
+              </Card>
+            );
+          })}
+          {toSend.length > 0 && <Button ui={ui} label={tb(locale, "b.photo.send")} onPress={send} busy={busy === "send"} />}
+          <Button ui={ui} variant="secondary" label={tb(locale, "b.photo.again")} onPress={() => setReading(null)} disabled={busy !== null} />
+        </>
+      )}
+      {sent.data?.map((p) => (
+        <Card key={p.entryId} style={{ gap: space.xxs }}>
+          <Txt ui={ui} variant="small" tone="muted">{formatDay(p.at.slice(0, 10), locale)}</Txt>
+          {p.lines.map((l) => (
+            <Txt key={l.id} ui={ui}>{`${l.name ?? unreadable} · ${tb(locale, PROPOSAL_KEY[l.decision])}`}</Txt>
+          ))}
+        </Card>
+      ))}
+    </ZonePage>
+  );
+}
+
+/** Task B9: tap where you injected on a body in relief (front and back); after 3 times on the same area, the screen asks to change area. */
+/**
+ * The avatar form on the injection screen: height, weight, skin tone, and the body shape only when the doctor
+ * has not filled in the patient's sex. The drawing follows the form as the patient types.
+ */
+function AvatarForm({
+  ui,
+  initial,
+  askSex,
+  onDraft,
+  onSaved,
+  onClose,
+  api,
+}: {
+  ui: PatientUi;
+  initial: AvatarParams;
+  askSex: boolean;
+  onDraft: (a: AvatarParams | null) => void;
+  onSaved: (r: InjectionSitesResponse) => void;
+  onClose: (() => void) | null;
+  api: PatientScreenProps["api"];
+}) {
+  const { locale } = ui;
+  const [height, setHeight] = useState(String(initial.heightCm));
+  const [weight, setWeight] = useState(String(initial.weightKg));
+  const [sex, setSex] = useState<AvatarSex>(initial.sex);
+  const [skin, setSkin] = useState<AvatarSkin>(initial.skin);
+  const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [error, setError] = useState(false);
+  const parsed = AvatarInput.safeParse({ heightCm: Number(height), weightKg: Number(weight), sex: askSex ? sex : undefined, skin });
+  // The drawing follows valid values only, so it never jumps while a number is half typed.
+  useEffect(() => {
+    onDraft(parsed.success ? { heightCm: parsed.data.heightCm, weightKg: parsed.data.weightKg, sex, skin } : null);
+  }, [height, weight, sex, skin]);
+  async function save() {
+    if (!parsed.success) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    setError(false);
+    setBusy(true);
+    try {
+      onSaved(await api.post<InjectionSitesResponse>("/zone-b/avatar", parsed.data));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const row = { flexDirection: ui.rtl ? ("row-reverse" as const) : ("row" as const), gap: space.xs };
+  return (
+    <Card style={{ gap: space.sm }}>
+      <Txt ui={ui} variant="h3">{tb(locale, "b.avatar.title")}</Txt>
+      <Txt ui={ui} tone="inkSoft">{tb(locale, "b.avatar.intro")}</Txt>
+      <View style={row}>
+        <View style={{ flex: 1 }}>
+          <TextField ui={ui} label={tb(locale, "b.avatar.height")} value={height} onChangeText={setHeight} keyboardType="number-pad" maxLength={3} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <TextField ui={ui} label={tb(locale, "b.avatar.weight")} value={weight} onChangeText={setWeight} keyboardType="number-pad" maxLength={3} />
+        </View>
+      </View>
+      {askSex && (
+        <>
+          <Txt ui={ui} variant="label">{tb(locale, "b.avatar.shape")}</Txt>
+          <View style={row}>
+            {(["female", "male"] as const).map((x) => (
+              <View key={x} style={{ flex: 1 }}>
+                <Button ui={ui} variant={sex === x ? "primary" : "secondary"} label={tb(locale, `b.avatar.${x}`)} onPress={() => setSex(x)} />
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      <Txt ui={ui} variant="label">{tb(locale, "b.avatar.skin")}</Txt>
+      <View style={[row, { flexWrap: "wrap" }]}>
+        {AVATAR_SKINS.map((x) => (
+          <Pressable
+            key={x}
+            onPress={() => setSkin(x)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: skin === x }}
+            accessibilityLabel={tb(locale, `b.avatar.skin.${x}`)}
+            style={[styles.pickSwatch, { borderColor: skin === x ? color.primary : color.line }]}
+          >
+            <View style={[styles.swatchDot, { backgroundColor: SKIN_TONES[x].mid, borderColor: SKIN_TONES[x].edge }]} />
+            <Txt ui={ui} variant="small">{tb(locale, `b.avatar.skin.${x}`)}</Txt>
+          </Pressable>
+        ))}
+      </View>
+      {invalid && <Txt ui={ui} variant="small" tone="danger" accessibilityRole="alert">{tb(locale, "b.avatar.invalid")}</Txt>}
+      {error && <ErrorCard ui={ui} />}
+      <Button ui={ui} label={tb(locale, "b.avatar.save")} busy={busy} onPress={save} />
+      {onClose && <Button ui={ui} variant="ghost" label={tb(locale, "b.avatar.cancel")} onPress={onClose} />}
+      <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.avatar.privacy")}</Txt>
+    </Card>
+  );
+}
+
+export function InjectionScreen({ ctx, api }: PatientScreenProps) {
+  const ui = useUi(ctx);
+  const { locale } = ui;
+  const { data, setData, failed, reload } = useLoad<InjectionSitesResponse>(api, "/zone-b/injection-sites");
+  const [busy, setBusy] = useState<InjectionArea | null>(null);
+  const [error, setError] = useState(false);
+  const [view, setView] = useState<BodyView>("front");
+  const [editing, setEditing] = useState(false);
+  // The 3D body by default; the 2D drawing if the patient prefers it or the phone cannot draw 3D.
+  const [mode, setMode] = useState<"3d" | "2d">("3d");
+  const [no3d, setNo3d] = useState(false);
+  const [draft, setDraft] = useState<AvatarParams | null>(null);
+  const saved: AvatarParams | null = data?.avatar
+    ? { heightCm: data.avatar.heightCm, weightKg: data.avatar.weightKg, skin: data.avatar.skin, sex: data.avatar.sex ?? DEFAULT_AVATAR.sex }
+    : null;
+  const base: AvatarParams = saved ?? { ...DEFAULT_AVATAR, sex: data?.recordSex ?? DEFAULT_AVATAR.sex };
+  const formOpen = !!data && (editing || !data.avatar);
+  const avatar = formOpen && draft ? draft : base;
+  // Open on the side of the last injection.
+  const last = data?.recent[0]?.area;
+  useEffect(() => {
+    if (last) setView(viewOf(last));
+  }, [last]);
+  async function pick(area: InjectionArea) {
+    setBusy(area);
+    setError(false);
+    try {
+      setData(await api.post<InjectionSitesResponse>("/zone-b/injection-sites", { area }));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const area = (a: InjectionArea) => tb(locale, `b.inject.area.${a}`);
+  const pairs: [InjectionArea, InjectionArea][] = [];
+  for (let i = 0; i < INJECTION_AREAS.length; i += 2) pairs.push([INJECTION_AREAS[i]!, INJECTION_AREAS[i + 1]!]);
+  return (
+    <ZonePage ctx={ctx} title="b.inject.title" ready={!!data} failed={failed} onRetry={reload}>
+      {data && (
+        <>
+          {data.sameAreaStreak && (
+            <Card tone="accent">
+              <Txt ui={ui} variant="label" tone="warning" accessibilityRole="alert">{tb(locale, "b.inject.change")}</Txt>
+            </Card>
+          )}
+          <ListenButton
+            ui={ui}
+            lines={[
+              data.sameAreaStreak ? tb(locale, "b.inject.change") : null,
+              tb(locale, "b.inject.ask"),
+              tb(locale, "b.inject.lumps"),
+              ...data.recent.slice(0, 3).map((r) => `${formatDay(r.at.slice(0, 10), locale)}, ${area(r.area)}`),
+            ]}
+          />
+          <Txt ui={ui} variant="h2">{tb(locale, "b.inject.ask")}</Txt>
+          {formOpen && (
+            <AvatarForm
+              ui={ui}
+              initial={base}
+              askSex={!data.recordSex}
+              onDraft={setDraft}
+              onSaved={(r) => {
+                setData(r);
+                setEditing(false);
+                setDraft(null);
+              }}
+              onClose={data.avatar ? () => { setEditing(false); setDraft(null); } : null}
+              api={api}
+            />
+          )}
+          {mode === "3d" ? (
+            <Body3D
+              ui={ui}
+              avatar={avatar}
+              recentAreas={data.recent.slice(0, 3).map((r) => r.area)}
+              streak={data.sameAreaStreak}
+              busy={busy}
+              onPick={pick}
+              onFail={() => {
+                setNo3d(true);
+                setMode("2d");
+              }}
+              labels={{
+                front: tb(locale, "b.inject.front"),
+                back: tb(locale, "b.inject.back"),
+                turn: tb(locale, "b.inject.turn"),
+                theirRight: tb(locale, "b.inject.their-right"),
+                theirLeft: tb(locale, "b.inject.their-left"),
+                hint: tb(locale, "b.inject.drag"),
+                loading: tb(locale, "b.inject.loading"),
+              }}
+            />
+          ) : (
+            <BodyMap
+              ui={ui}
+              avatar={avatar}
+              view={view}
+              onTurn={setView}
+              recentAreas={data.recent.slice(0, 3).map((r) => r.area)}
+              streak={data.sameAreaStreak}
+              busy={busy}
+              onPick={pick}
+              labels={{
+                area,
+                front: tb(locale, "b.inject.front"),
+                back: tb(locale, "b.inject.back"),
+                turn: tb(locale, "b.inject.turn"),
+                theirRight: tb(locale, "b.inject.their-right"),
+                theirLeft: tb(locale, "b.inject.their-left"),
+                hint: tb(locale, "b.inject.tap"),
+              }}
+            />
+          )}
+          {no3d ? (
+            <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.no3d")}</Txt>
+          ) : (
+            <Button ui={ui} variant="ghost" label={tb(locale, mode === "3d" ? "b.inject.view-2d" : "b.inject.view-3d")} onPress={() => setMode(mode === "3d" ? "2d" : "3d")} />
+          )}
+          {!formOpen && <Button ui={ui} variant="ghost" label={tb(locale, "b.avatar.edit")} onPress={() => setEditing(true)} />}
+          <Txt ui={ui} variant="label">{tb(locale, "b.inject.list")}</Txt>
+          {pairs.map(([left, right]) => (
+            <View key={left} style={[styles.row, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
+              {[left, right].map((a) => (
+                <View key={a} style={{ flex: 1, opacity: data.sameAreaStreak === a ? 0.6 : 1 }}>
+                  <Button ui={ui} variant={data.otherAreas.includes(a) ? "secondary" : "ghost"} busy={busy === a} label={area(a)} onPress={() => pick(a)} />
+                </View>
+              ))}
+            </View>
+          ))}
+          {error && <ErrorCard ui={ui} />}
+          <Txt ui={ui} tone="inkSoft">{tb(locale, "b.inject.lumps")}</Txt>
+          {data.recent.length > 0 && (
+            <Card style={{ gap: space.xxs }}>
+              <Txt ui={ui} variant="label">{tb(locale, "b.inject.recent")}</Txt>
+              {data.recent.slice(0, 5).map((r) => (
+                <Txt key={r.at + r.area} ui={ui} variant="small">{`${formatDay(r.at.slice(0, 10), locale)} · ${area(r.area)}`}</Txt>
+              ))}
+            </Card>
+          )}
+          <Txt ui={ui} variant="small" tone="muted">{tb(locale, "b.inject.simulated")}</Txt>
+        </>
+      )}
+    </ZonePage>
+  );
+}

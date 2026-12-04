@@ -61,3 +61,18 @@ export function createWeatherClient(fetchImpl: typeof fetch = (...a) => fetch(..
     return load;
   };
 }
+
+/**
+ * SIMULATED weather for the demo, when ZONE_C_DEMO_WEATHER is set, for example "uv=8,temp=36": every governorate
+ * gets that forecast and the patient's screen says it is simulated. Unset: the real forecast is used.
+ */
+export function demoWeatherFromEnv(env: NodeJS.ProcessEnv = process.env): WeatherClient | undefined {
+  const raw = env.ZONE_C_DEMO_WEATHER?.trim();
+  if (!raw) return undefined;
+  const pick = (k: string) => {
+    const m = new RegExp(`${k}\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`).exec(raw);
+    return m ? Number(m[1]) : null;
+  };
+  const forecast: Forecast = { uv: pick("uv"), tempMax: pick("temp"), simulated: true };
+  return async () => forecast;
+}

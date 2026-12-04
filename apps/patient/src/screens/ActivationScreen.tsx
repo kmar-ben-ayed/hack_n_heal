@@ -19,6 +19,8 @@ export function ActivationScreen(props: {
   api: ReturnType<typeof createPatientApi>;
   onActivated: (res: ActivateResponse) => void;
   onHaveAccount: () => void;
+  /** A relative with a code from the patient (task K6). */
+  onCaregiver?: () => void;
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<PatientStringKey | null>(null);
@@ -74,6 +76,9 @@ export function ActivationScreen(props: {
       />
       <Button ui={fr} label={`${t("fr", "activation.submit")} · ${t("ar", "activation.submit")}`} onPress={submit} disabled={!isCompleteCode(code)} busy={busy} />
       <Button ui={fr} variant="ghost" role="link" label={`${t("fr", "activation.has-account")} · ${t("ar", "activation.has-account")}`} onPress={props.onHaveAccount} />
+      {props.onCaregiver && (
+        <Button ui={fr} variant="ghost" role="link" label={`${t("fr", "caregiver.open")} · ${t("ar", "caregiver.open")}`} onPress={props.onCaregiver} />
+      )}
     </Page>
   );
 }

@@ -18,3 +18,14 @@ export type SummaryItem = z.infer<typeof SummaryItem>;
 
 export const SummaryPeriod = z.object({ from: z.string().datetime(), to: z.string().datetime() });
 export type SummaryPeriod = z.infer<typeof SummaryPeriod>;
+
+/** A summary line as the clinic shows it: the zone's item plus its French text (task K2). */
+export const SummaryLine = SummaryItem.and(z.object({ text: z.string() }));
+export type SummaryLine = z.infer<typeof SummaryLine>;
+
+/** The before-consultation page: every zone's lines for the period, highest priority first. */
+export interface PatientSummaryResponse {
+  from: string;
+  to: string;
+  lines: SummaryLine[];
+}

@@ -10,7 +10,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@hk/contracts": "workspace:*"
+    "@hk/contracts": "workspace:*",
+    "@hk/voice": "workspace:*"
   },
   "exports": {
     ".": "./src/index.ts",

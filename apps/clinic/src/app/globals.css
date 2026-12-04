@@ -146,6 +146,10 @@ legend + * { margin-top: 6px; }
 .field-error { display: flex; gap: 6px; align-items: flex-start; color: var(--c-danger); font-size: var(--t-small); font-weight: 500; }
 .field-error svg { flex: none; margin-top: 2px; }
 
+/* Two fields side by side, one per row on a phone. */
+.grid-2 { display: grid; gap: var(--s-md); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.grid-2 > .field + .field { margin-top: 0; }
+
 /* Choice tiles: checkboxes and radios drawn as selectable cards. The real input stays focusable. */
 .choices { display: grid; gap: var(--s-xs); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .choices.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -186,6 +190,7 @@ legend + * { margin-top: 6px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: var(--r-pill); font-size: var(--t-small); font-weight: 500; line-height: 1.4; white-space: nowrap; background: var(--c-surface-sunken); color: var(--c-ink-soft); }
 .badge-primary { background: var(--c-primary-soft); color: var(--c-primary); }
 .badge-warning { background: var(--c-warning-soft); color: var(--c-warning); }
+.badge-danger { background: var(--c-danger-soft); color: var(--c-danger); }
 .badge-success { background: var(--c-success-soft); color: var(--c-success); }
 .chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: var(--r-pill); border: 1px solid var(--c-line); font-size: var(--t-small); color: var(--c-ink-soft); background: var(--c-surface); white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -218,7 +223,7 @@ legend + * { margin-top: 6px; }
   .table td { padding: 0; border: 0; }
   .table td[data-col="name"] { grid-column: 1; }
   .table td[data-col="status"] { grid-column: 2; grid-row: 1; }
-  .table td[data-col="profile"], .table td[data-col="age"] { grid-column: 1 / -1; }
+  .table td[data-col="profile"], .table td[data-col="age"], .table td[data-col="alerts"] { grid-column: 1 / -1; }
   .table td[data-col="age"]::before { content: "Tranche d'âge · "; color: var(--c-muted); }
   .table .chev { display: none; }
 }
@@ -407,3 +412,5 @@ legend + * { margin-top: 6px; }
 .kit-points li { padding: var(--s-sm) var(--s-md); border-radius: var(--r-card); background: var(--c-bg); border-left: 3px solid var(--c-primary); }
 .clock-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; min-width: 160px; border: 1px solid var(--c-line); border-radius: var(--r-card); background: var(--c-surface); }
 .clock-card.on { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-soft); }
+.pre-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-md); margin-bottom: var(--s-lg); align-items: start; }
+.pre-tabs > .card + .card { margin-top: 0; }

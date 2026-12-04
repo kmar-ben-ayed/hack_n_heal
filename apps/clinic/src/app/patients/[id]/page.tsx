@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { ModuleId, routesFor, type ActivationCodeResponse, type PatientWithModules, type ZoneRoute } from "@hk/contracts";
+import { ModuleId, routesFor, type ActivationCodeResponse, type CoreAlert, type PatientWithModules, type ZoneRoute } from "@hk/contracts";
 import { MODULE_LABELS_FR, ZONE_LABELS_FR } from "@hk/i18n";
 import { createZoneApi, type ClinicPageProps } from "@hk/ui";
 import { api, API_URL, session } from "@/lib/api";
@@ -10,6 +10,8 @@ import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/lab
 import { useDoctor } from "@/lib/useDoctor";
 import { zones } from "@/zones";
 import { AccountBadge } from "@/components/AccountBadge";
+import { AlertBadge, PATIENT_MESSAGE_FR } from "@/components/AlertBadge";
+import { BeforeConsultation } from "@/components/BeforeConsultation";
 import { Icon, type IconName } from "@/components/Icon";
 import { ErrorState, FieldError } from "@/components/States";
 
@@ -99,6 +101,12 @@ export default function PatientPage() {
           </div>
         </div>
         <AccountBadge active={!!hasAccount} />
+      </div>
+
+      {/* Alerts from every zone stay above the sections: an open alert is never hidden behind a tab. */}
+      <div className="pre-tabs">
+        <AlertsCard id={id} />
+        <BeforeConsultation id={id} />
       </div>
 
       {/* One section open at a time, picked here: no scrolling past the other zones to reach one. */}
@@ -207,6 +215,69 @@ function ZoneSection({ zone, pages, props }: { zone: string; pages: { zone: stri
   );
 }
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+const ZONE_SHORT: Record<CoreAlert["zone"], string> = { core: "Commun", "zone-a": "Zone A", "zone-b": "Zone B", "zone-c": "Zone C" };
+const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Alerts raised by any zone through core (task K1): open ones first, highest level first. The doctor
+ * marks each as seen. Zone A's own alerts stay on its follow-up page.
+ */
+function AlertsCard({ id }: { id: string }) {
+  const [list, setList] = useState<CoreAlert[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setFailed(false);
+    api.patientAlerts(id).then(setList).catch(() => setFailed(true));
+  }, [id]);
+  useEffect(load, [load]);
+
+  async function seen(a: CoreAlert) {
+    setBusy(a.id);
+    try {
+      const updated = await api.markAlertSeen(id, a.id);
+      setList((l) => l && l.map((x) => (x.id === a.id ? updated : x)));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const open = (list ?? []).filter((a) => !a.seenAt).sort((a, b) => b.level - a.level || b.createdAt.localeCompare(a.createdAt));
+  const seenCount = (list ?? []).length - open.length;
+  return (
+    <div className="card stack">
+      <h2>Alertes</h2>
+      {failed ? (
+        <ErrorState message="Impossible de charger les alertes." onRetry={load} />
+      ) : list === null ? (
+        <span className="skeleton" style={{ width: 200 }} />
+      ) : open.length === 0 ? (
+        <p className="muted">Aucune nouvelle alerte.{seenCount ? ` ${seenCount} déjà vue${seenCount > 1 ? "s" : ""}.` : ""}</p>
+      ) : (
+        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {open.map((a) => (
+            <li key={a.id} className="stack" style={{ gap: 4 }}>
+              <div className="row" style={{ justifyContent: "space-between" }}>
+                <AlertBadge level={a.level} />
+                <span className="muted small">{ZONE_SHORT[a.zone]} · {when(a.createdAt)}</span>
+              </div>
+              {a.excerpt && <span>{a.excerpt}</span>}
+              <span className="muted small">{PATIENT_MESSAGE_FR[a.messageKey] ?? a.messageKey}</span>
+              <div>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy === a.id} onClick={() => seen(a)}>
+                  <Icon name="check" size={14} /> Marquer comme vue
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function BackLink() {
   return (

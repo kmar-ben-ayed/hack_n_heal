@@ -9,7 +9,20 @@ import { Hills, Icon, Page, Txt, patientUi, type IconName, type PatientUi } from
  * The patient's profile: name, three figure tiles (language, age band, modules), then grouped rows.
  * Language and modules are set by the doctor, so they are shown, not edited here.
  */
-export function ProfileScreen({ ctx, onEmergency, onLogout }: { ctx: PatientWithModules; onEmergency: () => void; onLogout: () => void }) {
+export function ProfileScreen({
+  ctx,
+  onEmergency,
+  onLogout,
+  onPrivacy,
+  onAppointments,
+}: {
+  ctx: PatientWithModules;
+  onEmergency: () => void;
+  onLogout: () => void;
+  /** Relatives who see the follow-up, and who opened the record. */
+  onPrivacy?: () => void;
+  onAppointments?: () => void;
+}) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
   const L = (k: Parameters<typeof t>[1]) => t(locale, k);
@@ -37,6 +50,13 @@ export function ProfileScreen({ ctx, onEmergency, onLogout }: { ctx: PatientWith
         </View>
         <View style={{ height: 84 }} />
       </View>
+
+      {(onAppointments || onPrivacy) && (
+        <View style={styles.group}>
+          {onAppointments && <Row ui={ui} icon="calendar" label={L("rdv.open")} onPress={onAppointments} />}
+          {onPrivacy && <Row ui={ui} icon="user" label={L("privacy.open")} onPress={onPrivacy} />}
+        </View>
+      )}
 
       <Txt ui={ui} variant="h3" style={{ marginTop: space.xs }}>{L("profile.section.help")}</Txt>
       <View style={styles.group}>

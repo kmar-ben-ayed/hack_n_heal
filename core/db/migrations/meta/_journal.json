@@ -43,6 +43,34 @@
       "when": 1796152853174,
       "tag": "0005_core_patient_sex",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796326261401,
+      "tag": "0006_core_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796332121192,
+      "tag": "0007_core_doctor_phones",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796333096823,
+      "tag": "0008_core_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796372550904,
+      "tag": "0009_core_signup_appointments",
+      "breakpoints": true
     }
   ]
 }
