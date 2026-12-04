@@ -6,7 +6,7 @@ import { createSession, createZoneServices, setModules } from "@hk/auth";
 import { doctors, patients } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import { makeEntry } from "@hk/journal";
-import type { MealInput, ReviewData, TodayResponse } from "../contracts.js";
+import type { HygieneResponse, MealInput, ReviewData, TodayResponse } from "../contracts.js";
 import { createZoneCRouter, loadNutritionContent } from "../server/index.js";
 import { createWeatherClient, demoWeatherFromEnv } from "../server/weatherClient.js";
 
@@ -202,5 +202,14 @@ describe("zone C API: children, weather, tips, hygiene", () => {
     expect((await ids()).map((i) => i.id)).toContain("feet");
     expect((await call("patient", "POST", "/hygiene", { itemId: "feet", day: "2026-12-02", done: true })).statusCode).toBe(201);
     expect((await ids()).find((i) => i.id === "feet")!.done).toBe(true);
+  });
+
+  it("sends the days of the week on which each item is ticked, the last tick of a day winning", async () => {
+    const { call } = await setup();
+    for (const [day, done] of [["2026-11-20", true], ["2026-11-30", true], ["2026-12-01", true], ["2026-12-01", false], ["2026-12-02", true]] as const)
+      await call("patient", "POST", "/hygiene", { itemId: "feet", day, done });
+    const { items } = (await call("patient", "GET", "/hygiene")).json() as HygieneResponse;
+    expect(items.find((i) => i.id === "feet")!.week).toEqual(["2026-11-30", "2026-12-02"]);
+    expect(items.find((i) => i.id === "water")!.week).toEqual([]);
   });
 });

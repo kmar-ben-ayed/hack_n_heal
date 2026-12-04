@@ -69,7 +69,8 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
   const [times, setTimes] = useState<Partial<Record<MealSlot, string>>>({});
   const [settings, setSettings] = useState<Settings | null>(null);
   const [notice, setNotice] = useState<"saved" | "invalid" | "error" | null>(null);
-  const slots = SLOTS[settings?.mealRhythm ?? "usual"];
+  // Snacks have no set time: the patient adds them as they come.
+  const slots = SLOTS[settings?.mealRhythm ?? "usual"].filter((s) => s !== "snack");
 
   useEffect(() => {
     api.get<GoalsSet>(`/zone-c/patients/${id}/goals`).then((set) => {

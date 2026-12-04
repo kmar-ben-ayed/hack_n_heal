@@ -225,7 +225,8 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       return {
         goals: await goalsFor(ctx),
         remarks: plan?.value.remarks || null,
-        mealTimes: plan?.value.mealTimes ?? [],
+        // Snacks have no set time any more; an older plan may still hold one.
+        mealTimes: (plan?.value.mealTimes ?? []).filter((m) => m.slot !== "snack"),
         updatedAt: plan?.at ?? null,
         lastReview: await lastReview(journal, ctx.patient.id),
       };
@@ -377,12 +378,23 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.hygiene");
       if (!ctx) return reply;
       const day = today();
+      const days = [day];
+      while (days.length < 7) days.unshift(dayBefore(days[0]!));
+      // The last tick of an item on a day wins.
       const done = new Map<string, boolean>();
       for (const e of await journal.list({ patientId: ctx.patient.id, types: ["c.hygiene"] })) {
         const p = HygieneTick.safeParse(e.payload);
-        if (p.success && p.data.day === day) done.set(p.data.itemId, p.data.done);
+        if (p.success && p.data.day >= days[0]!) done.set(`${p.data.itemId}|${p.data.day}`, p.data.done);
       }
-      const out: HygieneResponse = { day, items: hygieneFor(ctx).map((h) => ({ id: h.id, name: h.name, done: done.get(h.id) ?? false })) };
+      const out: HygieneResponse = {
+        day,
+        items: hygieneFor(ctx).map((h) => ({
+          id: h.id,
+          name: h.name,
+          done: done.get(`${h.id}|${day}`) ?? false,
+          week: days.filter((d) => done.get(`${h.id}|${d}`)),
+        })),
+      };
       return out;
     });
 

@@ -50,8 +50,8 @@ export function AdviceScreen({ ctx, api }: PatientScreenProps) {
   const lists = useLoad<FoodList[]>(api, paths.lists);
   const energy = useLoad<EnergyResponse>(api, paths.energy);
 
-  // A section that cannot load is left out: the others still show.
-  const ready = ([[paths.weather, weather], [paths.tips, tips], [paths.lists, lists], [paths.energy, energy]] as const).every(
+  // A section that cannot load is left out: the others still show. The weather joins when it comes.
+  const ready = ([[paths.tips, tips], [paths.lists, lists], [paths.energy, energy]] as const).every(
     ([path, l]) => !path || l.data !== null || l.failed,
   );
   const today = weather.data?.status === "card" ? weather.data : null;

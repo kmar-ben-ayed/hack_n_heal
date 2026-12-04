@@ -29,7 +29,7 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
   const Screen = route.component as ComponentType<PatientScreenProps>;
   return (
     <View style={styles.root}>
-      <ScreenHeader ui={ui} title={MODULE_LABELS[ui.locale][route.moduleId]} backLabel={t(ui.locale, "common.back")} onBack={onBack} />
+      <ScreenHeader ui={ui} title={route.homeLabel?.[ui.locale] ?? MODULE_LABELS[ui.locale][route.moduleId]} backLabel={t(ui.locale, "common.back")} onBack={onBack} />
       <View style={styles.root}>
         <Screen ctx={ctx} onBack={onBack} api={api} />
       </View>
