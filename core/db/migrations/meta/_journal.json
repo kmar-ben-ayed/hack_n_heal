@@ -64,6 +64,13 @@
       "when": 1796333096823,
       "tag": "0008_core_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796372550904,
+      "tag": "0009_core_signup_appointments",
+      "breakpoints": true
     }
   ]
 }

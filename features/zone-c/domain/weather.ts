@@ -12,13 +12,30 @@ export type WeatherFile = z.infer<typeof WeatherFile>;
 export interface Forecast {
   uv: number | null;
   tempMax: number | null;
+  /** A fixed demo forecast, not the real weather. */
+  simulated?: boolean;
 }
 
-/** One card at most: UV (lupus) and heat (diabetes) share it. Needs the doctor's switch and a med-team threshold. */
-export function weatherCard(f: Forecast, modules: readonly ModuleId[], profiles: readonly DiseaseProfile[], c: WeatherFile): WeatherResponse {
-  const uvLimit = modules.includes("c.uv-reminder") && profiles.includes("lupus") ? c.thresholds.uv_index_max : null;
+/** This patient's thresholds set by the doctor; null = the med team's value from weather.yaml. */
+export interface DoctorThresholds {
+  uvIndexMax: number | null;
+  heatMaxC: number | null;
+}
+
+/**
+ * One card at most: UV (lupus) and heat (diabetes) share it. Needs the doctor's switch and a threshold, set by the
+ * doctor for this patient or by the med team. The app never picks a threshold itself.
+ */
+export function weatherCard(
+  f: Forecast,
+  modules: readonly ModuleId[],
+  profiles: readonly DiseaseProfile[],
+  c: WeatherFile,
+  doctor: DoctorThresholds = { uvIndexMax: null, heatMaxC: null },
+): WeatherResponse {
+  const uvLimit = modules.includes("c.uv-reminder") && profiles.includes("lupus") ? (doctor.uvIndexMax ?? c.thresholds.uv_index_max) : null;
   const diabetes = profiles.includes("diabetes-t1") || profiles.includes("diabetes-t2");
-  const heatLimit = modules.includes("c.weather") && diabetes ? c.thresholds.temperature_max_c : null;
+  const heatLimit = modules.includes("c.weather") && diabetes ? (doctor.heatMaxC ?? c.thresholds.temperature_max_c) : null;
   if (uvLimit === null && heatLimit === null) return { status: "not-configured", kinds: [], advice: [] };
 
   const kinds: WeatherResponse["kinds"] = [];

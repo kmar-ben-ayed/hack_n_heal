@@ -5,7 +5,7 @@ import { createSession, createZoneServices, listAlerts, setModules } from "@hk/a
 import { createTestDb } from "@hk/db/testing";
 import { createPostgresJournal } from "@hk/journal";
 import type { EmergencyCardResponse, InjectionSitesResponse, PhotoReading, PlanResponse, Proposal, SickDayReportResponse, SideEffectsResponse } from "../contracts.js";
-import { createZoneBRouter, sideEffectSummary } from "../server/index.js";
+import { createZoneBRouter, phoneItems, sideEffectSummary } from "../server/index.js";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 
@@ -56,12 +56,56 @@ describe("corticosteroid emergency card (B6)", () => {
     for (const e of tc.expected) {
       setNow(new Date(`${e.date}T10:00:00Z`));
       const card = (await call("patient", "GET", "/emergency-card")).json<EmergencyCardResponse>();
-      expect(card.simulated).toBe(true);
+      expect(card.lockScreen).toBe(false);
       expect(card.medications).toEqual([expect.objectContaining({ name: "Prednisone", dose: `${e.dose_mg} mg` })]);
     }
     // After the last step: no dose on the card.
     setNow(new Date("2026-03-01T10:00:00Z"));
     expect((await call("patient", "GET", "/emergency-card")).json<EmergencyCardResponse>().medications[0]!.dose).toBeNull();
+  });
+});
+
+describe("phone reminders and the lock-screen card", () => {
+  const plan = {
+    medications: [
+      { id: PRED, name: "Prednisone", dose: "20 mg", schedule: { kind: "daily", times: ["08:00"] }, startDate: "2026-12-01", steroidCard: true, taper: { steps: [{ dose: "20 mg", days: 3 }, { dose: "15 mg", days: 7 }] } },
+      { id: HCQ, name: "Hydroxychloroquine", dose: "200 mg", schedule: { kind: "daily", times: ["20:00"] }, startDate: "2026-11-01" },
+    ],
+  };
+  const patient = (modules: ModuleId[]) => ({ id: patientId, locale: "fr" as const, modules });
+
+  it("rings at the doctor's times with the doctor's dose of that day, never for an intake already answered", async () => {
+    const now = new Date("2026-12-03T09:00:00Z"); // 10:00 in Tunis, day 3 of the taper
+    const { call, journal } = await setup(now, [...ALL, "b.reminders"]);
+    await call("doctor", "PUT", `/patients/${patientId}/plan`, plan);
+    expect((await call("patient", "POST", "/doses", { medicationId: HCQ, slot: "2026-12-03T20:00", status: "taken" })).statusCode).toBe(201);
+    const items = await phoneItems(journal, patient([...ALL, "b.reminders"]), now, new Date(now.getTime() + 2 * 86_400_000));
+    expect(items.reminders.map((r) => [r.at, r.body])).toEqual([
+      ["2026-12-04T07:00:00.000Z", "Prednisone · 15 mg"],
+      ["2026-12-04T19:00:00.000Z", "Hydroxychloroquine · 200 mg"],
+      ["2026-12-05T07:00:00.000Z", "Prednisone · 15 mg"],
+    ]);
+    expect(items.reminders[0]!.title).toBe("Médicament de 08:00");
+    expect(items.pinned).toEqual([]); // the patient has not pinned the card
+    expect((await phoneItems(journal, patient(ALL), now, new Date(now.getTime() + 86_400_000))).reminders).toEqual([]); // reminders module off
+  });
+
+  it("pins the steroid card in French and Arabic once the patient asks, with the day its dose is for", async () => {
+    const now = new Date("2026-12-04T09:00:00Z");
+    const { call, journal } = await setup(now);
+    await call("doctor", "PUT", `/patients/${patientId}/plan`, plan);
+    const on = (await call("patient", "POST", "/emergency-card/lock-screen", { on: true })).json<EmergencyCardResponse>();
+    expect(on.lockScreen).toBe(true);
+    const [card] = (await phoneItems(journal, patient(ALL), now, new Date(now.getTime() + 86_400_000))).pinned;
+    expect(card).toMatchObject({ id: "b.steroid-card", careTeam: true });
+    expect(card!.body.split("\n")).toEqual([
+      "Ne pas arrêter ce traitement brutalement.",
+      "Prednisone : 15 mg le 04/12",
+      "لا يجب إيقاف هذا العلاج فجأة.",
+      "Prednisone: 15 mg يوم 04/12",
+    ]);
+    await call("patient", "POST", "/emergency-card/lock-screen", { on: false });
+    expect((await phoneItems(journal, patient(ALL), now, new Date(now.getTime() + 86_400_000))).pinned).toEqual([]);
   });
 });
 
@@ -143,8 +187,29 @@ describe("injection sites (B9)", () => {
     expect((await call("patient", "POST", "/injection-sites", { area: "neck" })).statusCode).toBe(400);
   });
 
+  it("keeps the avatar the patient makes, and the sex on the record wins over the form", async () => {
+    const { call, journal } = await setup(new Date("2026-12-02T09:00:00Z"));
+    let r: InjectionSitesResponse = (await call("patient", "GET", "/injection-sites")).json();
+    expect(r.avatar).toBeNull();
+    const res = await call("patient", "POST", "/avatar", { heightCm: 162, weightKg: 70, sex: "male", skin: "tan" });
+    expect(res.statusCode).toBe(201);
+    r = res.json();
+    expect(r.avatar).toMatchObject({ heightCm: 162, weightKg: 70, skin: "tan" });
+    // The form's choice is only used when the record has no sex.
+    expect(r.avatar!.sex).toBe(r.recordSex ?? "male");
+    const stored = await journal.list({ patientId, types: ["b.avatar"] });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.source).toBe("patient");
+    for (const bad of [{ heightCm: 400, weightKg: 70, skin: "tan" }, { heightCm: 160, weightKg: 70, skin: "green" }, { heightCm: 160.5, weightKg: 70, skin: "tan" }])
+      expect((await call("patient", "POST", "/avatar", bad)).statusCode).toBe(400);
+    // The doctor's view of the injection sites leaves the avatar out.
+    const doc: InjectionSitesResponse = (await call("doctor", "GET", `/patients/${patientId}/injection-sites`)).json();
+    expect(doc.avatar).toBeNull();
+  });
+
   it("every new screen needs its module", async () => {
     const { call } = await setup(new Date("2026-12-02T09:00:00Z"), ["b.dose-of-day"]);
     for (const url of ["/emergency-card", "/sick-day", "/side-effects", "/prescription-photo", "/injection-sites"]) expect((await call("patient", "GET", url)).statusCode).toBe(403);
+    expect((await call("patient", "POST", "/avatar", { heightCm: 160, weightKg: 60, skin: "light" })).statusCode).toBe(403);
   });
 });

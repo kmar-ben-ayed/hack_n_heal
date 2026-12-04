@@ -24,8 +24,11 @@ export function ProposalsPanel({ patient, api }: ClinicPageProps) {
   }
   return (
     <div className="card stack">
-      <h2>Photo d&apos;ordonnance (simulée)</h2>
-      <p className="muted">Lignes envoyées par le patient depuis une photo. La lecture est simulée pour la démo. Rien n&apos;entre dans le plan sans vous.</p>
+      <h2>Photo d&apos;ordonnance</h2>
+      <p className="muted">
+        Lignes lues sur la photo d&apos;une ordonnance (lecture automatique sur notre serveur), vérifiées et envoyées par le patient. Les heures
+        viennent seulement de ce qui est écrit (une heure, ou matin, midi, soir, coucher) : vérifiez-les. Rien n&apos;entre dans le plan sans vous.
+      </p>
       {error && <p role="alert" className="field-error">{error}</p>}
       {list?.length === 0 && <p className="muted">Aucune proposition.</p>}
       {list?.map((p) => (
@@ -33,7 +36,10 @@ export function ProposalsPanel({ patient, api }: ClinicPageProps) {
           <strong>Envoyé le {when(p.at)}</strong>
           {p.lines.map((l) => (
             <div key={l.id} className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
-              <span>{l.name ?? "nom illisible"} · {l.dose ?? "dose illisible"} · {l.scheduleText ?? "horaire illisible"}</span>
+              <span>
+                {l.name ?? "nom illisible"} · {l.dose ?? "dose illisible"} · « {l.scheduleText ?? "horaire illisible"} »
+                {l.schedule?.kind === "daily" ? ` · heures proposées : ${l.schedule.times.join(", ")}` : " · heures à préciser"}
+              </span>
               {l.decision === "pending" ? (
                 <span className="row">
                   <button type="button" className="btn btn-sm" onClick={() => decide(p, l.id, "added")}>Ajouter au plan</button>

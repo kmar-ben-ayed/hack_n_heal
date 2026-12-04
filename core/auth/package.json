@@ -12,6 +12,7 @@
   "dependencies": {
     "@hk/contracts": "workspace:*",
     "@hk/db": "workspace:*",
+    "@hk/i18n": "workspace:*",
     "@hk/journal": "workspace:*",
     "@hk/safety": "workspace:*",
     "drizzle-orm": "^0.38.3",

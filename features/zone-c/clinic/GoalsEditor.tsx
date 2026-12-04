@@ -231,6 +231,24 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
             </select>
             <span className="small muted">Change seulement le nom des repas. Ce n&apos;est pas un avis sur le jeûne.</span>
           </label>
+          <ThresholdField
+            label="Carte soleil (lupus) : à partir d'un indice UV de"
+            value={settings.uvIndexMax}
+            min={1}
+            max={15}
+            onSave={(uvIndexMax) => saveSettings({ ...settings, uvIndexMax })}
+          />
+          <ThresholdField
+            label="Carte chaleur (diabète) : à partir de (°C)"
+            value={settings.heatMaxC}
+            min={25}
+            max={50}
+            onSave={(heatMaxC) => saveSettings({ ...settings, heatMaxC })}
+          />
+          <span className="small muted">
+            Seuils de ce patient, fixés par vous. Vides : la carte n&apos;apparaît pas tant que l&apos;équipe médicale n&apos;a pas fixé de seuil.
+            Pour la démo, choisissez une valeur et dites qu&apos;elle reste à valider.
+          </span>
           {(ageBand === "child" || ageBand === "teen") && (
             <label className="row">
               <input type="checkbox" checked={settings.showNumbersToMinor} onChange={(e) => saveSettings({ ...settings, showNumbersToMinor: e.target.checked })} />
@@ -243,5 +261,21 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
       {notice === "invalid" && <p role="alert" className="field-error">Chaque limite cochée a besoin d&apos;une quantité (un nombre plus grand que 0).</p>}
       {notice === "error" && <p role="alert" className="field-error">Connexion impossible. Réessayez.</p>}
     </div>
+  );
+}
+
+/** A whole number the doctor types; empty means "not set". Saved when the field loses focus. */
+function ThresholdField({ label, value, min, max, onSave }: { label: string; value: number | null; min: number; max: number; onSave: (v: number | null) => void }) {
+  const [text, setText] = useState(value === null ? "" : String(value));
+  useEffect(() => setText(value === null ? "" : String(value)), [value]);
+  const n = text.trim() === "" ? null : Number(text);
+  const valid = n === null || (Number.isInteger(n) && n >= min && n <= max);
+  return (
+    <label className="field">
+      <span className="label">{label}</span>
+      <input className="input" inputMode="numeric" value={text} aria-invalid={!valid} onChange={(e) => setText(e.target.value)}
+        onBlur={() => valid && n !== value && onSave(n)} placeholder="Non fixé" />
+      {!valid && <span className="small field-error">Un nombre entier entre {min} et {max}.</span>}
+    </label>
   );
 }

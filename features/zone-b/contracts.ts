@@ -247,30 +247,47 @@ export interface InsulinDoseResponse {
   safety: { level: 0 | 1 | 2 | 3; messageKey: string; reasons: ("over-max" | "under-floor" | "no-glucose")[] };
 }
 
-// ---------------------------------------------------------------- B8: prescription photo (simulated)
+// ---------------------------------------------------------------- B8: prescription photo
 
 /**
- * One line read from a paper prescription. For the demo the reading is canned (no real OCR): every field
- * the reading could not make out is null and the patient is told to ask their pharmacist.
+ * One line read from a paper prescription: from the photo (OCR on our server) or, for the demo button, a fixed
+ * example. Every field the reading could not make out is null and the patient is told to ask their pharmacist.
  */
 export const ScannedLine = z.object({
   id: z.string().min(1).max(40),
-  name: z.string().nullable(),
-  dose: z.string().nullable(),
+  name: z.string().max(80).nullable(),
+  dose: z.string().max(40).nullable(),
   /** As written on the paper, e.g. "1 cp le matin". */
-  scheduleText: z.string().nullable(),
+  scheduleText: z.string().max(160).nullable(),
   /** Read times, or null when unclear. */
   schedule: Schedule.nullable(),
 });
 export type ScannedLine = z.infer<typeof ScannedLine>;
 
+/** The largest photo the server reads (the app compresses before sending). */
+export const PHOTO_MAX_BYTES = 6 * 1024 * 1024;
+
+/** A photo of the prescription, as base64. Without it, the server uses the fixed demo example. */
+export const PhotoRead = z.object({
+  image: z
+    .object({ mime: z.enum(["image/jpeg", "image/png", "image/webp"]), data: z.string().min(100).max(Math.ceil(PHOTO_MAX_BYTES * 1.37)) })
+    .optional(),
+});
+
 export interface PhotoReading {
-  simulated: true;
+  /** true: the fixed demo example, not a real reading. */
+  simulated: boolean;
+  /** No drug line could be read from the photo: take it again, flat and in good light. */
+  unreadable: boolean;
   /** "in-plan": the doctor already has this drug in the plan (nothing to send). "unclear": a field is missing. */
   lines: (ScannedLine & { status: "in-plan" | "new" | "unclear" })[];
 }
 
-export const ConfirmProposal = z.object({ lineIds: z.array(z.string().min(1).max(40)).min(1).max(20) });
+/** The lines the patient checked: ids of the demo example, or the lines read from their photo. */
+export const ConfirmProposal = z.union([
+  z.object({ lineIds: z.array(z.string().min(1).max(40)).min(1).max(20) }),
+  z.object({ lines: z.array(ScannedLine).min(1).max(15) }),
+]);
 
 export interface Proposal {
   entryId: string;
@@ -284,7 +301,8 @@ export const ProposalDecision = z.object({ decision: z.enum(["added", "dismissed
 
 export interface EmergencyCardResponse {
   day: string;
-  simulated: true;
+  /** The patient pinned the card to the phone's lock screen (phone app only). */
+  lockScreen: boolean;
   /** The drugs the doctor put on the card, with the doctor's dose for today (null: no dose today, ask the doctor). */
   medications: { medicationId: string; name: string; dose: string | null; taper: { step: number; steps: number } | null }[];
 }
@@ -316,7 +334,34 @@ export interface SideEffectsResponse {
 export const INJECTION_AREAS = ["abdomen-left", "abdomen-right", "thigh-left", "thigh-right", "arm-left", "arm-right", "buttock-left", "buttock-right"] as const;
 export type InjectionArea = (typeof INJECTION_AREAS)[number];
 export const InjectionSiteInput = z.object({ area: z.enum(INJECTION_AREAS) });
+
+/**
+ * The patient's avatar on the injection map. Height, weight and skin tone are entered by the patient and used
+ * only to draw the body: the app shows no weight figure, index or advice from them.
+ */
+export const AVATAR_SKINS = ["light", "medium", "tan", "dark"] as const;
+export type AvatarSkin = (typeof AVATAR_SKINS)[number];
+export const AvatarInput = z.object({
+  heightCm: z.number().int().min(90).max(220),
+  weightKg: z.number().int().min(15).max(250),
+  /** Only used when the doctor has not filled in the patient's sex. */
+  sex: z.enum(["female", "male"]).optional(),
+  skin: z.enum(AVATAR_SKINS),
+});
+export type AvatarInput = z.infer<typeof AvatarInput>;
+export interface AvatarView {
+  heightCm: number;
+  weightKg: number;
+  skin: AvatarSkin;
+  /** The sex on the patient's record if the doctor filled it in, else the one chosen for the avatar. */
+  sex: "female" | "male" | null;
+}
+
 export interface InjectionSitesResponse {
+  /** The patient's own avatar, or null until they make one (and always null on the doctor's side). */
+  avatar: AvatarView | null;
+  /** The sex on the patient's record, if the doctor filled it in: the avatar form then does not ask. */
+  recordSex: "female" | "male" | null;
   /** Newest first. */
   recent: { area: InjectionArea; at: string }[];
   /** The area used for the last 3 injections in a row, if any: the screen then asks to change area. */

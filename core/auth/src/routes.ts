@@ -34,6 +34,7 @@ import {
   verifyPatientLogin,
 } from "./patients.js";
 import { createSession, deleteSession, deleteSessionsOf } from "./sessions.js";
+import { pendingApplication } from "./signup.js";
 import { requireRole as requireRoleFor } from "./zone.js";
 
 const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -71,7 +72,7 @@ export function coreAuthRoutes(db: Db) {
       const body = DoctorLoginRequest.parse(req.body);
       const [doc] = await db.select().from(doctors).where(eq(doctors.email, body.email));
       if (!doc?.passwordHash || !(await verifyPassword(body.password, doc.passwordHash)))
-        return reply.code(401).send({ error: "wrong-credentials" });
+        return reply.code(401).send({ error: !doc && (await pendingApplication(db, body.email)) ? "pending-verification" : "wrong-credentials" });
       const s = await createSession(db, "doctor", doc.id);
       return { token: s.token, expiresAt: s.expiresAt.toISOString() };
     });

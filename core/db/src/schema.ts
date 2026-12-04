@@ -176,3 +176,41 @@ export const accessLog = core.table(
   },
   (t) => [index("access_log_patient_idx").on(t.patientId, t.at)],
 );
+
+/**
+ * A doctor's signup (identity, Ordre registration, practice, scans). The check of the Ordre registry and of the
+ * scans is SIMULATED for the demo: a button turns the application into a doctor account. Scans are not stored,
+ * only their file name, type and size.
+ */
+export const doctorApplications = core.table("doctor_applications", {
+  id: uuid("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  displayName: text("display_name").notNull(),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+  documents: jsonb("documents").$type<{ kind: string; fileName: string; size: number }[]>().notNull(),
+  phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }).notNull(),
+  /** "pending" | "verified" */
+  status: text("status").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  doctorId: uuid("doctor_id").references(() => doctors.id),
+});
+
+/** Appointment requests from the patient to their own doctor; the doctor confirms or declines. */
+export const appointments = core.table(
+  "appointments",
+  {
+    id: uuid("id").primaryKey(),
+    patientId: uuid("patient_id").notNull().references(() => patients.id),
+    doctorId: uuid("doctor_id").notNull().references(() => doctors.id),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** "requested" | "confirmed" | "declined" | "cancelled" */
+    status: text("status").notNull(),
+    /** The patient's own words, optional. */
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("appointments_doctor_idx").on(t.doctorId, t.startsAt), index("appointments_patient_idx").on(t.patientId, t.startsAt)],
+);

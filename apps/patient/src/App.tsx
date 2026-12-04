@@ -6,12 +6,15 @@ import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
 import { IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold } from "@expo-google-fonts/ibm-plex-sans";
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold } from "@expo-google-fonts/ibm-plex-sans-arabic";
 import { color, isRtl } from "@hk/ui";
+import { phoneNotifier } from "@hk/ui/native";
 import { CONSENT_VERSION, type ActivateResponse, type PatientSessionResponse, type PatientWithModules } from "@hk/contracts";
 import { createPatientApi, PatientApiError } from "./lib/api";
 import { API_URL } from "./lib/config";
+import { clearPhone, registerPhone } from "./lib/phone";
 import { registerSpeech } from "./lib/speech";
 import { tokenStore } from "./lib/storage";
 import { AccountScreen } from "./screens/AccountScreen";
+import { AppointmentsScreen } from "./screens/AppointmentsScreen";
 import { ActivationScreen } from "./screens/ActivationScreen";
 import { CaregiverScreen } from "./screens/CaregiverScreen";
 import { ConsentScreen } from "./screens/ConsentScreen";
@@ -33,6 +36,8 @@ type State =
 
 /** Opens the privacy screen from home (not a zone route). */
 const PRIVACY = "core:privacy";
+/** Opens the appointment requests from home (not a zone route). */
+const APPOINTMENTS = "core:appointments";
 
 /**
  * First launch: the doctor's code, then the patient chooses email and password.
@@ -41,7 +46,15 @@ const PRIVACY = "core:privacy";
  * Home is reached only once the patient has accepted the current consent text (task K6).
  */
 export default function App() {
-  const api = useMemo(() => createPatientApi(API_URL), []);
+  const api = useMemo(() => {
+    const a = createPatientApi(API_URL);
+    // Reminders that ring and the steroid card on the lock screen, from GET /core/me/phone.
+    registerPhone(async () => {
+      const token = await tokenStore.get();
+      return token ? a.phone(token) : null;
+    });
+    return a;
+  }, []);
   const [state, setState] = useState<State>({ kind: "loading" });
   // Font files for the pair in @hk/ui tokens (ACTIVE_FONTS). If you switch pair, load its files here.
   // Screens wait for them; if loading fails, the system font is used instead.
@@ -100,6 +113,11 @@ export default function App() {
     if (!token) throw new Error("no session");
     return api.careTeam(token);
   }, [api]);
+  // Entering home (after login or consent): schedule the phone's reminders and cards again.
+  const atHome = state.kind === "home";
+  useEffect(() => {
+    if (atHome) void phoneNotifier()?.refresh().catch(() => undefined);
+  }, [atHome]);
   const goHome = useCallback(() => setState((s) => (s.kind === "home" ? { ...s, open: null } : s)), []);
 
   return (
@@ -137,10 +155,12 @@ export default function App() {
           onOpen={(path) => setState({ ...state, open: path })}
           loadCareTeam={loadCareTeam}
           onPrivacy={() => setState({ ...state, open: PRIVACY })}
+          onAppointments={() => setState({ ...state, open: APPOINTMENTS })}
           onLogout={async () => {
             const token = await tokenStore.get();
             if (token) await api.logout(token);
             await tokenStore.clear();
+            await clearPhone();
             setState({ kind: "login" });
           }}
         />
@@ -148,7 +168,10 @@ export default function App() {
       {(fontsLoaded || fontError) && state.kind === "home" && state.open === PRIVACY && (
         <PrivacyScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
       )}
-      {(fontsLoaded || fontError) && state.kind === "home" && state.open !== null && state.open !== PRIVACY && <ZoneScreenHost ctx={state.ctx} path={state.open} onBack={goHome} />}
+      {(fontsLoaded || fontError) && state.kind === "home" && state.open === APPOINTMENTS && (
+        <AppointmentsScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
+      )}
+      {(fontsLoaded || fontError) && state.kind === "home" && state.open !== null && state.open !== PRIVACY && state.open !== APPOINTMENTS && <ZoneScreenHost ctx={state.ctx} path={state.open} onBack={goHome} />}
     </SafeAreaView>
   );
 }

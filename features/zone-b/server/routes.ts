@@ -14,6 +14,8 @@ import { addDays, adherence, dayOf, dosesOn, isPlanned, latestRecords, missedCou
 
 export interface ZoneBRouterOptions {
   now?: () => Date;
+  /** Reads the text of a prescription photo (tests pass a stub; default: tesseract.js on this server). */
+  ocr?: (image: Uint8Array) => Promise<string>;
 }
 
 /** How far back the patient may still answer for a dose (late recording). */
@@ -273,7 +275,7 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
     sideEffectRoutes(app, s, helpers);
     cardRoutes(app, s, helpers);
     sickDayRoutes(app, s, helpers);
-    photoRoutes(app, s, helpers);
+    photoRoutes(app, s, helpers, opts.ocr);
     injectionRoutes(app, s, helpers);
   };
 }

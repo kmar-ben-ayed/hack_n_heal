@@ -79,10 +79,19 @@ export const Governorate = z.enum([
 ]);
 export type Governorate = z.infer<typeof Governorate>;
 
-/** Doctor's settings for zone C. Weather cards are switched on with their module, not here. */
-export const Settings = z.object({ governorate: Governorate.nullable(), showNumbersToMinor: z.boolean(), mealRhythm: MealRhythm.default("usual") });
+/**
+ * Doctor's settings for zone C. Weather cards are switched on with their module, not here. The doctor may set this
+ * patient's own sun and heat thresholds; left empty, the med team's thresholds in weather.yaml apply (none yet).
+ */
+export const Settings = z.object({
+  governorate: Governorate.nullable(),
+  showNumbersToMinor: z.boolean(),
+  mealRhythm: MealRhythm.default("usual"),
+  uvIndexMax: z.number().int().min(1).max(15).nullable().default(null),
+  heatMaxC: z.number().int().min(25).max(50).nullable().default(null),
+});
 export type Settings = z.infer<typeof Settings>;
-export const DEFAULT_SETTINGS: Settings = { governorate: null, showNumbersToMinor: false, mealRhythm: "usual" };
+export const DEFAULT_SETTINGS: Settings = { governorate: null, showNumbersToMinor: false, mealRhythm: "usual", uvIndexMax: null, heatMaxC: null };
 
 /** A moment of the day chosen by the doctor, shown as written. Never a dose. */
 export const Reminder = z.object({ id: z.string().uuid(), time: ClockTime, text: z.string().trim().min(1).max(120) });
@@ -276,6 +285,8 @@ export interface WeatherResponse {
   status: "card" | "none" | "no-location" | "not-configured" | "unavailable";
   kinds: ("uv" | "heat")[];
   advice: LocalText[];
+  /** The forecast is a fixed demo value (ZONE_C_DEMO_WEATHER), said on screen. */
+  simulated?: boolean;
 }
 export interface ReviewLine {
   text: string;

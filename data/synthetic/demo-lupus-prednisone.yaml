@@ -53,3 +53,7 @@ lifestyle:
   meal_share: 0.6
   activity_days_per_week: 3
   energy_share: 0.6
+  # Zone C settings typed by the demo doctor: her region and a sun-card threshold for this patient.
+  # DEMO VALUE, not validated by the med team: say so in the demo.
+  governorate: tunis
+  uv_index_max: 6

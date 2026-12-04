@@ -1,6 +1,7 @@
 import type { AgeBand, DiseaseProfile, Locale, PatientId, ZoneId } from "./ids.js";
 import type { ModuleId } from "./patient.js";
 import type { SummaryItem, SummaryPeriod } from "./summary.js";
+import type { PhoneItems } from "./phone.js";
 
 /** A screen or page a zone contributes. The component type is left to each app shell. */
 export interface ZoneRoute<C = unknown> {
@@ -32,6 +33,15 @@ export interface ZoneManifest<PatientC = unknown, ClinicC = unknown, Router = un
   /** A `ZoneApiRouter` from @hk/auth: `(services) => FastifyPlugin`, mounted at /<zone-id>. */
   apiRouter?: Router;
   getSummaryItems?: (patientId: PatientId, period: SummaryPeriod) => Promise<SummaryItem[]>;
+  /** Reminders and pinned cards for the patient's phone (server side only), in the patient's language. */
+  getPhoneItems?: (patient: PhonePatient, from: Date, until: Date) => Promise<PhoneItems>;
+}
+
+/** Who the phone items are for: the zone checks its own modules and writes in this language. */
+export interface PhonePatient {
+  id: PatientId;
+  locale: Locale;
+  modules: readonly ModuleId[];
 }
 
 /**

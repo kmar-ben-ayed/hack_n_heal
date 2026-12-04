@@ -139,14 +139,22 @@ export function toOurUnit(field: LabField, value: number, unit: string | null): 
 
 /** Value and unit right after the test name: "crp : 12,5 mg/l (< 5)" -> 12.5 mg/L. */
 export function readLine(r: RetrievedLine): ScannedValue | null {
-  // "VS 1re heure : 25 mm" : the hour is not the value.
-  const rest = r.line.slice(r.after).replace(/\b(?:1|2)\s?(?:re|ere|eme|e)?\s?heure\b/g, " ").replace(/\(.*?\)/g, " ");
+  // "VS 1re heure : 25 mm" : the hour is not the value. "Protéinurie des 24 h : 320 mg/24h" : nor is the 24.
+  const rest = r.line
+    .slice(r.after)
+    .replace(/^[\s:.-]*(?:des|de|sur)?\s*24\s?h(?:eures)?\b/, " ")
+    .replace(/\b(?:1|2)\s?(?:re|ere|eme|e)?\s?heure\b/g, " ")
+    .replace(/\(.*?\)/g, " ");
   const m = NUMBER.exec(rest);
   if (!m) return null;
   const n = parseNumber(m[1]!);
   if (n === null) return null;
-  const unitMatch = /^\s*([a-zµ%/^*0-9.³]+(?:\/[a-zµ0-9.³]+)?)/.exec(rest.slice(m.index + m[1]!.length));
+  const after = rest.slice(m.index + m[1]!.length);
+  const unitMatch = /^\s*([a-zµ%/^*0-9.³]+(?:\/[a-zµ0-9.³]+)?)/.exec(after);
   const unit = unitMatch && /[a-zµ/]/.test(unitMatch[1]!) ? unitMatch[1]! : null;
+  // A bare number right before another number ("8 11,9 g/dl"): a stray mark from the scan, or two columns run
+  // together. Which one is the result cannot be told, so the line is not read: the patient types the value.
+  if (!unit && /^\s*[-–]?\s*\d/.test(after)) return null;
   const value = toOurUnit(r.field, n, unit);
   return value === null ? null : { field: r.field, value, read: `${m[1]}${unit ? ` ${unit}` : ""}`, line: r.line, by: "rules" };
 }

@@ -8,7 +8,11 @@ import {
   CreateCaregiverResponse,
   PatientSessionResponse,
   PatientWithModules,
+  PhoneReminder,
+  PinnedCard,
   type CaregiverScope,
+  type PatientAppointments,
+  type PhoneResponse,
 } from "@hk/contracts";
 
 /** Reasons the server gives that a screen can explain to the patient. */
@@ -22,6 +26,9 @@ const KNOWN = [
   "email-taken",
   "invalid-request",
   "not-found",
+  "slot-taken",
+  "too-many-requests",
+  "not-a-slot",
 ] as const;
 export type PatientApiErrorCode = (typeof KNOWN)[number] | "network" | "unauthorized" | "error";
 
@@ -68,6 +75,23 @@ export function createPatientApi(baseUrl: string, fetchImpl: typeof fetch = fetc
     /** The doctor's and secretary's numbers for the emergency sheet (null when the doctor has not filled them in). */
     async careTeam(token: string) {
       return CareTeam.parse(await call("/core/me/care-team", { headers: { authorization: `Bearer ${token}` } }));
+    },
+    /** Reminders and pinned cards to schedule on the phone (GET /core/me/phone). Items that break the contract are dropped. */
+    async phone(token: string): Promise<PhoneResponse> {
+      const body = await call("/core/me/phone", { headers: { authorization: `Bearer ${token}` } });
+      const ok = <T,>(schema: { safeParse(v: unknown): { success: boolean } }, list: unknown): T[] =>
+        (Array.isArray(list) ? list : []).filter((x) => schema.safeParse(x).success) as T[];
+      return { from: String(body.from), until: String(body.until), reminders: ok(PhoneReminder, body.reminders), pinned: ok(PinnedCard, body.pinned) };
+    },
+    /** Free slots of the doctor's (simulated) agenda and the patient's own requests. */
+    async appointments(token: string): Promise<PatientAppointments> {
+      return (await call("/core/me/appointments", { headers: { authorization: `Bearer ${token}` } })) as PatientAppointments;
+    },
+    async requestAppointment(token: string, startsAt: string, reason: string): Promise<PatientAppointments> {
+      return (await call("/core/me/appointments", json("POST", reason ? { startsAt, reason } : { startsAt }, token))) as PatientAppointments;
+    },
+    async cancelAppointment(token: string, id: string): Promise<PatientAppointments> {
+      return (await call(`/core/me/appointments/${id}/cancel`, json("POST", {}, token))) as PatientAppointments;
     },
     /** Whether the patient accepted the current consent text (K6). The app shows it before home. */
     async consent(token: string) {

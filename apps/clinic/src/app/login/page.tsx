@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError, api, session } from "@/lib/api";
@@ -25,7 +26,9 @@ export default function Login() {
       router.push("/patients");
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof ApiError && err.code === "pending-verification"
+          ? "Votre demande de compte attend encore la vérification de l'Ordre et de vos pièces."
+          : err instanceof ApiError
           ? "Email ou mot de passe incorrect."
           : "Connexion au serveur impossible. Vérifiez que l'API est démarrée, puis réessayez.",
       );
@@ -76,6 +79,9 @@ export default function Login() {
           <button type="submit" className="btn btn-block" disabled={busy} style={{ marginTop: "var(--s-lg)" }}>
             {busy ? <><span className="spinner" aria-hidden="true" /> Connexion…</> : "Se connecter"}
           </button>
+          <p className="muted" style={{ marginTop: "var(--s-lg)", textAlign: "center" }}>
+            Pas encore de compte ? <Link href="/signup">Créer un compte médecin</Link>
+          </p>
           <p className="sim-label" style={{ marginTop: "var(--s-lg)" }}>
             <Icon name="info" size={14} /> Démo · données simulées. N'entrez jamais de données réelles.
           </p>

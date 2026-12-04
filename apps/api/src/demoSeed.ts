@@ -35,7 +35,7 @@ interface Scenario {
     missed_last_evenings: number;
   };
   checkin: { answer_share: number; fatigue: Range; pain: Range; day: Range };
-  lifestyle: { meal_share: number; activity_days_per_week: number; energy_share: number };
+  lifestyle: { meal_share: number; activity_days_per_week: number; energy_share: number; governorate?: string; uv_index_max?: number };
 }
 interface Range {
   start: number;
@@ -205,6 +205,11 @@ export async function seedDemo(db: Db, opts: { doctorEmail: string; doctorPasswo
     });
   }
 
+  // ---- Zone C: the doctor's settings (region, a DEMO sun-card threshold), then meals, walks, energy and sleep.
+  if (sc.lifestyle.governorate) {
+    const settings = { governorate: sc.lifestyle.governorate, showNumbersToMinor: false, mealRhythm: "usual", uvIndexMax: sc.lifestyle.uv_index_max ?? null, heatMaxC: null };
+    await add({ patientId, zone: "zone-c", type: "c.settings-set", payload: settings, source: "doctor", submittedAt: at(first, "09:40") });
+  }
   // ---- Zone C: meals, walks, energy and sleep.
   const MEALS = [
     { slot: "breakfast", time: "07:30", items: [{ foodId: "bread-baguette", measure: "piece", count: 1 }] },

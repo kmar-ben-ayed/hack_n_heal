@@ -24,6 +24,7 @@ export function HomeScreen({
   onLogout,
   loadCareTeam,
   onPrivacy,
+  onAppointments,
 }: {
   ctx: PatientWithModules;
   onOpen: (path: string) => void;
@@ -32,6 +33,7 @@ export function HomeScreen({
   loadCareTeam?: () => Promise<CareTeam>;
   /** Relatives who see the follow-up, and the doctor's reads of the record (task K6). */
   onPrivacy?: () => void;
+  onAppointments?: () => void;
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
@@ -132,6 +134,7 @@ export function HomeScreen({
         )}
 
         <View style={{ marginTop: space.lg, gap: space.xs }}>
+          {onAppointments && <Button ui={ui} variant="secondary" label={L("rdv.open")} onPress={onAppointments} />}
           {onPrivacy && <Button ui={ui} variant="secondary" label={L("privacy.open")} onPress={onPrivacy} />}
           <Button ui={ui} variant="ghost" label={L("common.logout")} onPress={onLogout} />
         </View>

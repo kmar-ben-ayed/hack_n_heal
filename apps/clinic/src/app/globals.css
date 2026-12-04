@@ -144,6 +144,10 @@ legend + * { margin-top: 6px; }
 .field-error { display: flex; gap: 6px; align-items: flex-start; color: var(--c-danger); font-size: var(--t-small); font-weight: 500; }
 .field-error svg { flex: none; margin-top: 2px; }
 
+/* Two fields side by side, one per row on a phone. */
+.grid-2 { display: grid; gap: var(--s-md); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.grid-2 > .field + .field { margin-top: 0; }
+
 /* Choice tiles: checkboxes and radios drawn as selectable cards. The real input stays focusable. */
 .choices { display: grid; gap: var(--s-xs); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .choices.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
