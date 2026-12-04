@@ -280,8 +280,6 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const out: AlarmsResponse = {
         day,
         reminders: (await remindersOf(journal, id)).map((reminder) => ({ reminder, done: done.get(reminder.id) ?? false })),
-        limits: (await goalsFor(ctx)).filter((g) => g.kind === "max" || g.kind === "min"),
-        totals: (await visibleTo(ctx)) ? totalsOf((await mealsOfDay(id, day)).map((m) => m.meal), content.foods) : null,
       };
       return out;
     });
