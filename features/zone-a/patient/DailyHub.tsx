@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { Pressable, Text, View } from "react-native";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { Pressable, View } from "react-native";
+import { Text } from "./Text.js";
+import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import type { LocalizedText, TemplateId } from "../contracts.js";
 import { pick, ta, type ZoneAStringKey } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
@@ -63,13 +64,13 @@ export function DailyHub(props: PatientScreenProps) {
   const dir = isRtl(locale) ? styles.rtl : undefined;
   const chip = (key: string, text: string) => (
     <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: view === key }} onPress={() => setView(key)} style={[styles.chip, touch, view === key && styles.chipOn]}>
-      <Text style={[{ fontSize: 16 * theme.fontScale }, view === key ? styles.chipOnText : { color: "#1f6feb" }, dir]}>{text}</Text>
+      <Text style={[{ fontSize: 16 * theme.fontScale }, view === key ? styles.chipOnText : { color: color.primary }, dir]}>{text}</Text>
     </Pressable>
   );
   const current = tabs.find((t) => t.key === view);
   return (
     <View style={{ flex: 1 }}>
-      <View style={[styles.wrap, { margin: 16, marginBottom: 0 }]}>
+      <View style={[styles.wrap, { paddingHorizontal: 24, paddingTop: 16, width: "100%", maxWidth: 560, alignSelf: "center" }]}>
         {chip("daily", label(profiles.includes("rheumatoid-arthritis") ? "a.ra-weekly.back" : "a.weekly.back"))}
         {tabs.map((t) => chip(t.key, t.label))}
       </View>

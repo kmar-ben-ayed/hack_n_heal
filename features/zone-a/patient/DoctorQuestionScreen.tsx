@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Text } from "./Text.js";
+import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import type { PatientQuestion } from "../contracts.js";
 import { ta } from "../i18n/index.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
@@ -57,14 +58,14 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
   const when = (iso: string) => new Date(iso).toLocaleDateString(locale === "fr" ? "fr-TN" : "ar-TN");
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView contentContainerStyle={styles.page}>
       <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.doctor-question.title")}</Text>
 
       {crisis && (
-        <View accessibilityRole="alert" style={{ backgroundColor: "#fdecea", borderColor: "#b42318", borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }}>
-          <Text style={[font, { fontWeight: "700", color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.title")}</Text>
-          <Text style={[font, { color: "#7a1a12" }, dir]}>{ta(locale, "a.crisis.body")}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: "#b42318", marginTop: 4 }]}>
+        <View accessibilityRole="alert" style={{ backgroundColor: color.dangerSoft, borderColor: color.danger, borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 }}>
+          <Text style={[font, { fontWeight: "700", color: color.danger }, dir]}>{ta(locale, "a.crisis.title")}</Text>
+          <Text style={[font, { color: color.danger }, dir]}>{ta(locale, "a.crisis.body")}</Text>
+          <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("tel:190")} style={[styles.primary, touch, { backgroundColor: color.danger, marginTop: 4 }]}>
             <Text style={[font, styles.primaryText]}>{ta(locale, "a.crisis.call")}</Text>
           </Pressable>
         </View>
@@ -85,13 +86,13 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
         <Text style={[font, styles.primaryText]}>{ta(locale, "a.doctor-question.send")}</Text>
       </Pressable>
       {notice === "sent" && <Text style={[font, dir]}>{ta(locale, "a.doctor-question.sent")}</Text>}
-      {notice === "error" && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.error")}</Text>}
+      {notice === "error" && <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.error")}</Text>}
       <Text style={[styles.muted, dir]}>{ta(locale, "a.doctor-question.not-urgent")}</Text>
 
       <Text style={[font, { fontWeight: "700", marginTop: 12 }, dir]}>{ta(locale, "a.doctor-question.mine")}</Text>
       {items?.length === 0 && <Text style={[styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>}
       {items?.map((q) => (
-        <View key={q.entryId} style={{ padding: 12, borderRadius: 10, backgroundColor: "#f4f6f9", gap: 4 }}>
+        <View key={q.entryId} style={{ padding: 12, borderRadius: 16, backgroundColor: color.surfaceSunken, gap: 4 }}>
           <Text style={[styles.muted, dir]}>{when(q.askedAt)}</Text>
           <Text style={[font, dir]}>{q.text}</Text>
           {!q.answeredAt && <Text style={[styles.muted, dir]}>{ta(locale, "a.doctor-question.waiting")}</Text>}

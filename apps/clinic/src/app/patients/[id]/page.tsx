@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { ModuleId, routesFor, type ActivationCodeResponse, type PatientWithModules } from "@hk/contracts";
+import { ModuleId, routesFor, type ActivationCodeResponse, type PatientWithModules, type ZoneRoute } from "@hk/contracts";
 import { MODULE_LABELS_FR, ZONE_LABELS_FR } from "@hk/i18n";
 import { createZoneApi, type ClinicPageProps } from "@hk/ui";
 import { api, API_URL, session } from "@/lib/api";
@@ -10,7 +10,7 @@ import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS, SEX_LABELS } from "@/lib/lab
 import { useDoctor } from "@/lib/useDoctor";
 import { zones } from "@/zones";
 import { AccountBadge } from "@/components/AccountBadge";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { ErrorState, FieldError } from "@/components/States";
 
 const BY_ZONE = (["a", "b", "c"] as const).map((z) => ({
@@ -25,8 +25,9 @@ const splitLabel = (label: string) => {
 };
 
 /**
- * Patient page: the activation code, the patient's account status, and the doctor's switch for
- * every module (PDF part 0). A new code also serves as a password reset for the patient.
+ * Patient page: one section open at a time (clinical follow-up, treatment, lifestyle, patient settings),
+ * picked from a tab bar. The settings hold the activation code and the doctor's switch for every module
+ * (PDF part 0); a new code also serves as a password reset for the patient.
  */
 export default function PatientPage() {
   const ready = useDoctor();
@@ -35,6 +36,7 @@ export default function PatientPage() {
   const [failed, setFailed] = useState(false);
   const [code, setCode] = useState<ActivationCodeResponse | null>(null);
   const zoneApi = useMemo(() => createZoneApi(API_URL, session.get), []);
+  const [section, openSection] = useHashParam("s");
 
   const load = useCallback(() => {
     setFailed(false);
@@ -69,11 +71,21 @@ export default function PatientPage() {
 
   const { patient, hasAccount } = data;
   const zonePages = routesFor(zones, data.enabledModules, "clinic");
+  const sections: { id: SectionId; label: string; icon: IconName }[] = [
+    ...(["a", "b", "c"] as const)
+      .filter((z) => zonePages.some((p) => p.zone === `zone-${z}`))
+      .map((z) => ({ id: z, label: ZONE_TAB[z], icon: ZONE_ICON[z] })),
+    { id: "settings" as const, label: "Réglages", icon: "settings" as const },
+  ];
+  // No account yet: the doctor's next step is the activation code, so the settings open first.
+  const fallback: SectionId = hasAccount ? sections[0]!.id : "settings";
+  const active = sections.find((s) => s.id === section)?.id ?? fallback;
 
   return (
     <>
       <BackLink />
       <div className="identity">
+        <span className="avatar" aria-hidden="true">{patient.displayName.slice(0, 1).toUpperCase()}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1>{patient.displayName}</h1>
           <div className="meta">
@@ -89,33 +101,112 @@ export default function PatientPage() {
         <AccountBadge active={!!hasAccount} />
       </div>
 
-      <div className="grid-detail">
-        <ModulesCard data={data} onChange={setData} onReload={load} />
-        <aside>
-          <AccessCard
-            id={id}
-            hasAccount={!!hasAccount}
-            code={code}
-            onCode={(c) => {
-              sessionStorage.setItem(`hk.code.${id}`, JSON.stringify(c));
-              setCode(c);
-            }}
-          />
-        </aside>
-      </div>
+      {/* One section open at a time, picked here: no scrolling past the other zones to reach one. */}
+      <nav className="ptabs" aria-label="Sections du dossier patient">
+        {sections.map((s) => (
+          <button key={s.id} type="button" className={`ptab${s.id === "settings" ? " ptab-end" : ""}`} aria-current={s.id === active ? "page" : undefined} onClick={() => openSection(s.id)}>
+            <Icon name={s.icon} size={18} />
+            {s.label}
+          </button>
+        ))}
+      </nav>
 
-      {/* Each zone's pages for this patient (follow-up, alerts, analysis...), from the zone manifests. */}
-      {zonePages.map(({ zone, route }) => {
-        const Page = route.component as ComponentType<ClinicPageProps>;
-        return (
-          <section key={zone + route.path} className="zone-page">
-            <Page patient={data} api={zoneApi} />
-          </section>
-        );
-      })}
+      <div className="ptab-panel" key={active}>
+        {active === "settings" ? (
+          <div className="settings-grid">
+            <AccessCard
+              id={id}
+              hasAccount={!!hasAccount}
+              code={code}
+              onCode={(c) => {
+                sessionStorage.setItem(`hk.code.${id}`, JSON.stringify(c));
+                setCode(c);
+              }}
+            />
+            <ModulesCard data={data} onChange={setData} onReload={load} />
+          </div>
+        ) : (
+          <ZoneSection zone={active} pages={zonePages.filter((p) => p.zone === `zone-${active}`)} props={{ patient: data, api: zoneApi }} />
+        )}
+      </div>
     </>
   );
 }
+
+type SectionId = "a" | "b" | "c" | "settings";
+const ZONE_ICON: Record<"a" | "b" | "c", IconName> = { a: "activity", b: "pill", c: "leaf" };
+/** Short tab names; the full zone names stay in the settings. */
+const ZONE_TAB: Record<"a" | "b" | "c", string> = { a: "Suivi clinique", b: "Traitement", c: "Hygiène de vie" };
+
+/** Names of the zone pages in the side menu; pages sharing a name are one entry (only one of them shows). */
+const PAGE_LABELS: Record<string, string> = {
+  "b/plan": "Plan de traitement",
+  "b/plan-dose": "Plan de traitement",
+  "b/adherence": "Suivi de la prise",
+  "c/goals": "Objectifs",
+  "c/reminders": "Rappels",
+  "c/review": "Repas et hygiène de vie",
+};
+const pageLabel = (zone: string, route: ZoneRoute) => PAGE_LABELS[`${zone}${route.path}`] ?? (zone === "a" ? "Suivi clinique" : MODULE_LABELS_FR[route.moduleId]);
+
+/** The open section and sub-page live in the address (#s=b&b=1), so a reload or a shared link lands there. */
+function useHashParam(key: string): [string | null, (v: string) => void] {
+  const [value, setValue] = useState<string | null>(null);
+  useEffect(() => {
+    const sync = () => setValue(new URLSearchParams(window.location.hash.slice(1)).get(key));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [key]);
+  const set = useCallback(
+    (v: string) => {
+      const p = new URLSearchParams(window.location.hash.slice(1));
+      p.set(key, v);
+      window.history.replaceState(null, "", `#${p.toString()}`);
+      setValue(v);
+    },
+    [key],
+  );
+  return [value, set];
+}
+
+/**
+ * A zone's pages. One page: shown as is (zone A brings its own menu). Several: a side menu, one open at a time.
+ */
+function ZoneSection({ zone, pages, props }: { zone: string; pages: { zone: string; route: ZoneRoute }[]; props: ClinicPageProps }) {
+  const groups = useMemo(() => {
+    const out: { label: string; routes: ZoneRoute[] }[] = [];
+    for (const { route } of pages) {
+      const label = pageLabel(zone, route);
+      const g = out.find((x) => x.label === label);
+      if (g) g.routes.push(route);
+      else out.push({ label, routes: [route] });
+    }
+    return out;
+  }, [zone, pages]);
+  const [picked, setPicked] = useHashParam(zone);
+  const current = groups.find((g) => slug(g.label) === picked) ?? groups[0];
+  const render = (routes: ZoneRoute[]) =>
+    routes.map((r) => {
+      const Page = r.component as ComponentType<ClinicPageProps>;
+      return <Page key={r.path} {...props} />;
+    });
+  if (!current) return null;
+  if (groups.length === 1) return <div className="zone-page">{render(current.routes)}</div>;
+  return (
+    <div className="subnav-grid">
+      <nav className="subnav" aria-label="Pages de la section">
+        {groups.map((g) => (
+          <button key={g.label} type="button" className="subnav-item" aria-current={g === current ? "page" : undefined} onClick={() => setPicked(slug(g.label))}>
+            {g.label}
+          </button>
+        ))}
+      </nav>
+      <div className="zone-page" key={current.label}>{render(current.routes)}</div>
+    </div>
+  );
+}
+const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 function BackLink() {
   return (
@@ -175,7 +266,7 @@ function ModulesCard({ data, onChange, onReload }: { data: PatientWithModules; o
         </span>
       </div>
       <p className="muted" style={{ marginBottom: "var(--s-lg)" }}>
-        Le patient ne voit que les modules que vous activez. Vous pouvez les changer à tout moment.
+        Le patient ne voit que les modules activés.
       </p>
       {status === "error" && (
         <div style={{ marginBottom: "var(--s-md)" }}>

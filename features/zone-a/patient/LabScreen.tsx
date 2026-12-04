@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Text } from "./Text.js";
+import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { LAB_FIELDS, type LabField, type LabResult } from "../ra.js";
 import type { LabScanResult, ScannedValue } from "../labScanTypes.js";
 import { ta } from "../i18n/index.js";
@@ -107,12 +108,12 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
       <Text style={[styles.muted, dir]}>{ta(locale, "a.labs.intro")}</Text>
 
       <Pressable accessibilityRole="button" disabled={reading} onPress={attach} style={[styles.chip, touch, { alignSelf: rtl ? "flex-end" : "flex-start" }, reading && styles.disabled]}>
-        <Text style={[font, { color: "#1f6feb" }]}>{reading ? ta(locale, "a.labs.reading") : ta(locale, "a.labs.attach")}</Text>
+        <Text style={[font, { color: color.primary }]}>{reading ? ta(locale, "a.labs.reading") : ta(locale, "a.labs.attach")}</Text>
       </Pressable>
       <Text style={[styles.muted, dir]}>{ta(locale, "a.labs.privacy")}</Text>
-      {scanNotice && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, `a.labs.scan.${scanNotice}`)}</Text>}
+      {scanNotice && <Text style={[{ color: color.danger }, dir]}>{ta(locale, `a.labs.scan.${scanNotice}`)}</Text>}
       {fromDocument && (
-        <View style={{ padding: 10, borderRadius: 8, backgroundColor: "#fff8e1" }}>
+        <View style={{ padding: 10, borderRadius: 16, backgroundColor: color.warningSoft }}>
           <Text style={[font, dir]}>{ta(locale, "a.labs.check")}</Text>
         </View>
       )}
@@ -132,7 +133,7 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
               value={values[f] ?? ""}
               onChangeText={(t) => setValues((v) => ({ ...v, [f]: t }))}
               accessibilityLabel={ta(locale, `a.labs.${f}`)}
-              style={[styles.input, font, touch, { width: 110 }, scanned[f] && { borderColor: "#bf8700", borderWidth: 2 }]}
+              style={[styles.input, font, touch, { width: 110 }, scanned[f] && { borderColor: color.warning, borderWidth: 2 }]}
             />
             <Text style={[styles.muted, { width: 60 }]}>{LAB_FIELDS[f].unit}</Text>
           </View>
@@ -148,13 +149,13 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
         <Text style={[font, styles.primaryText]}>{ta(locale, fromDocument ? "a.labs.save-checked" : "a.labs.save")}</Text>
       </Pressable>
       {notice === "saved" && <Text style={[font, dir]}>{ta(locale, "a.labs.saved")}</Text>}
-      {notice === "invalid" && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.labs.invalid")}</Text>}
-      {notice === "error" && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.error")}</Text>}
+      {notice === "invalid" && <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.labs.invalid")}</Text>}
+      {notice === "error" && <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.error")}</Text>}
 
       <Text style={[font, { fontWeight: "700", marginTop: 16 }, dir]}>{ta(locale, "a.labs.mine")}</Text>
       {items?.length === 0 && <Text style={[styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>}
       {items?.slice(0, 20).map((l) => (
-        <View key={l.entryId} style={{ paddingVertical: 6, borderBottomWidth: 1, borderColor: "#e3e6ec" }}>
+        <View key={l.entryId} style={{ paddingVertical: 6, borderBottomWidth: 1, borderColor: color.line }}>
           <Text style={[styles.muted, dir]}>
             {shortDate(l.sampledOn, locale)}
             {l.source === "scan" ? ` · ${ta(locale, "a.labs.source-scan")}` : ""}
@@ -173,7 +174,7 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
 /** The lab screen on its own (module a.lab-scan); the flare flow shows the same form after its questions. */
 export function LabScreen(props: PatientScreenProps) {
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={styles.page}>
       <LabForm {...props} />
     </ScrollView>
   );

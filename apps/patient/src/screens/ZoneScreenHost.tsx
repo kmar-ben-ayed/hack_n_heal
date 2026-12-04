@@ -1,9 +1,10 @@
 import { useEffect, useMemo, type ComponentType } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
-import { t } from "@hk/i18n";
-import { color, createZoneApi, space, type PatientScreenProps } from "@hk/ui";
-import { Txt, patientUi } from "@hk/ui/native";
+import { MODULE_LABELS, t } from "@hk/i18n";
+import { createZoneApi, type PatientScreenProps } from "@hk/ui";
+import { patientUi } from "@hk/ui/native";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { API_URL } from "../lib/config";
 import { tokenStore } from "../lib/storage";
 import { findPatientRoute } from "../lib/home";
@@ -28,13 +29,7 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
   const Screen = route.component as ComponentType<PatientScreenProps>;
   return (
     <View style={styles.root}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [styles.back, { minHeight: ui.minTouch, flexDirection: ui.rtl ? "row-reverse" : "row" }, pressed && { backgroundColor: color.primarySoft }]}
-      >
-        <Txt ui={ui} variant="label" tone="primary">{`${ui.rtl ? "→" : "←"}  ${t(ui.locale, "common.back")}`}</Txt>
-      </Pressable>
+      <ScreenHeader ui={ui} title={MODULE_LABELS[ui.locale][route.moduleId]} backLabel={t(ui.locale, "common.back")} onBack={onBack} />
       <View style={styles.root}>
         <Screen ctx={ctx} onBack={onBack} api={api} />
       </View>
@@ -44,5 +39,4 @@ export function ZoneScreenHost({ ctx, path, onBack }: { ctx: PatientWithModules;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  back: { alignItems: "center", paddingHorizontal: space.md, borderBottomWidth: 1, borderColor: color.line, backgroundColor: color.surface },
 });

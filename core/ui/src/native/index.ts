@@ -5,3 +5,5 @@ export { Txt, type TextVariant, type Tone } from "./Text.js";
 export { Button, type ButtonVariant } from "./Button.js";
 export { TextField } from "./Field.js";
 export { Card, Page, SimLabel, Tag } from "./Surface.js";
+export { Icon, type IconName } from "./Icon.js";
+export { DotRing, Rings, Meter } from "./Graphics.js";

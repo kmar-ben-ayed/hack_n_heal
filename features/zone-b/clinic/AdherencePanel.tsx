@@ -30,8 +30,7 @@ export function AdherencePanel({ patient, api }: ClinicPageProps) {
     <div className="card stack">
       <h2>Suivi de la prise</h2>
       <p className="muted">
-        Réponses du patient (« pris », « pas pris ») aux prises passées du plan. Une prise sans réponse reste « sans réponse » : elle
-        n&apos;est jamais comptée comme prise.
+        Une prise sans réponse n&apos;est jamais comptée comme prise.
       </p>
       <div className="row" role="group" aria-label="Période">
         {PERIODS.map((p) => (

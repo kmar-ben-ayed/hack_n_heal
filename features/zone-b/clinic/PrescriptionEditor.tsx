@@ -84,8 +84,7 @@ export function PrescriptionEditor({ patient, api }: ClinicPageProps) {
     <div className="card stack">
       <h2>Plan de traitement</h2>
       <p className="muted">
-        Saisi par vous, montré au patient tel quel. Le patient répond « pris » ou « pas pris » à chaque prise ; l&apos;application
-        ne modifie, ne propose et n&apos;interprète aucune dose. Rappels dans l&apos;application seulement, sans notification sur le téléphone.
+        Montré au patient tel quel. L&apos;application ne modifie ni ne propose aucune dose.
         {updatedAt && ` Dernier enregistrement : ${new Date(updatedAt).toLocaleString("fr-TN", { timeZone: "Africa/Tunis" })}.`}
       </p>
       {list && (

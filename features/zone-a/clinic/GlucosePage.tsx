@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClinicPageProps } from "@hk/ui";
+import { color, type ClinicPageProps } from "@hk/ui";
 import { CONTEXT_FR, describeReadingFr, GlucoseContext, type GlucoseReading } from "../glucose.js";
 import { ThresholdsEditor } from "./ThresholdsEditor.js";
 import { staticMetric, type ThresholdMetric } from "../thresholds.js";
@@ -9,12 +9,12 @@ import { subscribeLive } from "../liveShared.js";
 
 const DAYS = 14;
 const COLORS: Record<GlucoseContext, string> = {
-  "after-meal": "#1f6feb",
-  fasting: "#1a7f37",
-  "before-meal": "#8250df",
-  bedtime: "#bf8700",
-  night: "#57606a",
-  other: "#999999",
+  "after-meal": color.primary,
+  fasting: color.success,
+  "before-meal": color.primary,
+  bedtime: color.accent,
+  night: color.muted,
+  other: color.lineStrong,
 };
 const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -35,16 +35,16 @@ function Chart({ readings }: { readings: GlucoseReading[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Glycémies des ${DAYS} derniers jours`} style={{ maxWidth: W }}>
       {ticks.map((v) => (
         <g key={v}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#e3e6ec" />
-          <text x={pad.l - 6} y={y(v) + 4} fontSize="10" textAnchor="end" fill="#57606a">{v}</text>
+          <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke={color.line} />
+          <text x={pad.l - 6} y={y(v) + 4} fontSize="10" textAnchor="end" fill={color.muted}>{v}</text>
         </g>
       ))}
       {days.filter((_, i) => i % 2 === 0).map((d) => (
-        <text key={d} x={x(new Date(d).toISOString())} y={H - 8} fontSize="10" textAnchor="middle" fill="#57606a">
+        <text key={d} x={x(new Date(d).toISOString())} y={H - 8} fontSize="10" textAnchor="middle" fill={color.muted}>
           {new Date(d).toLocaleDateString("fr-TN", { day: "2-digit", month: "2-digit" })}
         </text>
       ))}
-      <text x={4} y={pad.t + 8} fontSize="10" fill="#57606a">mg/dL</text>
+      <text x={4} y={pad.t + 8} fontSize="10" fill={color.muted}>mg/dL</text>
       {shown.map((r) => (
         <circle key={r.entryId} cx={x(r.measuredAt)} cy={y(r.valueMgDl)} r={4.5} fill={COLORS[r.context]}>
           <title>{`${when(r.measuredAt)} · ${describeReadingFr(r)}`}</title>
@@ -85,7 +85,7 @@ export function GlucosePage({ patient, api }: ClinicPageProps) {
           </p>
           <details>
             <summary>Toutes les mesures ({items.length})</summary>
-            <table>
+            <table className="table">
               <tbody>
                 {items.map((r) => (
                   <tr key={r.entryId}>

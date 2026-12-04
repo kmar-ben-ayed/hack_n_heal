@@ -13,8 +13,11 @@ import {
   type DoctorId,
   type PatientId,
   type PatientSessionResponse,
+  ACTIVITY_DAYS,
+  type ActivityItem,
 } from "@hk/contracts";
 import { doctors, type Db } from "@hk/db";
+import { createPostgresJournal } from "@hk/journal";
 import { ActivationError, issueActivationCode, redeemActivationCode } from "./activation.js";
 import { verifyPassword } from "./password.js";
 import {
@@ -48,6 +51,7 @@ export function coreAuthRoutes(db: Db) {
     const doctorOnly = { preHandler: requireRole("doctor") };
     const patientOnly = { preHandler: requireRole("patient") };
     const setupOnly = { preHandler: requireRole("patient-setup") };
+    const journal = createPostgresJournal(db);
 
     const patientSession = async (patientId: PatientId): Promise<PatientSessionResponse> => {
       const s = await createSession(db, "patient", patientId);
@@ -145,6 +149,13 @@ export function coreAuthRoutes(db: Db) {
     app.get("/me", patientOnly, async (req, reply) => {
       const ctx = await getPatientWithModules(db, req.session!.subjectId as PatientId);
       return ctx ?? reply.code(404).send({ error: "not-found" });
+    });
+
+    /** The patient's own entries of the last ACTIVITY_DAYS days, all zones: type and time, no content. */
+    app.get("/activity", patientOnly, async (req): Promise<ActivityItem[]> => {
+      const from = new Date(Date.now() - ACTIVITY_DAYS * 86_400_000).toISOString();
+      const entries = await journal.list({ patientId: req.session!.subjectId as PatientId, from });
+      return entries.map((e) => ({ type: e.type, submittedAt: e.submittedAt }));
     });
   };
 }

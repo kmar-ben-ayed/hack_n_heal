@@ -123,7 +123,7 @@ export const formatDay = (day: string, locale: Locale) =>
 
 const styles = StyleSheet.create({
   wrap: { flexWrap: "wrap", gap: space.xs },
-  chip: { justifyContent: "center", paddingHorizontal: space.md, borderWidth: 1.5, borderColor: color.lineStrong, borderRadius: radius.control, backgroundColor: color.surface },
+  chip: { justifyContent: "center", paddingHorizontal: space.md, borderWidth: 1.5, borderColor: color.lineStrong, borderRadius: radius.pill, backgroundColor: color.surface },
   chipOn: { backgroundColor: color.primary, borderColor: color.primary },
   tick: { alignItems: "center", gap: space.sm, padding: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, backgroundColor: color.surface },
   tickOn: { borderColor: color.primary, backgroundColor: color.primarySoft },

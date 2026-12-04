@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
-    borderRadius: radius.control,
+    borderRadius: radius.pill,
     borderWidth: 1.5,
   },
   ghost: { paddingHorizontal: space.xs },

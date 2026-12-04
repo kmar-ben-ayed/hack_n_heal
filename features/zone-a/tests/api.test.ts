@@ -266,6 +266,16 @@ describe("zone A doctor summaries", () => {
     const future = await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/last-visit`, headers: { authorization: doctor }, payload: { at: "2099-01-01T00:00:00.000Z" } });
     expect(future.statusCode).toBe(400);
     expect((await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: other } })).statusCode).toBe(404);
+
+    // Next appointment: planned, refused in the past, cleared.
+    const next = "2099-01-01T09:00:00.000Z";
+    expect((await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/next-visit`, headers: { authorization: doctor }, payload: { at: next } })).statusCode).toBe(200);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: doctor } })).json()).toMatchObject({ nextVisitAt: next });
+    expect((await app.inject({ url: "/zone-a/next-visit", headers: { authorization: patient } })).json()).toEqual({ nextVisitAt: next });
+    expect((await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/next-visit`, headers: { authorization: doctor }, payload: { at: "2000-01-01T00:00:00.000Z" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/next-visit`, headers: { authorization: other }, payload: { at: next } })).statusCode).toBe(404);
+    expect((await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/next-visit`, headers: { authorization: doctor }, payload: { at: null } })).statusCode).toBe(200);
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/overview`, headers: { authorization: doctor } })).json()).toMatchObject({ nextVisitAt: null });
   });
 });
 

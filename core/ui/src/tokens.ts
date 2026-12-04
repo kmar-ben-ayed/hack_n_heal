@@ -134,6 +134,30 @@ export const PALETTES = {
     danger: "#B3261E",
     dangerSoft: "#F9E4E1",
   },
+  /** E. Sauge et menthe: soft sage page, deep forest green, mint fills (the 2026-12-04 reference boards). */
+  mint: {
+    label: "E · Sauge et menthe",
+    bg: "#EEF2EC",
+    surface: "#FFFFFF",
+    surfaceSunken: "#E3E9E1",
+    ink: "#13241B",
+    inkSoft: "#2A3B31",
+    muted: "#526157",
+    line: "#D6DED3",
+    lineStrong: "#76847A",
+    primary: "#1E4A35",
+    primaryHover: "#153727",
+    primarySoft: "#DAE8DE",
+    onPrimary: "#FFFFFF",
+    accent: "#8FD1AC",
+    accentSoft: "#DCF1E4",
+    success: "#2F6E3E",
+    successSoft: "#E3EFE6",
+    warning: "#875800",
+    warningSoft: "#F6EBD8",
+    danger: "#B3261E",
+    dangerSoft: "#F9E4E1",
+  },
 } satisfies Record<string, Palette>;
 
 export interface FontPair {
@@ -219,7 +243,7 @@ export const FONT_PAIRS = {
 } satisfies Record<string, FontPair>;
 
 // ---- The two switches -------------------------------------------------------------------
-export const ACTIVE_PALETTE: keyof typeof PALETTES = "jasmin";
+export const ACTIVE_PALETTE: keyof typeof PALETTES = "mint";
 export const ACTIVE_FONTS: keyof typeof FONT_PAIRS = "plex";
 // -----------------------------------------------------------------------------------------
 
@@ -229,7 +253,7 @@ export const fonts: FontPair = FONT_PAIRS[ACTIVE_FONTS];
 /** 8 px grid. space[n] = n * 4 for half steps, use the named steps in screens. */
 export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 24, xl: 32, xxl: 48, xxxl: 64 } as const;
 
-export const radius = { control: 10, card: 14, sheet: 20, pill: 999 } as const;
+export const radius = { control: 12, card: 20, sheet: 28, pill: 999 } as const;
 
 /** Minimum control heights. 48 px is the floor for anything a finger presses (PRODUCT.md). */
 export const touch = { min: 48, desktopControl: 44 } as const;

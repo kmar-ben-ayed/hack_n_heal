@@ -119,7 +119,7 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
   return (
     <div className="card stack">
       <h2>Objectifs d&apos;hygiène de vie</h2>
-      <p className="muted">Le patient voit vos objectifs tels que vous les fixez, dans sa langue. Rien n&apos;est ajouté par l&apos;application.</p>
+      <p className="muted">Montrés au patient tels quels, dans sa langue.</p>
       {rows && (
         <>
           <section className="stack-sm" aria-labelledby="c-limits">
