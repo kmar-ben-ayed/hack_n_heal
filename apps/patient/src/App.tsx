@@ -1,13 +1,14 @@
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, SafeAreaView, StyleSheet } from "react-native";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ActivityIndicator, Platform, SafeAreaView, StyleSheet, View } from "react-native";
 import { useFonts } from "expo-font";
 import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
 import { IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold } from "@expo-google-fonts/ibm-plex-sans";
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold } from "@expo-google-fonts/ibm-plex-sans-arabic";
+import { t } from "@hk/i18n";
 import { color, isRtl } from "@hk/ui";
-import { phoneNotifier } from "@hk/ui/native";
-import { CONSENT_VERSION, type ActivateResponse, type PatientSessionResponse, type PatientWithModules } from "@hk/contracts";
+import { patientUi, phoneNotifier } from "@hk/ui/native";
+import { CONSENT_VERSION, type ActivateResponse, type CareTeam, type PatientSessionResponse, type PatientWithModules } from "@hk/contracts";
 import { createPatientApi, PatientApiError } from "./lib/api";
 import { API_URL } from "./lib/config";
 import { clearPhone, registerPhone } from "./lib/phone";
@@ -18,7 +19,13 @@ import { AppointmentsScreen } from "./screens/AppointmentsScreen";
 import { ActivationScreen } from "./screens/ActivationScreen";
 import { CaregiverScreen } from "./screens/CaregiverScreen";
 import { ConsentScreen } from "./screens/ConsentScreen";
+import { EmergencySheet } from "./components/EmergencySheet";
+import { TabBar, type TabItem } from "./components/TabBar";
+import { homeSections } from "./lib/home";
+import { zones } from "./zones";
 import { HomeScreen } from "./screens/HomeScreen";
+import { ProfileScreen } from "./screens/ProfileScreen";
+import { ZONE_ICON, ZoneTab } from "./screens/ZoneTab";
 import { LoginScreen } from "./screens/LoginScreen";
 import { PrivacyScreen } from "./screens/PrivacyScreen";
 import { ZoneScreenHost } from "./screens/ZoneScreenHost";
@@ -32,7 +39,9 @@ type State =
   | { kind: "caregiver" }
   | { kind: "account"; setup: ActivateResponse }
   | { kind: "consent"; ctx: PatientWithModules; token: string }
-  | { kind: "home"; ctx: PatientWithModules; token: string; open: string | null };
+  | { kind: "home"; ctx: PatientWithModules; token: string; open: string | null; tab: Tab };
+
+type Tab = "home" | "a" | "b" | "c" | "profile";
 
 /** Opens the privacy screen from home (not a zone route). */
 const PRIVACY = "core:privacy";
@@ -83,7 +92,7 @@ export default function App() {
         .consent(token)
         .then((c) => c.acceptedAt !== null)
         .catch(() => false);
-      setState(accepted ? { kind: "home", ctx, token, open: null } : { kind: "consent", ctx, token });
+      setState(accepted ? { kind: "home", ctx, token, open: null, tab: "home" } : { kind: "consent", ctx, token });
     },
     [api],
   );
@@ -139,7 +148,7 @@ export default function App() {
           version={CONSENT_VERSION}
           onAccept={async (version) => {
             await api.acceptConsent(state.token, version);
-            setState({ kind: "home", ctx: state.ctx, token: state.token, open: null });
+            setState({ kind: "home", ctx: state.ctx, token: state.token, open: null, tab: "home" });
           }}
         />
       )}
@@ -149,11 +158,23 @@ export default function App() {
       {(fontsLoaded || fontError) && state.kind === "login" && (
         <LoginScreen api={api} onLoggedIn={signedIn} onHaveCode={() => setState({ kind: "activation" })} />
       )}
-      {(fontsLoaded || fontError) && state.kind === "home" && state.open === null && (
-        <HomeScreen
+      {(fontsLoaded || fontError) && state.kind === "home" && (
+        <SignedIn
           ctx={state.ctx}
+          tab={state.tab}
+          open={state.open}
+          onTab={(tab) => setState({ ...state, tab, open: null })}
           onOpen={(path) => setState({ ...state, open: path })}
           loadCareTeam={loadCareTeam}
+          screen={(open) =>
+            open === PRIVACY ? (
+              <PrivacyScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
+            ) : open === APPOINTMENTS ? (
+              <AppointmentsScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
+            ) : (
+              <ZoneScreenHost ctx={state.ctx} path={open} onBack={goHome} />
+            )
+          }
           onPrivacy={() => setState({ ...state, open: PRIVACY })}
           onAppointments={() => setState({ ...state, open: APPOINTMENTS })}
           onLogout={async () => {
@@ -165,14 +186,63 @@ export default function App() {
           }}
         />
       )}
-      {(fontsLoaded || fontError) && state.kind === "home" && state.open === PRIVACY && (
-        <PrivacyScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
-      )}
-      {(fontsLoaded || fontError) && state.kind === "home" && state.open === APPOINTMENTS && (
-        <AppointmentsScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
-      )}
-      {(fontsLoaded || fontError) && state.kind === "home" && state.open !== null && state.open !== PRIVACY && state.open !== APPOINTMENTS && <ZoneScreenHost ctx={state.ctx} path={state.open} onBack={goHome} />}
     </SafeAreaView>
+  );
+}
+
+/**
+ * The signed-in app on a phone: the open tab (home, one tab per zone with modules, profile) or the
+ * module screen opened from it, and the floating tab bar under it. Changing tab closes the module.
+ */
+function SignedIn({
+  ctx,
+  tab,
+  open,
+  onTab,
+  onOpen,
+  onLogout,
+  onPrivacy,
+  onAppointments,
+  loadCareTeam,
+  screen,
+}: {
+  ctx: PatientWithModules;
+  tab: Tab;
+  open: string | null;
+  onTab: (t: Tab) => void;
+  onOpen: (path: string) => void;
+  onLogout: () => void;
+  onPrivacy: () => void;
+  onAppointments: () => void;
+  loadCareTeam: () => Promise<CareTeam>;
+  /** The screen opened from a tab: a zone module, or privacy and appointments. */
+  screen: (open: string) => ReactNode;
+}) {
+  const ui = patientUi(ctx.patient.locale, ctx.patient.ageBand);
+  const [sos, setSos] = useState(false);
+  const [todo, setTodo] = useState<Record<"a" | "b" | "c", number>>({ a: 0, b: 0, c: 0 });
+  const zoneTabs = homeSections(zones, ctx.enabledModules).map((s) => s.zone);
+  const tabs: TabItem[] = [
+    { key: "home", label: t(ui.locale, "tab.home"), icon: "home", badge: todo.a + todo.b + todo.c },
+    ...zoneTabs.map((z): TabItem => ({ key: z, label: t(ui.locale, `tab.${z}`), icon: ZONE_ICON[z], badge: todo[z] })),
+    { key: "profile", label: t(ui.locale, "tab.profile"), icon: "user" },
+  ];
+  return (
+    <View style={styles.root}>
+      <View style={{ flex: 1 }}>
+        {open !== null ? (
+          screen(open)
+        ) : tab === "home" ? (
+          <HomeScreen ctx={ctx} onOpen={onOpen} onTab={onTab} onTodo={setTodo} loadCareTeam={loadCareTeam} />
+        ) : tab === "profile" ? (
+          <ProfileScreen ctx={ctx} onEmergency={() => setSos(true)} onLogout={onLogout} onPrivacy={onPrivacy} onAppointments={onAppointments} />
+        ) : (
+          <ZoneTab ctx={ctx} zone={tab} onOpen={onOpen} />
+        )}
+      </View>
+      <TabBar ui={ui} tabs={tabs} active={tab} onChange={(k) => onTab(k as Tab)} label={t(ui.locale, "tab.nav")} />
+      <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} loadCareTeam={loadCareTeam} />
+    </View>
   );
 }
 

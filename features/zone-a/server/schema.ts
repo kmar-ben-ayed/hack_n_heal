@@ -42,6 +42,13 @@ export const patientVisits = zoneA.table("patient_visits", {
   updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
 });
 
+/** The next appointment, planned by the doctor (shown on the clinic calendar). */
+export const nextVisits = zoneA.table("next_visits", {
+  patientId: uuid("patient_id").primaryKey(),
+  nextVisitAt: timestamp("next_visit_at", { withTimezone: true, precision: 3 }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull(),
+});
+
 /** Alerts decided by core/safety (e.g. crisis wording): one per submission and rule, acknowledged by the doctor. */
 export const alerts = zoneA.table("alerts", {
   id: uuid("id").primaryKey(),

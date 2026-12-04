@@ -1,3 +1,4 @@
+import { color } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 
 type Point = AnalysisReport["scores"]["das28Series"][number];
@@ -9,10 +10,10 @@ const Y_MAX = 8;
 type Bands = NonNullable<NonNullable<AnalysisReport["guide"]>["das28Bands"]>;
 /** The guide's DAS28 bands (section 3), with the limits read from the clinical reference file. */
 const bandsOf = (b: Bands) => [
-  { from: 0, to: b.remission_below, fill: "#eef7ee", label: "rémission" },
-  { from: b.remission_below, to: b.low_max, fill: "#f4f8e8", label: "faible" },
-  { from: b.low_max, to: b.moderate_max, fill: "#fff6e5", label: "modérée" },
-  { from: b.moderate_max, to: Y_MAX, fill: "#fdecea", label: "forte" },
+  { from: 0, to: b.remission_below, fill: color.successSoft, label: "rémission" },
+  { from: b.remission_below, to: b.low_max, fill: color.primarySoft, label: "faible" },
+  { from: b.low_max, to: b.moderate_max, fill: color.warningSoft, label: "modérée" },
+  { from: b.moderate_max, to: Y_MAX, fill: color.dangerSoft, label: "forte" },
 ];
 const num = (n: number) => String(n).replace(".", ",");
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Tunis" });
@@ -43,30 +44,30 @@ export function Das28Curve({ series, reference, bands }: { series: readonly Poin
         {BANDS.map((b) => (
           <g key={b.label}>
             <rect x={PAD.left} y={y(b.to)} width={W - PAD.left - PAD.right} height={y(b.from) - y(b.to)} fill={b.fill} />
-            <text x={W - PAD.right - 4} y={y(b.to) + 11} fontSize={10} textAnchor="end" fill="#5b6573">{b.label}</text>
+            <text x={W - PAD.right - 4} y={y(b.to) + 11} fontSize={10} textAnchor="end" fill={color.muted}>{b.label}</text>
           </g>
         ))}
         {BANDS.slice(1).map((b) => b.from).map((v) => (
           <g key={v}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="#c9d1dc" strokeWidth={1} />
-            <text x={PAD.left - 4} y={y(v) + 3} fontSize={10} textAnchor="end" fill="#5b6573">{num(v)}</text>
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke={color.lineStrong} strokeWidth={1} />
+            <text x={PAD.left - 4} y={y(v) + 3} fontSize={10} textAnchor="end" fill={color.muted}>{num(v)}</text>
           </g>
         ))}
-        {reference !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(reference)} y2={y(reference)} stroke="#1f6feb" strokeDasharray="5 4" strokeWidth={1.5} />}
-        <path d={path} fill="none" stroke="#1f2328" strokeWidth={2} />
+        {reference !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(reference)} y2={y(reference)} stroke={color.primary} strokeDasharray="5 4" strokeWidth={1.5} />}
+        <path d={path} fill="none" stroke={color.ink} strokeWidth={2} />
         {series.map((p) =>
           p.source === "ra-flare" ? (
-            <rect key={p.date} x={x(p.date) - 5} y={y(p.value) - 5} width={10} height={10} fill="#bf5600">
+            <rect key={p.date} x={x(p.date) - 5} y={y(p.value) - 5} width={10} height={10} fill={color.warning}>
               <title>{`${day(p.date)} · « mes douleurs ont augmenté » · DAS28-${p.kind.toUpperCase()} ${num(p.value)}`}</title>
             </rect>
           ) : (
-            <circle key={p.date} cx={x(p.date)} cy={y(p.value)} r={4.5} fill="#1f2328">
+            <circle key={p.date} cx={x(p.date)} cy={y(p.value)} r={4.5} fill={color.ink}>
               <title>{`${day(p.date)} · questionnaire hebdomadaire · DAS28-${p.kind.toUpperCase()} ${num(p.value)}`}</title>
             </circle>
           ),
         )}
         {ticks.map((p) => (
-          <text key={p.date} x={x(p.date)} y={H - 8} fontSize={10} textAnchor="middle" fill="#5b6573">{day(p.date)}</text>
+          <text key={p.date} x={x(p.date)} y={H - 8} fontSize={10} textAnchor="middle" fill={color.muted}>{day(p.date)}</text>
         ))}
       </svg>
     </figure>

@@ -76,11 +76,21 @@ describe("missed-dose rule (B2)", () => {
     // After every answer the rule is checked again; after the last one nothing is missing.
     const r = (await answer(PAST[4]!, "taken")).json<DayResponse>();
     expect(r.safety).toEqual([]);
-    expect((await answer(PAST[3]!, "not-taken")).json<DayResponse>().safety).toEqual([]); // 1 missed < 2
-    const met = (await answer(PAST[4]!, "not-taken")).json<DayResponse>();
-    expect(met.safety?.[0]).toMatchObject({ missed: 2, level: 2 });
+    // One answer per intake: a second answer is refused, the first one stays.
+    expect((await answer(PAST[4]!, "not-taken")).statusCode).toBe(409);
     // One alert per drug and day: the first answers (still several unrecorded) already raised it at level 2.
     expect((await alerts()).map((a) => a.level)).toEqual([2]);
+  });
+
+  it("1 'not taken' stays under the rule; 'not taken' plus an intake with no answer meets it", async () => {
+    const { answer } = await setup();
+    for (const slot of PAST.slice(0, 3)) await answer(slot, "taken");
+    await answer(PAST[4]!, "taken");
+    expect((await answer(PAST[3]!, "not-taken")).json<DayResponse>().safety).toEqual([]); // 1 missed < 2
+    const again = await setup();
+    for (const slot of PAST.slice(0, 3)) await again.answer(slot, "taken");
+    const met = (await again.answer(PAST[3]!, "not-taken")).json<DayResponse>(); // PAST[4] has no answer
+    expect(met.safety?.[0]).toMatchObject({ missed: 2, level: 2 });
   });
 
   it("the level never goes down: answering 'taken' later keeps the doctor's alert", async () => {

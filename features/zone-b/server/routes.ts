@@ -56,10 +56,10 @@ export async function adherenceSummary(journal: JournalStore, patientId: Patient
       zone: "zone-b",
       kind: "adherence",
       messageKey: "b.summary.adherence",
-      params: { name: l.name, planned: l.planned, taken: l.taken, notTaken: l.notTaken, unrecorded: l.unrecorded },
+      params: { name: l.name, planned: l.planned, taken: l.taken, notTaken: l.notTaken, unsure: l.unsure, unrecorded: l.unrecorded },
       sourceEntryIds: [versions[versions.length - 1]!.entryId, ...ids],
       // Missing answers are not good news: they raise the line like a missed dose does.
-      priority: l.notTaken + l.unrecorded > 0 ? 1 : 0,
+      priority: l.notTaken + l.unsure + l.unrecorded > 0 ? 1 : 0,
     });
   });
 }
@@ -108,7 +108,7 @@ export function summaryTextFr(item: SummaryItem): string {
     case "b.summary.side-effect":
       return `${p.name} : « ${p.effect} » signalé ${p.count} fois en 7 jours.`;
     case "b.summary.adherence":
-      return `${p.name} : ${p.taken} prise(s) notée(s) prise(s), ${p.notTaken} pas prise(s), ${p.unrecorded} sans réponse, sur ${p.planned} prévue(s) dans la période.`;
+      return `${p.name} : ${p.taken} prise(s) notée(s) prise(s), ${p.notTaken} pas prise(s), ${p.unsure ?? 0} pas sûr(e), ${p.unrecorded} sans réponse, sur ${p.planned} prévue(s) dans la période.`;
     default:
       return item.messageKey;
   }
@@ -191,7 +191,7 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       return d === today ? { ...res, safety: await checkMissedDoses(s, ctx.patient.id, now()) } : res;
     });
 
-    /** "Taken" or "not taken" for a planned intake of today or the last two days. */
+    /** "Taken", "not taken" or "not sure" for a planned intake of today or the last two days. Answered once: a second answer is refused. */
     app.post("/doses", patientOnly, async (req, reply) => {
       const ctx = await patientWith(req, reply, "b.dose-of-day");
       if (!ctx) return;
@@ -200,6 +200,8 @@ export function createZoneBRouter(opts: ZoneBRouterOptions = {}): ZoneApiRouter 
       const d = input.slot.slice(0, 10);
       if (d > today || d < addDays(today, -RECORD_DAYS_BACK)) return reply.code(400).send({ error: "invalid-request", detail: "outside the days that can be recorded" });
       if (!isPlanned(await planVersions(journal, ctx.patient.id), input)) return reply.code(400).send({ error: "invalid-request", detail: "not a planned intake" });
+      const answered = (await recordEntries(journal, ctx.patient.id)).some((r) => r.record.medicationId === input.medicationId && r.record.slot === input.slot);
+      if (answered) return reply.code(409).send({ error: "already-recorded" });
       await journal.append(makeEntry({ patientId: ctx.patient.id, zone: "zone-b", type: "b.dose", payload: input, source: "patient" }, now));
       const safety = await checkMissedDoses(s, ctx.patient.id, now());
       return reply.code(201).send({ ...(await day(ctx.patient.id, d)), safety });

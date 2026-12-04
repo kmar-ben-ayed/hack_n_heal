@@ -1,3 +1,4 @@
+import { color } from "@hk/ui";
 import { useState } from "react";
 import type { DoctorSummary } from "../contracts.js";
 
@@ -20,12 +21,15 @@ export function SummaryView({ summary, dates }: { summary: DoctorSummary | null 
   if (summary === undefined) return null;
   if (summary === null) return <p className="muted">Résumé en cours de rédaction…</p>;
   return (
-    <div style={{ background: summary.kind === "ai" ? "#f3f6fc" : "#f6f7f9", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
-      <p className="muted" style={{ margin: "0 0 4px" }}>
-        {summary.kind === "ai"
-          ? `Résumé rédigé par l'assistant IA (${summary.model}) · à vérifier avec les réponses · sans interprétation`
-          : "Résumé factuel (assistant IA non disponible)"}
-        {summary.dropped > 0 && ` · ${summary.dropped} point(s) écarté(s) par les contrôles`}
+    <div style={{ background: color.surfaceSunken, borderRadius: 8, padding: "10px 14px", margin: "8px 0" }}>
+      <p style={{ margin: "0 0 6px", display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <strong style={{ fontSize: 14 }}>Résumé</strong>
+        {summary.kind === "ai" ? (
+          <span className="badge badge-primary" title={`Rédigé par l'assistant IA (${summary.model}), sans interprétation`}>Assistant IA · à vérifier</span>
+        ) : (
+          <span className="badge">Sans IA · chiffres bruts</span>
+        )}
+        {summary.dropped > 0 && <span className="badge badge-warning">{summary.dropped} point(s) écarté(s)</span>}
       </p>
       {summary.points.length === 0 ? (
         <p className="muted">Rien à résumer.</p>
@@ -33,7 +37,7 @@ export function SummaryView({ summary, dates }: { summary: DoctorSummary | null 
         <ul style={{ margin: 0 }}>
           {(all ? summary.points : summary.points.slice(0, SUMMARY_LINES_SHOWN)).map((p, i) => (
             <li key={i}>
-              {p.text_fr}
+              <PointText text={p.text_fr} />
               {dates && p.entryIds.some((id) => dates.has(id)) && (
                 <span className="muted">
                   {" "}
@@ -45,10 +49,25 @@ export function SummaryView({ summary, dates }: { summary: DoctorSummary | null 
         </ul>
       )}
       {summary.points.length > SUMMARY_LINES_SHOWN && (
-        <button className="secondary" style={{ marginTop: 4 }} onClick={() => setAll((v) => !v)}>
+        <button className="btn btn-secondary btn-sm" style={{ marginTop: 4 }} onClick={() => setAll((v) => !v)}>
           {all ? "Réduire" : `Voir tout (${summary.points.length})`}
         </button>
       )}
     </div>
+  );
+}
+
+/** "Moyennes sur 3 réponse(s) : fatigue 6/10 · douleur 2/10." reads as a title and one line per value. */
+function PointText({ text }: { text: string }) {
+  const at = text.indexOf(" : ");
+  const parts = at < 0 ? [] : text.slice(at + 3).replace(/\.$/, "").split(" · ");
+  if (parts.length < 2) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <ul style={{ margin: "2px 0 0", paddingLeft: "1.1em" }}>
+        {parts.map((x, i) => <li key={i}>{x}</li>)}
+      </ul>
+    </>
   );
 }

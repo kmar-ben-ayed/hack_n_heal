@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Text as RNText, type StyleProp, type TextStyle } from "react-native";
+import { Platform, Text as RNText, type StyleProp, type TextStyle } from "react-native";
 import { color, type } from "../tokens.js";
 import { familyFor, lineHeight, type PatientUi, type Weight } from "./ui.js";
 
@@ -12,6 +12,9 @@ const VARIANTS = {
   label: { size: type.patient.body, weight: "semibold" },
   small: { size: type.patient.small, weight: "regular" },
 } as const satisfies Record<string, { size: number; weight: Weight }>;
+
+/** An editorial serif for Latin titles (the reference boards); Arabic keeps its own face. */
+const SERIF = Platform.select({ web: "Georgia, 'Times New Roman', serif", ios: "Georgia", default: "serif" });
 
 export type TextVariant = keyof typeof VARIANTS;
 export type Tone = "ink" | "inkSoft" | "muted" | "primary" | "danger" | "warning" | "onPrimary";
@@ -26,6 +29,7 @@ export function Txt({
   tone = "ink",
   center,
   arabic,
+  serif,
   style,
   children,
   ...rest
@@ -35,6 +39,8 @@ export function Txt({
   tone?: Tone;
   center?: boolean;
   arabic?: boolean;
+  /** Serif title face (Latin only). */
+  serif?: boolean;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   accessibilityRole?: "header" | "text" | "alert";
@@ -49,7 +55,8 @@ export function Txt({
       accessibilityRole={rest.accessibilityRole ?? (variant.startsWith("h") || variant === "display" ? "header" : undefined)}
       style={[
         {
-          fontFamily: familyFor(rtl, v.weight),
+          fontFamily: serif && !rtl ? SERIF : familyFor(rtl, v.weight),
+          ...(serif && !rtl ? { fontWeight: "400" as const, letterSpacing: -0.3 } : null),
           fontSize: size,
           lineHeight: lineHeight(size, rtl),
           color: color[tone],

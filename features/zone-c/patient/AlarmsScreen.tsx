@@ -51,7 +51,7 @@ function Ringing({ ui, reminder, onDone, onSnooze, onStop }: { ui: PatientUi; re
             <Txt ui={ui} variant="display" tone="onPrimary" style={styles.bigTime}>{reminder.time}</Txt>
           </View>
         </View>
-        <Txt ui={ui} variant="h2" tone="onPrimary" style={{ textAlign: "center" }}>{reminder.text}</Txt>
+        <Txt ui={ui} variant="h2" serif tone="onPrimary" style={{ textAlign: "center" }}>{reminder.text}</Txt>
         <View style={styles.answers}>
           <Button ui={ui} variant="secondary" label={tc(locale, "c.alarms.did")} onPress={onDone} />
           <Pressable accessibilityRole="button" onPress={onSnooze} style={[styles.outline, { minHeight: ui.minTouch }]}>
@@ -131,7 +131,7 @@ export function AlarmsScreen({ ctx, api }: PatientScreenProps) {
       {data && data.reminders.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.alarms.empty")}</Txt>}
       {data && data.reminders.length > 0 && (
         <>
-          <Txt ui={ui} variant="h3">{next === null ? tc(locale, "c.alarms.none-on") : tc(locale, "c.alarms.next", { d: duration(next, ui) })}</Txt>
+          <Txt ui={ui} variant="h3" serif>{next === null ? tc(locale, "c.alarms.none-on") : tc(locale, "c.alarms.next", { d: duration(next, ui) })}</Txt>
           <Card style={styles.list}>
             {data.reminders.map(({ reminder, done }, i) => {
               const on = !off.has(reminder.id);

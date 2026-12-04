@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClinicPageProps } from "@hk/ui";
+import { color, type ClinicPageProps } from "@hk/ui";
 import type { ZoneAlert } from "../contracts.js";
 import { subscribeLive } from "../liveShared.js";
 
@@ -14,9 +14,9 @@ const REASON: Record<string, string> = {
 const GUIDE_RULES = new Set(["a.ra-red-flags", "a.ra-flare"]);
 const reason = (ruleId: string) => REASON[ruleId] ?? "Seuil fixé par le médecin dépassé";
 const COLORS: Record<number, { border: string; bg: string; text: string }> = {
-  3: { border: "#b42318", bg: "#fdecea", text: "#7a1a12" },
-  2: { border: "#bf5600", bg: "#fff1e5", text: "#7a3800" },
-  1: { border: "#1f6feb", bg: "#eef4ff", text: "#0b3d91" },
+  3: { border: color.danger, bg: color.dangerSoft, text: color.danger },
+  2: { border: color.warning, bg: color.warningSoft, text: color.warning },
+  1: { border: color.primary, bg: color.primarySoft, text: color.primaryHover },
 };
 
 /**
@@ -26,7 +26,6 @@ const COLORS: Record<number, { border: string; bg: string; text: string }> = {
 function Banner({ patient, api }: ClinicPageProps) {
   const pid = patient.patient.id;
   const [items, setItems] = useState<ZoneAlert[]>([]);
-  const [showLog, setShowLog] = useState(false);
   const load = useCallback(() => {
     api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then(setItems, () => undefined);
   }, [api, pid]);
@@ -44,13 +43,16 @@ function Banner({ patient, api }: ClinicPageProps) {
   }
 
   const open = items.filter((a) => !a.acknowledgedAt);
-  const done = items.filter((a) => a.acknowledgedAt);
-  if (!items.length) return null;
+  if (!open.length) return null;
   return (
     <>
       {open.map((a) => (
-        <div key={a.id} className="card" role="alert" style={{ border: `2px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
-          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0 }}>⚠ {LEVEL[a.level] ?? `Niveau ${a.level}`}</h2>
+        <div key={a.id} className="card" role="alert" style={{ display: "flex", gap: 16, alignItems: "flex-start", padding: "14px 18px", borderLeft: `4px solid ${(COLORS[a.level] ?? COLORS[1]!).border}`, borderColor: (COLORS[a.level] ?? COLORS[1]!).border, background: (COLORS[a.level] ?? COLORS[1]!).bg }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ color: (COLORS[a.level] ?? COLORS[1]!).text, marginTop: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 17 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
+            {LEVEL[a.level] ?? `Niveau ${a.level}`}
+          </h2>
           <p style={{ margin: "4px 0" }}>
             <strong>{reason(a.ruleId)}</strong> · envoyé le {when(a.createdAt)}
           </p>
@@ -83,34 +85,68 @@ function Banner({ patient, api }: ClinicPageProps) {
                 })}
               </dl>
               <p className="muted" style={{ margin: "4px 0" }}>
-                Niveau décidé par core/safety selon le cahier de surveillance PR. Aucun message n'a été montré au patient : c'est à vous de le contacter.
+                Selon le cahier PR. Aucun message montré au patient : à vous de le contacter.
               </p>
             </>
           ) : (
             <>
               <p style={{ margin: "4px 0" }}><strong>{a.excerpt}</strong></p>
               <p className="muted" style={{ margin: "4px 0" }}>
-                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} Niveau décidé par core/safety {GUIDE_RULES.has(a.ruleId) ? "selon le cahier de surveillance PR" : "à partir de votre seuil"}.
+                {a.level >= 3 ? "Le patient a vu : appelez le 190 (SAMU) maintenant." : a.level === 2 ? "Le patient a vu : contactez votre médecin aujourd'hui." : "Ajouté au résumé, sans message au patient."} {GUIDE_RULES.has(a.ruleId) ? "Selon le cahier PR." : "Selon votre seuil."}
               </p>
             </>
           )}
-          <button onClick={() => ack(a)}>J'ai pris en charge</button>
+          </div>
+          <button className="btn btn-sm" style={{ flex: "none" }} onClick={() => ack(a)}>J'ai pris en charge</button>
         </div>
       ))}
-      {done.length > 0 && (
-        <p className="muted">
-          <button className="secondary" onClick={() => setShowLog((v) => !v)}>
-            {showLog ? "Masquer" : "Voir"} les alertes traitées ({done.length})
-          </button>
-          {showLog &&
-            done.map((a) => (
-              <span key={a.id} style={{ display: "block" }}>
-                {when(a.createdAt)} · {reason(a.ruleId)} · {a.ruleId === "a.ra-flare" ? (a.excerpt.split("\n")[1] ?? a.excerpt) : a.excerpt} · traitée le {when(a.acknowledgedAt!)}
-              </span>
-            ))}
-        </p>
-      )}
     </>
+  );
+}
+
+/**
+ * The alerts the doctor already handled, newest first: their own section of the workspace, so the open
+ * alerts on top stay alone there.
+ */
+export function HandledAlerts({ patient, api }: ClinicPageProps) {
+  const pid = patient.patient.id;
+  const [items, setItems] = useState<ZoneAlert[] | null>(null);
+  const load = useCallback(() => {
+    api.get<ZoneAlert[]>(`/zone-a/patients/${pid}/alerts`).then((a) => setItems(a.filter((x) => x.acknowledgedAt).reverse()), () => setItems([]));
+  }, [api, pid]);
+  useEffect(() => {
+    load();
+    return subscribeLive(api, `/zone-a/patients/${pid}/events`, (e) => {
+      if (e.type === "alert" || e.type === "reconnected" || e.type === "poll") load();
+    });
+  }, [api, pid, load]);
+
+  return (
+    <div className="card">
+      <h2>Alertes traitées</h2>
+      <p className="muted">Les alertes que vous avez prises en charge. Les alertes ouvertes restent toujours en haut de la page.</p>
+      {items === null ? (
+        <p className="muted">Chargement…</p>
+      ) : items.length === 0 ? (
+        <div className="za-empty">Aucune alerte traitée pour l'instant.</div>
+      ) : (
+        <ul className="za-alog">
+          {items.map((a) => {
+            const c = COLORS[a.level] ?? COLORS[1]!;
+            return (
+              <li key={a.id}>
+                <span className="za-alog-level" style={{ background: c.bg, color: c.text, borderColor: c.border }}>Niv. {a.level}</span>
+                <div className="za-alog-body">
+                  <strong>{reason(a.ruleId)}</strong>
+                  <span>{a.ruleId === "a.ra-flare" ? (a.excerpt.split("\n")[1] ?? a.excerpt) : a.excerpt}</span>
+                  <span className="muted">Envoyée le {when(a.createdAt)} · traitée le {when(a.acknowledgedAt!)}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

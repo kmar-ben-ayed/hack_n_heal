@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Pressable, Text, View, type DimensionValue, type ViewStyle } from "react-native";
+import { Pressable, View, type DimensionValue, type ViewStyle } from "react-native";
+import { Text } from "./Text.js";
 import type { Locale } from "@hk/contracts";
-import type { AgeTheme } from "@hk/ui";
+import { color, type AgeTheme } from "@hk/ui";
 import { JOINT_POSITIONS, JOINTS_28, type JointPanel } from "../ra.js";
 import { ta } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
@@ -9,7 +10,7 @@ import { styles } from "./AnswerInput.js";
 const NONE = "aucune";
 const pct = (n: number): DimensionValue => `${n}%`;
 const LABEL = new Map(JOINTS_28.map((j) => [j.id, j.label]));
-const SKIN = "#e9edf2";
+const SKIN = color.surfaceSunken;
 
 /** Rounded shape of the figure, in % of its panel. */
 const shape = (x: number, y: number, w: number, h: number, round = 999): ViewStyle => ({
@@ -90,8 +91,8 @@ export function JointPicker({ locale, theme, rtl, onAnswer }: Props) {
                   marginTop: -dot / 2,
                   borderRadius: dot / 2,
                   borderWidth: 2,
-                  borderColor: on ? "#b42318" : "#5b6573",
-                  backgroundColor: on ? "#b42318" : "#ffffff",
+                  borderColor: on ? color.danger : color.muted,
+                  backgroundColor: on ? color.danger : color.surface,
                 }}
               />
             );

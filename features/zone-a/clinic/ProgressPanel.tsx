@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ZoneApi } from "@hk/ui";
+import { Disclosure } from "./Disclosure.js";
 import { subscribeLive } from "../liveShared.js";
 import type { Direction, ProgressReport, ProgressRow } from "../progressTypes.js";
 
@@ -49,19 +50,22 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       </p>
 
       {report.narrative.kind === "ai" && report.narrative.points.length > 0 && (
-        <div style={{ background: "#f3f6fc", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
-          <p className="muted" style={{ margin: "0 0 4px" }}>
-            Points saillants rédigés par l'assistant IA ({report.narrative.model}) à partir du tableau ci-dessous uniquement · sans interprétation
-            {report.narrative.dropped > 0 && ` · ${report.narrative.dropped} point(s) écarté(s) par les contrôles`}
+        <div className="za-ai">
+          <p className="za-ai-head">
+            <span className="za-ai-badge">IA</span>
+            <strong>Points saillants</strong>
+            <span className="za-ai-note" title={`Modèle : ${report.narrative.model}`}>
+              rédigés à partir du tableau, sans interprétation
+              {report.narrative.dropped > 0 && ` · ${report.narrative.dropped} écarté(s) par les contrôles`}
+            </span>
           </p>
-          <ul style={{ margin: 0 }}>
+          <ul className="za-ai-points">
             {report.narrative.points.map((p, i) => (
               <li key={i}>
-                {p.text_fr}
-                <details style={{ display: "inline-block", marginLeft: 8 }}>
-                  <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
-                  <ul className="muted">{p.basis.map((b) => <li key={b}>{report.lines[b] ?? b}</li>)}</ul>
-                </details>
+                <span className="za-ai-text">{p.text_fr}</span>
+                <Disclosure label="Sources" count={p.basis.length}>
+                  <ul>{p.basis.map((b) => <li key={b}>{report.lines[b] ?? b}</li>)}</ul>
+                </Disclosure>
               </li>
             ))}
           </ul>
@@ -69,7 +73,7 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       )}
 
       {report.rows.length > 0 ? (
-        <table>
+        <table className="table">
           <thead>
             <tr>
               <th style={{ textAlign: "left" }}>Mesure</th>
@@ -97,10 +101,29 @@ export function ProgressPanel({ api, patientId }: { api: ZoneApi; patientId: str
       ) : (
         <p className="muted">Pas encore de mesure à comparer.</p>
       )}
-      <p className="muted">
-        Points du jour : {e.checkinDays} jour(s) sur {e.periodDays} (avant : {e.checkinDaysPrevious}) · signalements : {e.symptomReports} (avant : {e.symptomReportsPrevious}) · questions :{" "}
-        {e.questionsAsked}, dont {e.questionsOpen} sans réponse · alertes : niv. 3 : {e.alerts[3]}, niv. 2 : {e.alerts[2]}, niv. 1 : {e.alerts[1]} ({e.alertsOpen} non traitée(s))
-      </p>
+      <div className="za-tiles">
+        <div className="za-tile">
+          <span className="za-tile-label">Points du jour</span>
+          <strong>{e.checkinDays}<small> / {e.periodDays} j</small></strong>
+          <span className="za-tile-sub">avant : {e.checkinDaysPrevious}</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Symptômes signalés</span>
+          <strong>{e.symptomReports}</strong>
+          <span className="za-tile-sub">avant : {e.symptomReportsPrevious}</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Questions du patient</span>
+          <strong>{e.questionsAsked}</strong>
+          <span className="za-tile-sub">{e.questionsOpen} sans réponse</span>
+        </div>
+        <div className="za-tile">
+          <span className="za-tile-label">Alertes</span>
+          <strong>{e.alerts[3] + e.alerts[2] + e.alerts[1]}</strong>
+          <span className="za-tile-sub">niv. 3 : {e.alerts[3]} · niv. 2 : {e.alerts[2]} · niv. 1 : {e.alerts[1]}</span>
+          <span className="za-tile-sub">{e.alertsOpen} non traitée(s)</span>
+        </div>
+      </div>
     </div>
   );
 }

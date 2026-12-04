@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
+import { color, AGE_THEMES, isRtl, ZoneApiError, type PatientScreenProps } from "@hk/ui";
 import { isWeeklyTemplate, type AnswerValue, type LocalizedText, type NextQuestionResponse, type Question, type QuestionnaireDraft, type StaticTemplateId, type TemplateId } from "../contracts.js";
 import { pick, ta } from "../i18n/index.js";
 import { TEMPLATE_VERSIONS } from "../versions.js";
@@ -177,13 +179,16 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
   const q = draft?.pending;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <View style={[styles.between, rtl && styles.rowReverse]}>
-        <Text style={[font, { fontWeight: "700" }, dir]}>{title ? pick(title, locale) : ta(locale, isWeeklyTemplate(templateId) ? "a.weekly.open" : TITLE_KEY[templateId])}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}>
-          <Text style={[font, { color: "#1f6feb" }]}>{view === "history" ? "←" : ta(locale, "a.history")}</Text>
+    <ScrollView contentContainerStyle={styles.page}>
+      <Hero ui={patientUi(locale, patient.ageBand)} title={title ? pick(title, locale) : ta(locale, isWeeklyTemplate(templateId) ? "a.weekly.open" : TITLE_KEY[templateId])} art="pulse">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setView(view === "history" ? (draft?.pending ? "question" : "loading") : "history")}
+          style={[touch, { alignSelf: rtl ? "flex-end" : "flex-start", justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, backgroundColor: color.surface }]}
+        >
+          <Text style={[font, styles.link]}>{view === "history" ? `← ${ta(locale, "a.back-to-questions")}` : ta(locale, "a.history")}</Text>
         </Pressable>
-      </View>
+      </Hero>
 
       {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
       {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}
@@ -198,21 +203,21 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
             <View style={[styles.between, rtl && styles.rowReverse]}>
               <Text style={[styles.muted, dir, { flex: 1 }]}>{ta(locale, "a.resume")}</Text>
               <Pressable onPress={() => void draftStore.clear(key).then(() => start(true))}>
-                <Text style={{ color: "#1f6feb" }}>{ta(locale, "a.restart")}</Text>
+                <Text style={styles.link}>{ta(locale, "a.restart")}</Text>
               </Pressable>
             </View>
           )}
           {view === "question" && q && (
-            <View key={q.id} style={{ gap: 12 }}>
-              <Text style={[font, { fontSize: 22 * theme.fontScale }, dir]}>{pick(q.text, locale)}</Text>
+            <View key={q.id} style={styles.card}>
+              <Text style={[font, { fontSize: 21 * theme.fontScale, fontWeight: "600" }, dir]}>{pick(q.text, locale)}</Text>
               {(q.origin === "ai" || q.machineTranslated) && (
                 <Text style={[styles.muted, dir]}>
                   {[q.origin === "ai" && ta(locale, "a.ai-question"), q.machineTranslated && ta(locale, "a.machine-translated")].filter(Boolean).join(" · ")}
                 </Text>
               )}
               <AnswerInput spec={q.answer} locale={locale} theme={theme} rtl={rtl} onAnswer={(v) => onAnswer(q, v)} uploadPhoto={uploadPhoto} />
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => onAnswer(q, null)} style={[touch, { justifyContent: "center" }]}>
-                <Text style={[styles.muted, dir]}>{ta(locale, "a.skip")}</Text>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => onAnswer(q, null)} style={[touch, { justifyContent: "center", alignItems: "center" }]}>
+                <Text style={[font, styles.link]}>{ta(locale, "a.skip")}</Text>
               </Pressable>
             </View>
           )}
@@ -221,10 +226,10 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
       )}
 
       {view === "review" && draft && (
-        <View style={{ gap: 10 }}>
-          <Text style={[font, dir]}>{ta(locale, "a.review")}</Text>
+        <View style={styles.card}>
+          <Text style={[font, { fontWeight: "600" }, dir]}>{ta(locale, "a.review")}</Text>
           {draft.items.map((i) => (
-            <View key={i.question.id}>
+            <View key={i.question.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderColor: color.line }}>
               <Text style={[styles.muted, dir]}>{pick(i.question.text, locale)}</Text>
               <Text style={[font, dir]}>{showAnswer(i.question, i.value, locale)}</Text>
             </View>
@@ -246,7 +251,7 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
 
       {error && (
         <Pressable onPress={() => (view === "review" ? send() : draft && fetchNext(draft))}>
-          <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.error")}</Text>
+          <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.error")}</Text>
         </Pressable>
       )}
       <Text style={[styles.muted, dir, { marginTop: 24 }]}>{ta(locale, "a.emergency")}</Text>

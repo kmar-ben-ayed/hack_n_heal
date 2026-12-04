@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "dev": "tsx watch src/server.ts",
-    "seed": "tsx src/seed.ts",
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "seed": "tsx --env-file=../../.env src/seed.ts",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

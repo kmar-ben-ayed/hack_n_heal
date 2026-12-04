@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ZoneApi } from "@hk/ui";
+import { Disclosure } from "./Disclosure.js";
+import { color, type ZoneApi } from "@hk/ui";
 import type { AnalysisReport } from "../analysisTypes.js";
 import { subscribeLive } from "../liveShared.js";
 import { Das28Curve } from "./Das28Curve.js";
 import { JointMap } from "./JointMap.js";
 
 const COLORS = {
-  rouge: { border: "#b42318", bg: "#fdecea", name: "Rouge" },
-  orange: { border: "#bf5600", bg: "#fff1e5", name: "Orange" },
-  facteur: { border: "#8250df", bg: "#f5f0ff", name: "Facteur" },
-  vert: { border: "#1a7f37", bg: "#eefbf1", name: "Vert" },
+  rouge: { border: color.danger, bg: color.dangerSoft, name: "Rouge" },
+  orange: { border: color.warning, bg: color.warningSoft, name: "Orange" },
+  facteur: { border: color.primary, bg: color.primarySoft, name: "Facteur" },
+  vert: { border: color.success, bg: color.successSoft, name: "Vert" },
 } as const;
 /** "Orange · consultation sous 48 à 72 h (selon le cahier)": the meaning comes from the guide file. */
 const levelLabel = (level: keyof typeof COLORS, guide: AnalysisReport["guide"]) =>
@@ -53,7 +54,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
   const r3 = report.scores.rapid3;
   const others = report.items.filter((it) => it.level !== "rouge" && it.level !== "orange").length;
   return (
-    <div style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
+    <div className="card" style={{ margin: "16px 0" }}>
       <h3 style={{ marginTop: 6 }}>Aide à l'analyse · pistes à vérifier {loading && <span className="muted">· mise à jour…</span>}</h3>
       {report.guides.length > 1 && (
         <p role="group" aria-label="Cahier de surveillance">
@@ -64,17 +65,19 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
           ))}
         </p>
       )}
-      <p className="muted" style={{ marginTop: 0 }}>
-        Réservé au médecin, jamais montré au patient. Fondé sur le cahier de surveillance {report.weekly ? report.weekly.title_fr.replace(/^questionnaire hebdomadaire\s*/i, "") : "PR"} de l'étudiant en médecine
-        et sur les réponses du patient. Ne remplace ni l'examen clinique ni votre jugement.
-        {report.model ? ` Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point.` : " Sans IA : règles du cahier uniquement."}
-        {report.dropped > 0 && ` ${report.dropped} proposition(s) de l'IA écartée(s) par les contrôles.`}
+      <p className="chips">
+        <span className="chip">Médecin seulement</span>
+        <span className="chip">Cahier {report.weekly ? report.weekly.title_fr.replace(/^questionnaire hebdomadaire\s*/i, "") : "PR"}</span>
+        {report.model ? <span className="badge badge-primary" title={`Explications rédigées par l'assistant IA (${report.model}), vérifiées point par point`}>Explications : assistant IA</span> : <span className="chip">Sans IA</span>}
+        {report.dropped > 0 && <span className="badge badge-warning">{report.dropped} proposition(s) IA écartée(s)</span>}
       </p>
+      <p className="muted">Pistes à vérifier : ne remplace ni l'examen clinique ni votre jugement.</p>
 
       {report.weekly ? <GuideScores report={report} /> : (
         <>
-          <p>
-            <strong>Scores :</strong>{" "}
+          <p><strong>Scores</strong></p>
+          <ul className="za-scores">
+            <li>
             {r3 ? (
               <>
                 RAPID3 simplifié {r3.score}/30 ({r3.band}){r3.previous !== null && `, semaine précédente ${r3.previous}/30`} <span className="muted">· approximation (fonction sur un seul item)</span>
@@ -82,7 +85,8 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
             ) : (
               <span className="muted">RAPID3 : pas encore de questionnaire hebdomadaire</span>
             )}
-            {" · "}
+            </li>
+            <li>
             {report.scores.das28.computable ? (
               <>
                 <strong>Auto-DAS28-{report.scores.das28.kind.toUpperCase()} {num(report.scores.das28.value)}</strong> ({report.scores.das28.band})
@@ -97,7 +101,8 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
             ) : (
               <span className="muted">DAS28 non calculable ({report.scores.das28.reason})</span>
             )}
-            {" · "}
+            </li>
+            <li>
             {report.scores.haq ? (
               <>
                 HAQ simplifié {String(report.scores.haq.score).replace(".", ",")}/3{report.scores.haq.previous !== null && `, précédent ${String(report.scores.haq.previous).replace(".", ",")}`}
@@ -106,7 +111,8 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
             ) : (
               <span className="muted">HAQ : pas encore rempli</span>
             )}
-          </p>
+            </li>
+          </ul>
           <Das28Curve series={report.scores.das28Series} bands={report.guide?.das28Bands ?? null} reference={report.scores.das28.computable ? report.scores.das28.reference : null} />
           <JointMap joints={report.scores.joints} />
         </>
@@ -121,17 +127,22 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         const c = COLORS[it.level];
         return (
           <div key={it.situationId} style={{ borderLeft: `4px solid ${c.border}`, background: c.bg, borderRadius: 6, padding: "8px 12px", margin: "8px 0" }}>
-            <p style={{ margin: 0 }} className="muted">{levelLabel(it.level, report.guide)} · {STATUS[it.status]} · {ORIGIN[it.origin]}</p>
+            <p className="chips" style={{ margin: 0 }}>
+              <span className="badge" style={{ background: "var(--c-surface)", color: c.border }}>{levelLabel(it.level, report.guide)}</span>
+              <span className="chip">{STATUS[it.status]}</span>
+              <span className="chip">{ORIGIN[it.origin]}</span>
+            </p>
             <p style={{ margin: "4px 0" }}><strong>{it.hypothesis_fr}</strong></p>
             {it.rationale_fr && <p style={{ margin: "4px 0" }}>{it.rationale_fr}</p>}
             {it.missing_fr && <p style={{ margin: "4px 0" }}><strong>{it.missing_fr.startsWith("réponse manquante") ? "À vérifier, données manquantes :" : "Critère du cahier non rempli :"}</strong> {it.missing_fr}</p>}
-            <details>
-              <summary className="muted" style={{ cursor: "pointer" }}>Sur quoi c'est basé</summary>
-              <ul className="muted">
-                {it.basis.map((b) => <li key={b}>{report.facts[b] ?? b}</li>)}
-                <li>Critères du cahier : {it.criteria_fr}</li>
-              </ul>
-            </details>
+            <div className="za-disc-row">
+              <Disclosure label="Sources" count={it.basis.length + 1}>
+                <ul>
+                  {it.basis.map((b) => <li key={b}>{report.facts[b] ?? b}</li>)}
+                  <li>Critères du cahier : {it.criteria_fr}</li>
+                </ul>
+              </Disclosure>
+            </div>
             {it.suggestions.length > 0 && (
               <>
                 <p style={{ margin: "6px 0 2px" }} className="muted">Suggestions du cahier :</p>
@@ -142,7 +153,7 @@ export function AnalysisPanel({ api, patientId }: { api: ZoneApi; patientId: str
         );
       })}
       {others > 0 && (
-        <button className="secondary" onClick={() => setShowOthers((v) => !v)}>
+        <button className="btn btn-secondary btn-sm" onClick={() => setShowOthers((v) => !v)}>
           {showOthers ? "Masquer les autres pistes" : `Autres pistes : facteurs d'aggravation, suivi standard (${others})`}
         </button>
       )}
@@ -172,18 +183,24 @@ function GuideScores({ report }: { report: AnalysisReport }) {
                 <strong>{s.name_fr} : {num(s.value!)}</strong> ({s.band})
                 {s.previous !== null && `, précédent ${num(s.previous)} (${change(s.value!, s.previous)})`}
                 {s.relevantChange !== null && <span className="muted"> · variation pertinente selon le cahier : {num(s.relevantChange)}</span>}
-                <details>
-                  <summary className="muted" style={{ cursor: "pointer" }}>Calcul (pré-calculé par l'application, à confirmer)</summary>
-                  <ul className="muted">
-                    {s.inputs.map((i) => <li key={i.label_fr}>{i.label_fr} : {i.value}</li>)}
-                    <li>Lecture du cahier : {s.thresholds_fr}</li>
-                  </ul>
-                </details>
+                <div className="za-disc-row">
+                  <Disclosure label="Calcul (pré-calculé, à confirmer)" count={s.inputs.length}>
+                    <ul>
+                      {s.inputs.map((i) => <li key={i.label_fr}>{i.label_fr} : {i.value}</li>)}
+                      <li>Lecture du cahier : {s.thresholds_fr}</li>
+                    </ul>
+                  </Disclosure>
+                </div>
               </>
             ) : (
-              <span className="muted">
-                {s.name_fr} : non calculable · manque : {s.missing.join(" ; ")}
-              </span>
+              <>
+                {s.name_fr} <span className="badge badge-warning" style={{ marginLeft: 6 }}>non calculable</span>
+                <div className="za-disc-row">
+                  <Disclosure label="Ce qui manque" count={s.missing.length}>
+                    <ul>{s.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                  </Disclosure>
+                </div>
+              </>
             )}
           </li>
         ))}

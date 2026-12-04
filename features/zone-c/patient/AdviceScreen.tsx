@@ -15,7 +15,7 @@ const row = (ui: PatientUi) => ({ direction: "ltr" as const, flexDirection: ui.r
 function Section({ ui, title, children }: { ui: PatientUi; title: string; children: ReactNode }) {
   return (
     <Card>
-      <Txt ui={ui} variant="h3">{title}</Txt>
+      <Txt ui={ui} variant="h3" serif>{title}</Txt>
       <View style={styles.list}>{children}</View>
     </Card>
   );

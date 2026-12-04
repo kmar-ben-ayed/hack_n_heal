@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { ClinicPageProps } from "@hk/ui";
+import { color, type ClinicPageProps } from "@hk/ui";
 import type { ClinicalReference } from "../contracts.js";
 import { COMORBIDITY_FR, LAB_FIELDS, RaSetup, type LabField, type LabResult } from "../ra.js";
 import { subscribeLive } from "../liveShared.js";
@@ -35,7 +35,7 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
   const tri = (v: boolean | undefined, on: (x: boolean | undefined) => void, label: string) => (
     <label style={{ marginRight: 14 }}>
       {label}{" "}
-      <select value={v === undefined ? "" : v ? "yes" : "no"} onChange={(e) => on(e.target.value === "" ? undefined : e.target.value === "yes")}>
+      <select className="input" style={{ width: "auto" }} value={v === undefined ? "" : v ? "yes" : "no"} onChange={(e) => on(e.target.value === "" ? undefined : e.target.value === "yes")}>
         <option value="">non renseigné</option>
         <option value="yes">oui</option>
         <option value="no">non</option>
@@ -62,14 +62,14 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
   }
 
   return (
-    <form onSubmit={submit} style={{ border: "1px solid #d0d7de", borderRadius: 10, padding: "8px 14px", margin: "10px 0" }}>
+    <form onSubmit={submit} className="card" style={{ margin: "16px 0" }}>
       <h3 style={{ marginTop: 6 }}>Dossier polyarthrite (paramétrage du médecin)</h3>
       <p className="muted" style={{ marginTop: 0 }}>Section 1A du cahier de surveillance. Sert à l'aide à l'analyse : points de surveillance des traitements, bilans en retard, facteurs d'aggravation.</p>
 
       <h4>Profil de la maladie</h4>
       <label style={{ marginRight: 14 }}>
         Sérologie{" "}
-        <select value={setup.serology} onChange={(e) => set("serology", e.target.value as RaSetup["serology"])}>
+        <select className="input" style={{ width: "auto" }} value={setup.serology} onChange={(e) => set("serology", e.target.value as RaSetup["serology"])}>
           <option value="unknown">non renseignée</option>
           <option value="seropositive">séropositive</option>
           <option value="seronegative">séronégative</option>
@@ -81,7 +81,7 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       {tri(setup.erosive, (v) => set("erosive", v), "Érosive")}
       <label>
         DAS28 de référence{" "}
-        <input type="number" step="0.01" min={0} max={10} style={{ width: 80 }} value={setup.das28Reference ?? ""} onChange={(e) => set("das28Reference", e.target.value === "" ? undefined : Number(e.target.value))} />
+        <input className="input" type="number" step="0.01" min={0} max={10} style={{ width: 80 }} value={setup.das28Reference ?? ""} onChange={(e) => set("das28Reference", e.target.value === "" ? undefined : Number(e.target.value))} />
       </label>
 
       <h4>Traitement de fond (protocole)</h4>
@@ -94,10 +94,10 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
             </label>
             {p && (
               <div style={{ marginLeft: 24 }}>
-                <input placeholder="Dose" value={p.dose ?? ""} onChange={(e) => editTreatment(t.id, "dose", e.target.value)} style={{ width: 120 }} />{" "}
-                <input placeholder="Voie" value={p.route ?? ""} onChange={(e) => editTreatment(t.id, "route", e.target.value)} style={{ width: 120 }} />{" "}
-                <input placeholder="Jour de prise" value={p.day ?? ""} onChange={(e) => editTreatment(t.id, "day", e.target.value)} style={{ width: 120 }} />{" "}
-                <label className="muted">depuis <input type="date" value={p.since ?? ""} onChange={(e) => editTreatment(t.id, "since", e.target.value)} /></label>
+                <input className="input" placeholder="Dose" value={p.dose ?? ""} onChange={(e) => editTreatment(t.id, "dose", e.target.value)} style={{ width: 120 }} />{" "}
+                <input className="input" placeholder="Voie" value={p.route ?? ""} onChange={(e) => editTreatment(t.id, "route", e.target.value)} style={{ width: 120 }} />{" "}
+                <input className="input" placeholder="Jour de prise" value={p.day ?? ""} onChange={(e) => editTreatment(t.id, "day", e.target.value)} style={{ width: 120 }} />{" "}
+                <label className="muted">depuis <input className="input" style={{ width: "auto" }} type="date" value={p.since ?? ""} onChange={(e) => editTreatment(t.id, "since", e.target.value)} /></label>
                 <p className="muted" style={{ margin: "2px 0" }}>Surveillance (cahier) : {t.monitoring_fr}</p>
               </div>
             )}
@@ -118,14 +118,14 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       ))}
       <p>
         <label>
-          Corticoïdes depuis le <input type="date" value={setup.corticoidsSince ?? ""} onChange={(e) => set("corticoidsSince", opt(e.target.value))} />
+          Corticoïdes depuis le <input className="input" style={{ width: "auto" }} type="date" value={setup.corticoidsSince ?? ""} onChange={(e) => set("corticoidsSince", opt(e.target.value))} />
         </label>{" "}
         <span className="muted">(alerte du cahier au-delà de 6 mois)</span>
       </p>
       <p>
         <label>
           Bilan biologique (NFS, transaminases, créatinine) toutes les{" "}
-          <input type="number" min={1} max={52} style={{ width: 60 }} value={setup.labEveryWeeks ?? ""} onChange={(e) => set("labEveryWeeks", e.target.value === "" ? undefined : Number(e.target.value))} /> semaines
+          <input className="input" type="number" min={1} max={52} style={{ width: 60 }} value={setup.labEveryWeeks ?? ""} onChange={(e) => set("labEveryWeeks", e.target.value === "" ? undefined : Number(e.target.value))} /> semaines
         </label>
       </p>
 
@@ -140,7 +140,7 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       </p>
       <label style={{ marginRight: 14 }}>
         Tabac{" "}
-        <select value={setup.smoker} onChange={(e) => set("smoker", e.target.value as RaSetup["smoker"])}>
+        <select className="input" style={{ width: "auto" }} value={setup.smoker} onChange={(e) => set("smoker", e.target.value as RaSetup["smoker"])}>
           <option value="unknown">non renseigné</option>
           <option value="yes">fumeur actif</option>
           <option value="former">ancien fumeur</option>
@@ -149,7 +149,7 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       </label>
       <label style={{ marginRight: 14 }}>
         Grossesse{" "}
-        <select value={setup.pregnancy} onChange={(e) => set("pregnancy", e.target.value as RaSetup["pregnancy"])}>
+        <select className="input" style={{ width: "auto" }} value={setup.pregnancy} onChange={(e) => set("pregnancy", e.target.value as RaSetup["pregnancy"])}>
           <option value="none">non concernée</option>
           <option value="project">projet de grossesse</option>
           <option value="pregnant">grossesse en cours</option>
@@ -158,7 +158,7 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       </label>
       {setup.pregnancy === "postpartum" && (
         <label>
-          Accouchement le <input type="date" value={setup.deliveryDate ?? ""} onChange={(e) => set("deliveryDate", opt(e.target.value))} />
+          Accouchement le <input className="input" style={{ width: "auto" }} type="date" value={setup.deliveryDate ?? ""} onChange={(e) => set("deliveryDate", opt(e.target.value))} />
         </label>
       )}
       <p>{tri(setup.dmardFailure, (v) => set("dmardFailure", v), "Activité élevée persistante ou échec des traitements de fond conventionnels")}</p>
@@ -166,20 +166,20 @@ export function RaSetupPage({ patient, api }: ClinicPageProps) {
       <h4>Dernière infiltration</h4>
       <label>
         Date{" "}
-        <input
+        <input className="input" style={{ width: "auto" }}
           type="date"
           value={setup.lastInfiltration?.date ?? ""}
           onChange={(e) => set("lastInfiltration", e.target.value ? { date: e.target.value, joint: setup.lastInfiltration?.joint } : undefined)}
         />
       </label>{" "}
       {setup.lastInfiltration && (
-        <input placeholder="Articulation" value={setup.lastInfiltration.joint ?? ""} onChange={(e) => set("lastInfiltration", { date: setup.lastInfiltration!.date, joint: opt(e.target.value) })} />
+        <input className="input" style={{ width: "auto" }} placeholder="Articulation" value={setup.lastInfiltration.joint ?? ""} onChange={(e) => set("lastInfiltration", { date: setup.lastInfiltration!.date, joint: opt(e.target.value) })} />
       )}
       <span className="muted"> (surveillance du cahier : 7 à 14 jours)</span>
 
       <p>
-        <button type="submit">Enregistrer le dossier</button> {saved && <span className="muted">Enregistré ({saved}).</span>}
-        {error && <span style={{ color: "#b42318" }}> {error}</span>}
+        <button className="btn btn-sm" type="submit">Enregistrer le dossier</button> {saved && <span className="muted">Enregistré ({saved}).</span>}
+        {error && <span style={{ color: color.danger }}> {error}</span>}
       </p>
     </form>
   );
@@ -206,8 +206,8 @@ export function LabsPage({ patient, api }: ClinicPageProps) {
   };
   const shown = FIELDS.filter((f) => data.results.some((r) => r[f] !== undefined));
   return (
-    <div>
-      <h3>Bilans biologiques saisis par le patient</h3>
+    <div className="card">
+      <h2>Bilans biologiques saisis par le patient</h2>
       <p className="muted">
         Valeurs recopiées par le patient depuis son compte rendu. Les valeurs en dehors des limites du référentiel
          sont en gras.
@@ -215,7 +215,7 @@ export function LabsPage({ patient, api }: ClinicPageProps) {
       {data.results.length === 0 ? (
         <p className="muted">Aucun bilan saisi.</p>
       ) : (
-        <table>
+        <table className="table">
           <thead>
             <tr>
               <th>Prélèvement</th>

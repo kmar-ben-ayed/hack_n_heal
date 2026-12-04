@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
+import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { formatGL, GlucoseContext, Meal, toMgDl, GLUCOSE_MAX_MGDL, GLUCOSE_MIN_MGDL, type GlucoseReading } from "../glucose.js";
 import { ta } from "../i18n/index.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
@@ -84,8 +86,8 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
   const label = (k: Parameters<typeof ta>[1]) => <Text style={[styles.muted, dir, { marginTop: 8 }]}>{ta(locale, k)}</Text>;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
-      <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.glucose.title")}</Text>
+    <ScrollView contentContainerStyle={styles.page}>
+      <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.glucose.title")} art="pulse" />
 
       {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
       {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}
@@ -124,13 +126,13 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
         <Text style={[font, styles.primaryText]}>{ta(locale, "a.glucose.save")}</Text>
       </Pressable>
       {notice === "saved" && <Text style={[font, dir]}>{ta(locale, "a.glucose.saved")}</Text>}
-      {notice === "range" && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.glucose.range")}</Text>}
-      {notice === "error" && <Text style={[{ color: "#b42318" }, dir]}>{ta(locale, "a.error")}</Text>}
+      {notice === "range" && <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.glucose.range")}</Text>}
+      {notice === "error" && <Text style={[{ color: color.danger }, dir]}>{ta(locale, "a.error")}</Text>}
 
       <Text style={[font, { fontWeight: "700", marginTop: 16 }, dir]}>{ta(locale, "a.glucose.mine")}</Text>
       {items?.length === 0 && <Text style={[styles.muted, dir]}>{ta(locale, "a.empty-history")}</Text>}
       {items?.slice(0, 30).map((g) => (
-        <View key={g.entryId} style={[styles.between, rtl && styles.rowReverse, { paddingVertical: 6, borderBottomWidth: 1, borderColor: "#e3e6ec" }]}>
+        <View key={g.entryId} style={[styles.between, rtl && styles.rowReverse, { paddingVertical: 6, borderBottomWidth: 1, borderColor: color.line }]}>
           <Text style={[font, dir]}>
             {formatGL(g.valueMgDl)} g/L · {g.valueMgDl} mg/dL
           </Text>

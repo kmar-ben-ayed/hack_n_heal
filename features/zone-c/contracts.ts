@@ -149,7 +149,9 @@ export type MealInput = z.infer<typeof MealInput>;
 export const Meal = MealFields.extend({ photoRef: z.string().uuid().nullable(), verification: z.literal("unverified") }).refine(hasContent, "a meal needs a text or a photo");
 export type Meal = z.infer<typeof Meal>;
 
-export const ActivityKind = z.enum(["walk", "housework", "sport", "other"]);
+/** The sports offered, then the kinds of activities noted before them (still read, no longer offered). */
+export const SPORTS = ["walk", "run", "cycling", "swimming", "football", "gym", "yoga", "dance", "tennis"] as const;
+export const ActivityKind = z.enum([...SPORTS, "housework", "sport", "other"]);
 export const ActivityInput = z.object({ doneAt: z.string().datetime(), kind: ActivityKind, minutes: z.number().int().min(1).max(600) });
 export type ActivityInput = z.infer<typeof ActivityInput>;
 
