@@ -157,9 +157,18 @@ export function coreAuthRoutes(db: Db) {
       return a ?? reply.code(404).send({ error: "not-found" });
     });
 
-    app.post("/activate", async (req) => {
+    // Codes cannot be guessed one after another: 10 refused codes per IP block /activate for 15 minutes.
+    const activateByIp = new FailureLimit(10, 15 * 60_000);
+    app.post("/activate", async (req, reply) => {
+      if (activateByIp.blocked(req.ip)) return reply.code(429).send({ error: "too-many-attempts" });
       const { code } = ActivateRequest.parse(req.body);
-      const patientId = await redeemActivationCode(db, code);
+      let patientId: PatientId;
+      try {
+        patientId = await redeemActivationCode(db, code);
+      } catch (err) {
+        if (err instanceof ActivationError) activateByIp.fail(req.ip);
+        throw err;
+      }
       const s = await createSession(db, "patient-setup", patientId);
       const res: ActivateResponse = {
         token: s.token,

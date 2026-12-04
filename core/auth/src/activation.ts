@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { PatientId } from "@hk/contracts";
 import { activationCodes, type Db } from "@hk/db";
@@ -27,6 +27,12 @@ export function normalizeCode(input: string): string | null {
   return CODE_PATTERN.test(code) ? code : null;
 }
 
+/**
+ * Only a hash of each code is stored (like session tokens and caregiver codes): someone who reads the database
+ * cannot use an unused code to take over the patient's account.
+ */
+export const hashActivationCode = (code: string) => createHash("sha256").update(code).digest("hex");
+
 export type ActivationFailure = "invalid-format" | "unknown" | "already-used" | "expired";
 
 export class ActivationError extends Error {
@@ -51,7 +57,7 @@ export async function issueActivationCode(
     const code = generateCode(opts.random);
     const inserted = await db
       .insert(activationCodes)
-      .values({ code, patientId, createdAt: now, expiresAt })
+      .values({ code: hashActivationCode(code), patientId, createdAt: now, expiresAt })
       .onConflictDoNothing()
       .returning({ code: activationCodes.code });
     if (inserted.length) return { code, expiresAt };
@@ -66,10 +72,10 @@ export async function redeemActivationCode(db: Db, input: string, now = new Date
   const [used] = await db
     .update(activationCodes)
     .set({ usedAt: now })
-    .where(and(eq(activationCodes.code, code), isNull(activationCodes.usedAt), gt(activationCodes.expiresAt, now)))
+    .where(and(eq(activationCodes.code, hashActivationCode(code)), isNull(activationCodes.usedAt), gt(activationCodes.expiresAt, now)))
     .returning({ patientId: activationCodes.patientId });
   if (used) return used.patientId as PatientId;
-  const [row] = await db.select().from(activationCodes).where(eq(activationCodes.code, code));
+  const [row] = await db.select().from(activationCodes).where(eq(activationCodes.code, hashActivationCode(code)));
   if (!row) throw new ActivationError("unknown");
   throw new ActivationError(row.usedAt ? "already-used" : "expired");
 }

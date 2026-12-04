@@ -35,7 +35,13 @@ export function ActivationScreen(props: {
       props.onActivated(await props.api.activate(code));
     } catch (e) {
       const c = e instanceof PatientApiError ? e.code : "network";
-      setError((["invalid-format", "unknown", "already-used", "expired"].includes(c) ? `activation.error.${c}` : "activation.error.network") as PatientStringKey);
+      setError(
+        (["invalid-format", "unknown", "already-used", "expired"].includes(c)
+          ? `activation.error.${c}`
+          : c === "too-many-attempts"
+            ? "login.error.too-many-attempts"
+            : "activation.error.network") as PatientStringKey,
+      );
     } finally {
       setBusy(false);
     }

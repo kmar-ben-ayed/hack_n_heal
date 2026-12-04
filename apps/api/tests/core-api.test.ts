@@ -184,6 +184,12 @@ describe("core API", () => {
     expect((await doctorLogin("pw")).statusCode).toBe(429);
   });
 
+  it("blocks /activate for an IP after 10 refused codes", async () => {
+    const activate = () => app.inject({ method: "POST", url: "/core/activate", payload: { code: "AAAA-BBBB" } });
+    for (let i = 0; i < 10; i++) expect((await activate()).json()).toEqual({ error: "unknown" });
+    expect((await activate()).statusCode).toBe(429);
+  });
+
   it("a doctor's logout ends the session on the server", async () => {
     const token = await login();
     expect((await app.inject({ method: "GET", url: "/core/patients", headers: auth(token) })).statusCode).toBe(200);
