@@ -20,9 +20,21 @@ export const SLOTS: Record<MealRhythm, MealSlot[]> = { usual: ["breakfast", "lun
 
 // ---------------------------------------------------------------- doctor's side
 
-/** What the doctor can limit. Sodium is kept apart from salt: salt = sodium x 2.5. */
-export const GoalNutrient = z.enum(["kcal", "carbs", "protein", "fat", "fibre", "sugars", "salt", "sodium"]);
+/**
+ * What a doctor's limit can be on. Water is a goal only: meals do not count it. Fibre, sugars and sodium
+ * are no longer offered on the doctor's screen but stay readable in older plans (salt = sodium x 2.5).
+ */
+export const GoalNutrient = z.enum(["kcal", "carbs", "protein", "fat", "fibre", "sugars", "salt", "sodium", "water"]);
 export type GoalNutrient = z.infer<typeof GoalNutrient>;
+/** "tsp": a level teaspoon (cuillère à café). "glass": a glass of water. */
+export const GoalUnit = z.enum(["g", "mg", "kcal", "tsp", "L", "glass"]);
+export type GoalUnit = z.infer<typeof GoalUnit>;
+/** The units each limit may use. */
+export const UNITS: Record<GoalNutrient, GoalUnit[]> = {
+  kcal: ["kcal"], carbs: ["g"], protein: ["g"], fat: ["g"], fibre: ["g"], sugars: ["g"], salt: ["g", "tsp", "mg"], sodium: ["mg", "g"], water: ["L", "glass"],
+};
+/** A clock time, "07:30". */
+export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 /** One instruction from the doctor, shown as written. Amounts are per day and always carry their unit. */
 export const Goal = z
@@ -32,21 +44,33 @@ export const Goal = z
     text: z.string().trim().min(1).max(200),
     nutrient: GoalNutrient.optional(),
     amount: z.number().positive().max(10_000).optional(),
-    unit: z.enum(["g", "mg", "kcal"]).optional(),
+    unit: GoalUnit.optional(),
   })
   .superRefine((g, c) => {
     const fail = (message: string) => c.addIssue({ code: "custom", message });
     const limit = g.kind === "max" || g.kind === "min";
     if (limit && !(g.nutrient && g.amount !== undefined && g.unit)) fail("a limit needs a nutrient, an amount and a unit");
     if (!limit && (g.amount !== undefined || g.unit)) fail("only a limit has an amount");
-    if (limit && (g.nutrient === "kcal") !== (g.unit === "kcal")) fail("kcal goes with calories only");
+    if (limit && g.nutrient && g.unit && !UNITS[g.nutrient].includes(g.unit)) fail("this unit does not go with this nutrient");
   });
 export type Goal = z.infer<typeof Goal>;
 
-/** The doctor's whole list. A new one replaces the previous one; older ones stay in the journal. */
+/** A meal time set by the doctor, shown to the patient as written. */
+export const MealTime = z.object({ slot: MealSlot, time: ClockTime });
+export type MealTime = z.infer<typeof MealTime>;
+
+/**
+ * The doctor's whole plan: limits per day, general remarks in the doctor's own words, meal times.
+ * A new one replaces the previous one; older ones stay in the journal.
+ */
 export const GoalsSet = z
-  .object({ goals: z.array(Goal).max(20) })
-  .refine((s) => new Set(s.goals.map((g) => g.id)).size === s.goals.length, "goal ids must be unique");
+  .object({
+    goals: z.array(Goal).max(20),
+    remarks: z.string().trim().max(1000).optional(),
+    mealTimes: z.array(MealTime).max(6).optional(),
+  })
+  .refine((s) => new Set(s.goals.map((g) => g.id)).size === s.goals.length, "goal ids must be unique")
+  .refine((s) => new Set(s.mealTimes?.map((m) => m.slot)).size === (s.mealTimes?.length ?? 0), "one time per meal");
 export type GoalsSet = z.infer<typeof GoalsSet>;
 
 export const Governorate = z.enum([
@@ -61,7 +85,7 @@ export type Settings = z.infer<typeof Settings>;
 export const DEFAULT_SETTINGS: Settings = { governorate: null, showNumbersToMinor: false, mealRhythm: "usual" };
 
 /** A moment of the day chosen by the doctor, shown as written. Never a dose. */
-export const Reminder = z.object({ id: z.string().uuid(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), text: z.string().trim().min(1).max(120) });
+export const Reminder = z.object({ id: z.string().uuid(), time: ClockTime, text: z.string().trim().min(1).max(120) });
 export type Reminder = z.infer<typeof Reminder>;
 export const RemindersSet = z
   .object({ reminders: z.array(Reminder).max(12) })
@@ -89,17 +113,31 @@ export const MealItem = z.union([
 ]);
 export type MealItem = z.infer<typeof MealItem>;
 
-export const MealInput = z.object({
+/** A photo of a meal, compressed on the phone. Under the API's 1 MB request limit once in base64. */
+export const PHOTO_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
+export const PHOTO_MAX_BYTES = 600_000;
+export const MealPhoto = z.object({
+  mime: z.enum(PHOTO_MIME),
+  dataBase64: z.string().min(16).max(Math.ceil(PHOTO_MAX_BYTES / 3) * 4 + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+});
+export type MealPhoto = z.infer<typeof MealPhoto>;
+
+const MealFields = z.object({
   eatenAt: z.string().datetime(),
   slot: MealSlot,
-  items: z.array(MealItem).min(1).max(20),
+  items: z.array(MealItem).max(20),
   /** Eaten from the family plate: the portion is the patient's own estimate. */
   sharedPlate: z.boolean(),
   saltAddedAtTable: z.boolean(),
+  /** The journal entry of the meal's photo (c.meal-photo), if the patient took one. */
+  photoRef: z.string().uuid().nullable().optional(),
 });
+/** A meal is written, photographed, or both. */
+const hasContent = (m: { items: unknown[]; photoRef?: string | null }) => m.items.length > 0 || !!m.photoRef;
+export const MealInput = MealFields.refine(hasContent, "a meal needs a text or a photo");
 export type MealInput = z.infer<typeof MealInput>;
-/** photoRef and verification are reserved for the later photo check. No AI today. */
-export const Meal = MealInput.extend({ photoRef: z.null(), verification: z.literal("unverified") });
+/** No one reads the photo for the patient: the doctor looks at it. No AI. */
+export const Meal = MealFields.extend({ photoRef: z.string().uuid().nullable(), verification: z.literal("unverified") }).refine(hasContent, "a meal needs a text or a photo");
 export type Meal = z.infer<typeof Meal>;
 
 export const ActivityKind = z.enum(["walk", "housework", "sport", "other"]);
@@ -127,6 +165,7 @@ export type MealCancel = z.infer<typeof MealCancel>;
 export const EntryTypes = {
   "c.meal": Meal,
   "c.meal-cancel": MealCancel,
+  "c.meal-photo": MealPhoto,
   "c.activity": ActivityInput,
   "c.checklist-tick": ChecklistTick,
   "c.hygiene": HygieneTick,
@@ -170,6 +209,25 @@ export interface LastReview {
   answer: ReviewAnswer;
   message?: string;
 }
+/**
+ * What the doctor said about the diet, newest first: each answer to a review, and each new plan
+ * with its remarks. Shown to the patient as a log that stays.
+ */
+export interface DoctorNote {
+  at: string;
+  kind: ReviewAnswer | "plan";
+  /** The doctor's own words: the review message, or the plan's remarks. */
+  message?: string;
+}
+export interface GoalsResponse {
+  goals: Goal[];
+  /** The doctor's general remarks, as written. */
+  remarks: string | null;
+  mealTimes: MealTime[];
+  /** When the doctor last saved the plan. */
+  updatedAt: string | null;
+  lastReview: LastReview | null;
+}
 export interface TodayResponse {
   day: string;
   numbersVisible: boolean;
@@ -193,9 +251,6 @@ export interface AlarmsResponse {
   day: string;
   /** In time order. */
   reminders: { reminder: Reminder; done: boolean }[];
-  /** The doctor's max and min goals. */
-  limits: Goal[];
-  totals: Totals | null;
 }
 export interface EnergyResponse {
   day: string;
@@ -204,6 +259,12 @@ export interface EnergyResponse {
   /** Latest days first, at most 7. */
   recent: EnergyInput[];
   tips: LocalText[];
+}
+/** Foods holding the most of a nutrient the doctor named, per usual portion. From the food table only. */
+export interface FoodList {
+  nutrient: Nutrient;
+  /** Most first. `amount` is null when the patient's age band gets no numbers. */
+  foods: { id: string; name: LocalText; measure: Measure; amount: Range | null }[];
 }
 export interface WeekDay {
   day: string;
@@ -226,6 +287,8 @@ export interface ReviewMeal {
   slot: MealSlot;
   sharedPlate: boolean;
   foods: string[];
+  /** The meal photo to show on request (c.meal-photo entry), or null. */
+  photoId: string | null;
   carbs: Range;
   /** False when a food of the meal has no carb value: the range is then too low. */
   carbsComplete: boolean;

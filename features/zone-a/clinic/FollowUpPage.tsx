@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { ClinicPageProps } from "@hk/ui";
-import { AnswerSpec, Topic, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type SideEffectSet, type TemplateId } from "../contracts.js";
+import { AnswerSpec, Topic, isWeeklyTemplate, type StaticTemplateId, type DoctorQuestion, type DoctorQuestionInput, type DoctorSummary, type SideEffectSet, type TemplateId } from "../contracts.js";
 import { showAnswer } from "../patient/format.js";
 import { SummaryView } from "./SummaryView.js";
 import { ThresholdsEditor } from "./ThresholdsEditor.js";
-import type { ThresholdMetric } from "../thresholds.js";
+import { staticMetric, type MetricInfo, type ThresholdMetric } from "../thresholds.js";
 import { subscribeLive } from "../liveShared.js";
+import type { PhotoData } from "../photos.js";
 
-const SCALE_METRICS: Record<TemplateId, ThresholdMetric[]> = {
+const SCALE_METRICS: Record<StaticTemplateId, ThresholdMetric[]> = {
   "daily-checkin": ["a.daily-checkin.fatigue", "a.daily-checkin.douleur"],
   "symptom-report": ["a.symptom-report.intensite"],
   "ra-weekly": ["a.ra-weekly.ra-douleur", "a.ra-weekly.ra-globale", "a.ra-weekly.ra-fatigue"],
@@ -23,7 +24,7 @@ interface HistoryItem {
   summary?: DoctorSummary | null;
 }
 
-const TITLES: Record<TemplateId, string> = {
+const TITLES: Record<StaticTemplateId, string> = {
   "daily-checkin": "Suivi quotidien",
   "symptom-report": "Symptômes signalés",
   "ra-weekly": "Questionnaire hebdomadaire PR",
@@ -57,7 +58,8 @@ function specOf(type: EditableType, options: string): AnswerSpec {
  * Doctor's view of one questionnaire for one patient: every submission with each question as it was
  * asked (and why, for AI questions), and the doctor's own questions for this patient.
  */
-export function makeFollowUpPage(templateId: TemplateId) {
+export function makeFollowUpPage(templateId: TemplateId, title?: string, weeklyMetrics: MetricInfo[] = []) {
+  const metrics = isWeeklyTemplate(templateId) ? weeklyMetrics : SCALE_METRICS[templateId].map(staticMetric);
   return function FollowUpPage({ patient, api }: ClinicPageProps) {
     const pid = patient.patient.id;
     const [history, setHistory] = useState<HistoryItem[] | null>(null);
@@ -138,14 +140,14 @@ export function makeFollowUpPage(templateId: TemplateId) {
     return (
       <div className="card">
         <h2>
-          {TITLES[templateId]} {live && <span className="muted" title="Mise à jour automatique">· en direct</span>}
+          {title ?? (isWeeklyTemplate(templateId) ? templateId : TITLES[templateId])} {live && <span className="muted" title="Mise à jour automatique">· en direct</span>}
         </h2>
 
         <h3>Chiffres des 30 derniers jours</h3>
         {summary?.length === 0 && <p className="muted">Rien à résumer sur cette période.</p>}
         <ul>{summary?.map((line, i) => <li key={i}>{line}</li>)}</ul>
 
-        <ThresholdsEditor api={api} patientId={pid} metrics={SCALE_METRICS[templateId]} />
+        {metrics.length > 0 && <ThresholdsEditor api={api} patientId={pid} metrics={metrics} />}
 
         <h3>Vos questions pour ce patient</h3>
         {questions.length === 0 && <p className="muted">Aucune question ajoutée.</p>}
@@ -208,7 +210,13 @@ export function makeFollowUpPage(templateId: TemplateId) {
                 {h.response.items.map((i) => (
                   <tr key={i.question.id}>
                     <td>{i.question.text.fr}</td>
-                    <td><strong>{showAnswer(i.question, i.value, "fr")}</strong></td>
+                    <td>
+                      {i.question.answer.type === "photo" && typeof i.value === "string" ? (
+                        <PhotoView api={api} patientId={pid} photoId={i.value} />
+                      ) : (
+                        <strong>{showAnswer(i.question, i.value, "fr")}</strong>
+                      )}
+                    </td>
                     <td className="muted">
                       {ORIGIN[i.question.origin]}
                       {i.question.origin === "ai" && ` · source : ${i.question.ai.passageIds.join(", ")} · ${i.question.ai.reason}`}
@@ -241,4 +249,41 @@ const RaFlarePage = makeFollowUpPage("ra-flare");
 /** "Mes douleurs ont augmenté" reports (on-demand flare questionnaire), RA patients only. */
 export function RaFlareFollowUp(props: import("@hk/ui").ClinicPageProps) {
   return props.patient.patient.profiles.includes("rheumatoid-arthritis") ? <RaFlarePage {...props} /> : null;
+}
+
+/**
+ * A photo the patient sent with an answer. Loaded only when the doctor asks for it (each view is written to
+ * the access log the patient can read). Not read or evaluated by the app or the AI.
+ */
+function PhotoView({ api, patientId, photoId }: { api: import("@hk/ui").ZoneApi; patientId: string; photoId: string }) {
+  const [photo, setPhoto] = useState<PhotoData | null>(null);
+  const [error, setError] = useState(false);
+  if (photo) return <img src={`data:${photo.mime};base64,${photo.dataBase64}`} alt="Photo envoyée par le patient" style={{ maxWidth: 360, maxHeight: 360, borderRadius: 6, display: "block" }} />;
+  return (
+    <span>
+      <strong>Photo jointe</strong>{" "}
+      <button className="secondary" onClick={() => api.get<PhotoData>(`/zone-a/patients/${patientId}/photos/${photoId}`).then(setPhoto, () => setError(true))}>Voir la photo</button>
+      {error && <span className="error"> Photo indisponible.</span>}
+    </span>
+  );
+}
+
+interface WeeklyOffered {
+  id: TemplateId;
+  title_fr: string;
+  metrics: MetricInfo[];
+}
+
+/**
+ * The weekly questionnaires built from the med student's data that this patient is offered (lupus, Behçet,
+ * Sjögren, sarcoidosis, spondyloarthritis...): one page each, from the server's list. Nothing when none.
+ */
+export function WeeklyFollowUp(props: ClinicPageProps) {
+  const [list, setList] = useState<WeeklyOffered[]>([]);
+  const pid = props.patient.patient.id;
+  useEffect(() => {
+    props.api.get<WeeklyOffered[]>(`/zone-a/patients/${pid}/weekly`).then(setList, () => undefined);
+  }, [props.api, pid]);
+  const pages = useMemo(() => list.map((w) => ({ id: w.id, Page: makeFollowUpPage(w.id, w.title_fr, w.metrics) })), [list]);
+  return <>{pages.map(({ id, Page }) => <Page key={id} {...props} />)}</>;
 }

@@ -4,7 +4,7 @@ import type { CareTeam, PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
 import { Button, Card, ListenButton, Page, SimLabel, Tag, Txt, patientUi } from "@hk/ui/native";
-import { homeSections } from "../lib/home";
+import { homeSections, type HomeTile } from "../lib/home";
 import { zones } from "../zones";
 import { EmergencyButton, EmergencySheet } from "../components/EmergencySheet";
 
@@ -41,6 +41,8 @@ export function HomeScreen({
   const firstName = displayName.split(" ")[0] ?? displayName;
   const [sos, setSos] = useState(false);
   const row = ui.rtl ? "row-reverse" : "row";
+  /** The tile's own name when it stands for several modules (Darija falls back to Arabic), else the module's. */
+  const nameOf = (m: HomeTile) => (m.label ? (m.label[locale] ?? (locale === "ar-TN" ? m.label.ar : undefined) ?? m.label.fr) : MODULE_LABELS[locale][m.moduleId]);
 
   return (
     <>
@@ -75,7 +77,7 @@ export function HomeScreen({
                 onPress={() => onOpen(m.path!)}
                 style={({ pressed }) => [styles.todayItem, { minHeight: ui.minTouch, flexDirection: row }, pressed && { opacity: 0.85 }]}
               >
-                <Txt ui={ui} variant="label" style={{ flex: 1 }}>{MODULE_LABELS[locale][m.moduleId]}</Txt>
+                <Txt ui={ui} variant="label" style={{ flex: 1 }}>{nameOf(m)}</Txt>
                 <Txt ui={ui} variant="h3" tone="primary">{ui.rtl ? "‹" : "›"}</Txt>
               </Pressable>
             ))
@@ -114,7 +116,7 @@ export function HomeScreen({
                       ]}
                     >
                       <Txt ui={ui} variant="label" tone={m.path ? "ink" : "inkSoft"} style={{ flex: 1 }}>
-                        {MODULE_LABELS[locale][m.moduleId]}
+                        {nameOf(m)}
                       </Txt>
                       {m.path ? (
                         <Txt ui={ui} variant="h3" tone="primary">{ui.rtl ? "‹" : "›"}</Txt>

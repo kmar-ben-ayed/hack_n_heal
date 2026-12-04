@@ -11,7 +11,7 @@ import {
   das28Band,
   answerOf,
   detectRa,
-  HAQ_EVERY_DAYS,
+  haqEveryDays,
   haqSimplified,
   labAnomalies,
   latestHaq,
@@ -26,7 +26,9 @@ import {
   type RaFinding,
 } from "./raRules.js";
 import { findBannedPhrases } from "./wording.js";
-import type { AnalysisItem, AnalysisReport } from "../analysisTypes.js";
+import type { AnalysisItem, AnalysisReport, GuideScore } from "../analysisTypes.js";
+import { computeScore, detectWeekly, latestOf, weeklyFacts } from "./weeklyRules.js";
+import { defaultWeekly } from "./weekly.js";
 
 export type { AnalysisItem, AnalysisReport } from "../analysisTypes.js";
 
@@ -54,7 +56,45 @@ export interface RaInput {
   labs: readonly LabResult[];
   reference: ClinicalReference | null;
 }
-export type AnalysisInput = ProgressInput & { questions: readonly PatientQuestion[]; ra?: RaInput };
+/** The guide whose `weekly_rules` the analysis applies, with its weekly questionnaire (all guides but RA's). */
+export interface WeeklyAnalysis {
+  reference: ClinicalReference;
+  templateId: string;
+  title_fr: string;
+}
+export type AnalysisInput = ProgressInput & { questions: readonly PatientQuestion[]; ra?: RaInput; weekly?: WeeklyAnalysis };
+
+/** RA has its rules in code (raRules.ts); the other guides need `weekly_rules` in their file. */
+export const hasRules = (ref: ClinicalReference) => ref.profile === "rheumatoid-arthritis" || ref.weekly_rules.length > 0;
+
+export interface GuideChoice {
+  reference: ClinicalReference;
+  weekly?: WeeklyAnalysis;
+  profile: string;
+  title_fr: string;
+}
+
+/**
+ * Every guide the analysis can use for this patient: RA's (rules in code) when the patient has RA, then each guide
+ * of the patient's diseases that has weekly rules and a weekly questionnaire in the data.
+ */
+export function analysisGuides(profiles: readonly string[], references: readonly ClinicalReference[], weekly: readonly { id: string; profile: string; titleDoctorFr: string }[]): GuideChoice[] {
+  const mine = references.filter((r) => profiles.includes(r.profile) && hasRules(r));
+  const out: GuideChoice[] = [];
+  const ra = mine.find((r) => r.profile === "rheumatoid-arthritis");
+  if (ra) out.push({ reference: ra, profile: ra.profile, title_fr: "Polyarthrite rhumatoïde (PR)" });
+  for (const reference of mine) {
+    const w = weekly.find((x) => x.profile === reference.profile);
+    if (w && reference !== ra) out.push({ reference, profile: reference.profile, title_fr: w.titleDoctorFr, weekly: { reference, templateId: w.id, title_fr: w.titleDoctorFr } });
+  }
+  return out;
+}
+
+/** The guide asked for (by profile), or the first one: RA's when the patient has RA. */
+export function analysisGuide(profiles: readonly string[], references: readonly ClinicalReference[], weekly: readonly { id: string; profile: string; titleDoctorFr: string }[], prefer?: string): GuideChoice | undefined {
+  const all = analysisGuides(profiles, references, weekly);
+  return all.find((g) => g.profile === prefer) ?? all[0];
+}
 
 const SEROLOGY = { seropositive: "séropositive", seronegative: "séronégative", unknown: "sérologie non renseignée" } as const;
 const SMOKER = { yes: "fumeur actif", no: "non-fumeur", former: "ancien fumeur", unknown: "tabac non renseigné" } as const;
@@ -110,7 +150,27 @@ function raFacts(facts: Map<string, string>, ra: RaInput, until: string) {
 }
 
 /** Every fact the analysis may cite, by id: the latest weekly answers, scores, evolution, alerts, notes. */
-export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"]; das28Series: AnalysisReport["scores"]["das28Series"]; joints: AnalysisReport["scores"]["joints"] } {
+type Built = { facts: Map<string, string>; findings: RaFinding[]; rapid3: AnalysisReport["scores"]["rapid3"]; das28: AnalysisReport["scores"]["das28"]; haq: AnalysisReport["scores"]["haq"]; das28Series: AnalysisReport["scores"]["das28Series"]; joints: AnalysisReport["scores"]["joints"]; guide: GuideScore[]; weeklyDate: string | null };
+
+/** Facts, scores and situations from a guide's data (`weekly_rules`, `scores[].compute`) and its weekly questionnaire. */
+function buildWeeklyFacts(input: AnalysisInput, w: WeeklyAnalysis): Built {
+  const facts = new Map<string, string>();
+  const labs = input.ra?.labs ?? [];
+  const { latest, previous } = latestOf(input.responses, w.templateId, input.since);
+  const guide = w.reference.scores.map((sc) => computeScore(sc, latest, labs, previous));
+  weeklyFacts(facts, w.title_fr, latest, previous, guide);
+  const lab = latestLab(labs);
+  if (lab && lab.sampledOn >= input.since.slice(0, 10)) {
+    for (const k of Object.keys(LAB_FIELDS) as LabField[]) if (lab[k] !== undefined) facts.set(`lab.${k}`, `${LAB_FIELDS[k].label} ${fr(lab[k]!)} ${LAB_FIELDS[k].unit} (saisi par le patient, prélevé le ${isoDay(lab.sampledOn)})`);
+  }
+  for (const [id, line] of renderProgress(computeProgress(input))) facts.set(`evo.${id}`, line);
+  notePoints(input.responses.filter((r) => r.submittedAt >= input.since)).forEach((n, i) => facts.set(`note.${i + 1}`, n.text_fr));
+  const findings = detectWeekly(w.reference, latest, guide, labs, input.since);
+  return { facts, findings, rapid3: null, das28: { computable: false, reason: "" }, haq: null, das28Series: [], joints: null, guide, weeklyDate: latest?.submittedAt ?? null };
+}
+
+export function buildFacts(input: AnalysisInput): Built {
+  if (input.weekly) return buildWeeklyFacts(input, input.weekly);
   const facts = new Map<string, string>();
   const { latest, previous } = latestWeekly(input.responses, input.since);
   if (latest) {
@@ -163,7 +223,7 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
   }
   const haqs = latestHaq(input.responses);
   const h = haqSimplified(haqs[0]);
-  const haq = h ? { score: h.score, date: haqs[0]!.submittedAt, previous: haqSimplified(haqs[1])?.score ?? null, due: (new Date(input.until).getTime() - new Date(haqs[0]!.submittedAt).getTime()) / 86_400_000 > HAQ_EVERY_DAYS } : null;
+  const haq = h ? { score: h.score, date: haqs[0]!.submittedAt, previous: haqSimplified(haqs[1])?.score ?? null, due: (new Date(input.until).getTime() - new Date(haqs[0]!.submittedAt).getTime()) / 86_400_000 > haqEveryDays() } : null;
   if (haq)
     facts.set(
       "score.haq",
@@ -188,7 +248,7 @@ export function buildFacts(input: AnalysisInput): { facts: Map<string, string>; 
   const jointsMap = dasEntry
     ? { date: dasEntry.submittedAt, source: dasEntry.response.templateId === "ra-flare" ? ("ra-flare" as const) : ("ra-weekly" as const), tender: marked("ra-nad"), swollen: marked("ra-nag") }
     : null;
-  return { facts, findings, rapid3, das28: das, haq, das28Series, joints: jointsMap };
+  return { facts, findings, rapid3, das28: das, haq, das28Series, joints: jointsMap, guide: [], weeklyDate: null };
 }
 
 const answerOfIds = (e: SummaryEntry) => new Set(e.response.items.filter((i) => i.value !== null).map((i) => i.question.id));
@@ -207,7 +267,7 @@ const TREATMENT = [
 const CERTAINTY = [/\bdiagnostic\b/i, /\bconfirm[ée]/i, /\bcertain/i, /\bs[uû]rement\b/i, /\bil s'agit d/i];
 const nums = (s: string) => (s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", ".").replace(/^0+(?=\d)/, ""));
 
-export const ANALYSIS_SYSTEM = `Tu assistes un médecin qui suit un patient atteint de polyarthrite rhumatoïde. Tu n'es pas médecin et tu ne poses pas de diagnostic.
+export const analysisSystem = (disease: string) => `Tu assistes un médecin qui suit un patient atteint de ${disease}. Tu n'es pas médecin et tu ne poses pas de diagnostic.
 Tu reçois : le référentiel de surveillance rédigé par l'étudiant en médecine de l'équipe (situations avec un identifiant, un niveau, des critères et des suggestions identifiées), des faits calculés sur les réponses du patient (chacun avec un identifiant) et les situations déjà détectées par des règles.
 
 Ta tâche : indiquer au médecin les situations du référentiel que les faits évoquent, comme pistes à vérifier, et pour chacune les suggestions du référentiel utiles.
@@ -222,6 +282,7 @@ Règles strictes :
 
 Réponds UNIQUEMENT avec un objet JSON : {"items": [{"situationId": "...", "rationale_fr": "...", "basis": ["id-fait", ...], "suggestionIds": ["id", ...]}]}
 JSON strictement valide : pas de guillemets doubles dans les textes (utilise « »).`;
+export const ANALYSIS_SYSTEM = analysisSystem("polyarthrite rhumatoïde");
 
 function renderReference(ref: ClinicalReference): string {
   return ref.situations
@@ -242,7 +303,7 @@ export function checkAnalysis(raw: unknown, ref: ClinicalReference, facts: Map<s
     // Fact ids pasted in the text ("(ra.ra-rf-toux)", "[evo...]") are dropped: the basis carries them.
     const text = it.rationale_fr
       .replace(/\s*\[[^\]]*\]/g, "")
-      .replace(/\s*\((?:ra|flare|evo|score|note|setup|lab|surveillance)\.[^)]*\)/g, "")
+      .replace(/\s*\((?:ra|wk|flare|evo|score|note|setup|lab|surveillance)\.[^)]*\)/g, "")
       .replace(/\s+/g, " ")
       .replace(/\s+([.,;:])/g, "$1")
       .trim()
@@ -273,6 +334,7 @@ export function checkAnalysis(raw: unknown, ref: ClinicalReference, facts: Map<s
   return { ok: true as const, kept, refused };
 }
 
+
 export interface AnalysisDeps {
   summarizer?: Summarizer;
   banned: readonly string[];
@@ -286,20 +348,34 @@ export async function analyze(
   references: readonly ClinicalReference[],
   input: AnalysisInput,
 ): Promise<AnalysisReport> {
-  const ref = references.find((r) => patient.profiles.includes(r.profile));
-  const { facts, findings, rapid3, das28: das, haq, das28Series, joints } = buildFacts({ ...input, ra: input.ra ?? { setup: null, labs: [], reference: ref ?? null } });
+  // A guide is offered only with rules behind it: RA's in code (raRules), the others in their file (weekly_rules).
+  // Without rules the panel would show "no situation" for answers the app never checked.
+  const picked = input.weekly ? { reference: input.weekly.reference, weekly: input.weekly } : analysisGuide(patient.profiles, references, defaultWeekly());
+  const ref = picked?.reference;
+  const weekly = picked?.weekly;
+  const { facts, findings, rapid3, das28: das, haq, das28Series, joints, guide: guideScores, weeklyDate } = buildFacts({
+    ...input,
+    ra: input.ra ?? { setup: null, labs: [], reference: weekly ? null : (ref ?? null) },
+    ...(weekly ? { weekly } : {}),
+  });
   const base = {
     supported: !!ref,
     reference: ref ? { id: ref.id, source: ref.source } : null,
+    guide: ref?.levels
+      ? { das28Bands: ref.thresholds ? { remission_below: ref.thresholds.das28.remission_below, low_max: ref.thresholds.das28.low_max, moderate_max: ref.thresholds.das28.moderate_max } : null, levels: ref.levels }
+      : null,
     since: input.since,
-    scores: { rapid3, das28: das, haq, das28Series, joints },
+    scores: { rapid3, das28: das, haq, das28Series, joints, guide: guideScores },
+    weekly: weekly ? { title_fr: weekly.title_fr, date: weeklyDate } : null,
+    profile: ref?.profile ?? null,
+    guides: analysisGuides(patient.profiles, references, defaultWeekly()).map((g) => ({ profile: g.profile, title_fr: g.title_fr })),
     facts: Object.fromEntries(facts),
   };
   if (!ref) return { ...base, items: [], model: null, dropped: 0 };
 
   let aiItems: { situationId: string; rationale_fr: string; basis: string[]; suggestionIds: string[] }[] = [];
   let dropped = 0;
-  if (deps.summarizer && (findings.length || facts.has("ra.semaine") || facts.has("flare.date"))) {
+  if (deps.summarizer && (findings.length || facts.has("ra.semaine") || facts.has("flare.date") || weeklyDate)) {
     const user = [
       `Patient : ${patient.profiles.join(", ")}, ${patient.ageBand}${patient.sex ? `, ${patient.sex === "female" ? "femme" : "homme"}` : ""}. Période : depuis le ${day(input.since)}.`,
       "",
@@ -317,7 +393,8 @@ export async function analyze(
     let feedback = "";
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const raw = await withTimeout(deps.summarizer.summarize(ANALYSIS_SYSTEM, user + feedback), deps.timeoutMs ?? 25_000);
+        const system = weekly ? analysisSystem(`la maladie suivie par le référentiel ci-dessous (${weekly.title_fr.replace(/^questionnaire hebdomadaire\s*/i, "")})`) : ANALYSIS_SYSTEM;
+        const raw = await withTimeout(deps.summarizer.summarize(system, user + feedback), deps.timeoutMs ?? 25_000);
         const checked = checkAnalysis(raw, ref, facts, dates, deps.banned);
         if (checked.ok) {
           aiItems = checked.kept;

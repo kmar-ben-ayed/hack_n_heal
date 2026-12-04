@@ -11,6 +11,12 @@ export function totalsOf(meals: readonly MealInput[], table: FoodTable): Totals 
   const saltSources: Totals["saltSources"] = {};
   let unknownItems = 0;
 
+  // A meal with only a photo: what it holds is not known.
+  const photoOnly = meals.filter((m) => m.items.length === 0).length;
+  if (photoOnly > 0) {
+    unknownItems += photoOnly;
+    Nutrient.options.forEach((n) => incomplete.add(n));
+  }
   for (const { item, shared } of meals.flatMap((m) => m.items.map((item) => ({ item, shared: m.sharedPlate })))) {
     const food = "freeText" in item ? undefined : table.get(item.foodId);
     const amount = "freeText" in item ? undefined : food?.measures[item.measure];

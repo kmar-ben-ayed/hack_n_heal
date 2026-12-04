@@ -1,0 +1,208 @@
+id: ref-sarcoidosis-surveillance
+source: "Cahier de surveillance — Sarcoïdose (maladie de Besnier-Boeck-Schaumann), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT & ERS). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7, document Word)."
+languages: [fr]
+profile: sarcoidosis
+note: >-
+  Contenu fourni par l'étudiant en médecine, encodé tel quel. Les situations sont des pistes pour le médecin,
+  jamais un diagnostic : l'application ne les montre pas au patient. Légende du cahier : rouge = examens
+  biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
+  vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
+  utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles automatiques pour la sarcoïdose : l'aide à l'analyse reste réservée à la PR.
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate (appel médecin immédiat / orientation urgences)"
+  orange: "consultation avancée sous 48 à 72 h"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard (enregistrement dans le dossier)"
+
+# Section 5 (niveaux d'urgence) et section 4 (facteurs).
+situations:
+  # --- Niveau rouge
+  - id: sarco-cardiaque
+    level: rouge
+    hypothesis_fr: "Suspicion de sarcoïdose cardiaque décompensée (risque de mort subite)"
+    criteria_fr: "Syncope, malaise / lipothymie brutale, palpitations rapides ou pouls très lent, essoufflement aigu ; BAV (2e / 3e degré) ou trouble du rythme sur ECG saisi."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: sarco-hypercalcemie-aigue
+    level: rouge
+    hypothesis_fr: "Suspicion d'hypercalcémie aiguë sévère"
+    criteria_fr: "Vomissements répétés, confusion, somnolence, douleurs abdominales intenses ou déshydratation ; calcémie élevée saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-calcium-vitd, text_fr: "Vérifier l'exposition solaire et toute prise de calcium ou de vitamine D non prescrite." }
+  - id: sarco-ophtalmo-neuro
+    level: rouge
+    hypothesis_fr: "Urgence ophtalmologique ou neurologique centrale"
+    criteria_fr: "Baisse brutale de la vue, douleur oculaire intense avec rougeur / photophobie, déficit moteur d'un membre, convulsions ou troubles de la conscience."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: sarco-respiratoire-infectieuse
+    level: rouge
+    hypothesis_fr: "Urgence respiratoire ou infectieuse sévère"
+    criteria_fr: "Essoufflement aigu au repos, hémoptysie, fièvre supérieure à 38,5 °C avec frissons sous immunosuppresseur / anti-TNFα ; neutropénie sévère saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou anti-TNFα." }
+  # --- Niveau orange
+  - id: sarco-tuberculose
+    level: orange
+    hypothesis_fr: "Suspicion de tuberculose (contexte tunisien — diagnostic différentiel et complication sous immunosuppresseur / anti-TNFα)"
+    criteria_fr: "Toux persistante (supérieure à 2 semaines), sueurs nocturnes, amaigrissement inexpliqué, fièvre prolongée modérée."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou anti-TNFα." }
+  - id: sarco-nouvelle-localisation
+    level: orange
+    hypothesis_fr: "Nouvelle localisation extra-thoracique ou rechute post-sevrage / post-partum"
+    criteria_fr: "Paralysie faciale, gonflement bilatéral des parotides avec fièvre / œil rouge (syndrome de Heerfordt), soif excessive avec polyurie (diabète insipide), majoration progressive de l'essoufflement ou de la toux, douleur lombaire (colique néphrétique), apparition de nodules cutanés ou d'érythème noueux."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-observance-cortico, text_fr: "Vérifier l'observance des corticoïdes (rechute fréquente à l'arrêt brutal) et une éventuelle période post-partum." }
+  - id: sarco-anomalie
+    level: orange
+    hypothesis_fr: "Anomalie biologique ou fonctionnelle"
+    criteria_fr: "Apparition d'une hypercalciurie ou hypercalcémie modérée, baisse de la CVF ou de la DLCO à l'EFR, élévation des transaminases / cholestase, hausse de la créatininémie ou baisse des globules blancs sous méthotrexate."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan saisi (calcémie, calciurie, créatininémie, bilan hépatique, NFS) et le dernier compte-rendu d'EFR." }
+  # --- Niveau vert
+  - id: sarco-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Fatigue modérée stable (FAS stable), arthralgies légères habituelles, toux sèche minime inchangée, lésions cutanées anciennes stables."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+  # --- Section 4A : facteurs de mauvais pronostic (paramétrés au setup médecin)
+  - id: sarco-mauvais-pronostic
+    level: facteur
+    hypothesis_fr: "Facteurs de mauvais pronostic"
+    criteria_fr: "Terrain et évolution : début après 40 ans, chronicité (supérieure à 2 ans), dissémination multi-organes, progression rapide, origine afro-caribéenne / race noire, antécédent familial de sarcoïdose grave. Atteinte respiratoire sévère : stades radiologiques type III ou type IV (fibrose), apparition d'un syndrome obstructif à l'EFR (baisse VEMS/CV). Localisations extra-respiratoires graves : atteinte cardiaque (troubles de conduction / BAV, FEVG inférieure à 40 %), atteinte du système nerveux central, uvéite postérieure, atteinte rénale / hypercalcémie sévère."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  # --- Section 4B : facteurs déclenchants ou aggravants (détectés en continu côté patient)
+  - id: sarco-soleil-calcium
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : exposition solaire et apports en calcium / vitamine D"
+    criteria_fr: "Favorisent directement l'hypercalciurie, les lithiases rénales et l'hypercalcémie aiguë (vigilance majeure en été en Tunisie)."
+    suggestions:
+      - { id: s-calcium-vitd, text_fr: "Vérifier l'exposition solaire et toute prise de calcium ou de vitamine D non prescrite." }
+  - id: sarco-arret-cortico
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : arrêt brutal ou inobservance de la corticothérapie"
+    criteria_fr: "Les corticoïdes ayant une action suspensive, leur arrêt non encadré entraîne un taux élevé de rechutes."
+    suggestions:
+      - { id: s-observance-cortico, text_fr: "Vérifier l'observance des corticoïdes (rechute fréquente à l'arrêt brutal) et une éventuelle période post-partum." }
+      - { id: s-motif-arret, text_fr: "Discuter du motif des doses manquées (oubli, rupture de stock, effet secondaire)." }
+  - id: sarco-post-partum
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : période post-partum"
+    criteria_fr: "Risque classique de rebond inflammatoire dans les mois suivant l'accouchement (la grossesse n'est pas contre-indiquée)."
+    suggestions:
+      - { id: s-suivi-rapproche, text_fr: "Prévoir un suivi rapproché dans les mois suivant l'accouchement." }
+  - id: sarco-tabac-polluants
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : tabagisme et polluants respiratoires"
+    criteria_fr: "Aggravent la symptomatologie respiratoire et la fonction pulmonaire."
+    suggestions:
+      - { id: s-tabac, text_fr: "Noter le statut tabagique et aborder l'arrêt du tabac et l'éviction des polluants." }
+  - id: sarco-infections-opportunistes
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : infections opportunistes (tuberculose)"
+    criteria_fr: "Sous corticoïdes au long cours ou anti-TNFα, toute infection peut mimer une poussée sarcoïdosique."
+    suggestions:
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou anti-TNFα." }
+
+# Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
+treatments:
+  - { id: corticoides, class_fr: "Traitement de 1re intention (formes sévères / évolutives)", name_fr: "Corticoïdes PO (Prednisone / Prednisolone : 0,5 à 1 mg/kg/j en attaque, puis décroissance lente)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Observance (risque de rechute à l'arrêt), prise de poids, TA, signes d'infection. ALERTE SPÉCIFIQUE SARCOÏDOSE : ne pas prendre de calcium ni de vitamine D en automédication (risque d'hypercalcémie). Glycémie, calcémie / calciurie, ostéodensitométrie (bisphosphonates si ostéoporose)." }
+  - { id: locaux-symptomatiques, class_fr: "Traitements locaux / Symptomatiques", name_fr: "Collyres corticoïdes (uvéite antérieure) ; Dermocorticoïdes ; Corticoïdes inhalés (toux sèche) ; AINS (Löfgren / arthralgies)", route_fr: "Ophtalmique, cutanée, inhalée ou PO", monitoring_fr: "Respect des gouttes / inhalations, tolérance digestive (AINS), amélioration des douleurs / toux. Contrôle ophtalmologique (synéchies, tension oculaire), créatinine (si AINS)." }
+  - { id: antipaludeens, class_fr: "Antipaludéens de synthèse", name_fr: "Hydroxychloroquine (Plaquénil® 200–400 mg/j) ou Chloroquine (atteinte cutanée / hypercalcémie)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Observance quotidienne, troubles visuels / vision des couleurs. Examen ophtalmologique périodique, calcémie." }
+  - { id: immunosuppresseurs, class_fr: "Immunosuppresseurs (2e intention / épargne cortisonique)", name_fr: "Méthotrexate (10 à 20 mg/semaine) ; Azathioprine ou Léflunomide", route_fr: "PO ou injectable (SC / IM) — 1 fois par semaine (MTX)", monitoring_fr: "Jour fixe + acide folique (MTX), tolérance digestive, vigilance toux / fièvre, contraception obligatoire (MTX / Léflunomide). NFS, transaminases et créatininémie régulières." }
+  - { id: anti-tnf, class_fr: "Biothérapies (3e intention — formes chroniques réfractaires)", name_fr: "Anti-TNFα : Infliximab (IV) ou Adalimumab (SC)", route_fr: "IV (hôpital de jour) ou SC", monitoring_fr: "Rappel de perfusion / injection, vigilance infectieuse (fièvre, toux prolongée, sueurs nocturnes), réactions allergiques. Dépistage et surveillance de la tuberculose (contexte tunisien), NFS." }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: phenotype
+    title_fr: "Phénotype et statut de la maladie"
+    text_fr: "Forme aiguë (syndrome de Löfgren) ou chronique ; stade radiologique thoracique de Scadding (type 0, I, II, III ou IV — fibrose) ; localisations extra-thoraciques connues (oculaire [46,7 % dans la série tunisienne], cutanée [érythème noueux, sarcoïdes, lupus pernio], articulaire, ganglionnaire, hépatosplénique, glandes exocrines / ORL, cardiaque, neurologique [SNC, nerfs crâniens / paralysie faciale, syndrome de Heerfordt], rénale ou endocrinienne [diabète insipide]) ; statut tabagique."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "Abstention thérapeutique avec surveillance (stade I asymptomatique, syndrome de Löfgren — environ 30 % des cas en Tunisie), traitements locaux (collyres corticoïdes, dermocorticoïdes, corticoïdes inhalés si toux sèche), AINS (arthralgies, érythème noueux), corticothérapie générale (0,5 à 1 mg/kg/j — alerte : pas d'adjonction systématique de calcium ni de vitamine D ; bisphosphonates si ostéoporose), antipaludéens de synthèse (cutané / hypercalcémie), immunosuppresseurs (Méthotrexate en 2e intention, Azathioprine, Léflunomide), biothérapie (Anti-TNFα type Infliximab / Adalimumab si forme réfractaire), fréquence du suivi programmé (examen ophtalmologique, ECG, radiographie thoracique, EFR + DLCO, calcémie / calciurie, bilan hépatique)."
+  - id: vigilance-terrain
+    title_fr: "Profil de vigilance et terrain"
+    text_fr: "Éviction de l'exposition solaire (risque d'hypercalcémie en Tunisie), éviction des aliments très riches en calcium et de toute automédication en vitamine D / calcium, arrêt du tabac et éviction des polluants ; bilan cardiaque préalable obligatoire avant toute reprise sportive (dépistage d'une atteinte myocardique asymptomatique) et dépistage de la tuberculose avant anti-TNFα ; vigilance post-partum (la grossesse n'est pas contre-indiquée mais expose à un rebond en post-partum)."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: respiratoires
+    title_fr: "Signes respiratoires (80 à 90 % des patients)"
+    text_fr: "Essoufflement à l'effort (échelle mMRC) ou au repos, toux sèche persistante, douleurs thoraciques, crachats sanglants (hémoptysie)."
+  - id: cardiaques
+    title_fr: "Signes cardiaques d'alerte (prioritaire — risque de mort subite)"
+    text_fr: "Palpitations inhabituelles, sensations de battements cardiaques irréguliers ou très lents, vertiges, lipothymies ou syncopes, essoufflement brutal ou gonflement des jambes (insuffisance cardiaque)."
+  - id: yeux
+    title_fr: "Yeux"
+    text_fr: "Œil rouge, douleur oculaire, photophobie, baisse de la vue ou vision floue (uvéite antérieure / postérieure), sécheresse oculaire."
+  - id: neuro-endocrinien
+    title_fr: "Neurologique / Endocrinien"
+    text_fr: "Asymétrie du visage (paralysie faciale), maux de tête persistants, troubles visuels / de l'équilibre, engourdissements des membres, soif intense avec urines très abondantes (syndrome polyuro-polydipsique = diabète insipide)."
+  - id: peau-articulations-general
+    title_fr: "Peau / Articulations / Général"
+    text_fr: "Nouveaux nodules cutanés violacés / brunâtres (visage, nez, oreilles, cicatrices), boules rouges douloureuses sur les jambes (érythème noueux), douleurs articulaires, gonflement des joues (parotides) ou ganglions, fatigue intense (score FAS), fièvre ou amaigrissement."
+  - id: hypercalcemie
+    title_fr: "Signes cliniques d'hypercalcémie"
+    text_fr: "Nausées / vomissements, constipation inhabituelle, soif intense, douleurs lombaires (colique néphrétique / lithiase), fatigue brutale ou confusion."
+  - id: biologie
+    title_fr: "Biologie et examens saisis par le patient"
+    text_fr: "Bilan phosphocalcique et rénal : calcémie, calciurie des 24 h, créatininémie et DFG. Bilan d'activité et tolérance : NFS (lymphopénie fréquente, surveillance sous IS), bilan hépatique (cholestase / transaminases), ECA (enzyme de conversion de l'angiotensine, utile pour suivre l'évolution sous traitement), glycémie (si corticoïdes). Examens spécialisés saisis : compte-rendu d'EFR (CVF, VEMS/CV, DLCO ; un syndrome obstructif est péjoratif), ECG / Holter-ECG, radiographie thoracique / TDM-HR, examen ophtalmologique."
+  - id: observance-hygiene
+    title_fr: "Observance et règles hygiéno-diététiques"
+    text_fr: "Prise régulière des corticoïdes / immunosuppresseurs (alerte rechute à l'arrêt brutal), respect de la photoprotection et de l'éviction calcium / vitamine D, arrêt du tabac."
+
+# Section 3 : le moteur de calcul repose sur trois outils complémentaires.
+scores:
+  - id: fas
+    name_fr: "FAS (Fatigue Assessment Scale)"
+    data_fr: "10 questions simples (cotées de 1 à 5) évaluant la fatigue physique et mentale."
+    thresholds_fr: "Score de 10 à 50 (supérieur ou égal à 22 : fatigue significative ; supérieur ou égal à 35 : fatigue sévère ; variation supérieure ou égale à 4 points = changement cliniquement pertinent)."
+    role_fr: "Score de référence mondial 100 % patient dans la sarcoïdose (recommandé par l'ERS), la fatigue étant souvent le symptôme le plus invalidant."
+  - id: ksq-eva-organes
+    name_fr: "KSQ simplifié / EVA Organes (King's Sarcoidosis Questionnaire + mMRC)"
+    data_fr: "EVA Globale (0–10), EVA Dyspnée / échelle mMRC (0–4), EVA Toux et impact oculaire / cutané."
+    thresholds_fr: "Suivi longitudinal de la variation par rapport au score de base du patient."
+    role_fr: "Outil de télésuivi rapide entre deux visites, fortement corrélé à la qualité de vie et aux poussées symptomatiques."
+  - id: suivi-fonctionnel
+    name_fr: "Suivi fonctionnel respiratoire & biologique"
+    data_fr: "Évolution de la CVF, du rapport VEMS/CV, de la DLCO, de la calcémie / calciurie et de l'ECA."
+    thresholds_fr: "Baisse de la CVF supérieure ou égale à 10 % ou de la DLCO supérieure ou égale à 15 % = progression respiratoire."
+    role_fr: "Tableau de bord médecin permettant d'objectiver une aggravation silencieuse vers la fibrose (type IV)."
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: examens-invasifs
+    title_fr: "Examens invasifs et imagerie spécialisée"
+    text_fr: "Fibroscopie bronchique avec biopsies bronchiques / transbronchiques et lavage broncho-alvéolaire (LBA), médiastinoscopie, biopsie cutanée / BGSA / ganglionnaire, IRM cardiaque, PET-scanner, scintigraphie au Gallium 67 et test de Kveim (abandonné)."
+  - id: differentiels-histologie
+    title_fr: "Diagnostics différentiels et histologie"
+    text_fr: "Discussion anatomopathologique du granulome sans nécrose caséeuse (tuberculose, lymphomes, bérylliose, maladie de Crohn)."
+  - id: theorique
+    title_fr: "Contenu purement théorique"
+    text_fr: "Immunopathogénie détaillée (alvéolite à LT CD4+, cytokines IL-2 / MCP-1, 1-alpha-hydroxylase macrophagique)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-sarcoidosis.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: sarco-cardiaque, status: detected, any: [{ question: sarco-rf-coeur, equals: true }] }
+  - { situation: sarco-ophtalmo-neuro, status: detected, any: [{ question: sarco-rf-oeil, equals: true }] }
+  - { situation: sarco-ophtalmo-neuro, status: to-check, any: [{ question: sarco-rf-neuro, equals: true }] }
+  - { situation: sarco-hypercalcemie-aigue, status: to-check, any: [{ question: sarco-rf-calcium-rein-poumon, equals: true }] }
+  - { situation: sarco-respiratoire-infectieuse, status: to-check, any: [{ question: sarco-rf-calcium-rein-poumon, equals: true }, { question: sarco-fievre, equals: true }] }
+  - { situation: sarco-tuberculose, status: to-check, any: [{ question: sarco-fievre, equals: true }, { question: sarco-respiratoire, equals: true }] }
+  - { situation: sarco-nouvelle-localisation, status: to-check, any: [{ question: sarco-rf-neuro, equals: true }, { question: sarco-respiratoire, equals: true }, { question: sarco-peau-ganglions, equals: true }] }
+  - { situation: sarco-arret-cortico, status: to-check, any: [{ question: sarco-doses, equals: false }] }
+  - { situation: sarco-soleil-calcium, status: detected, any: [{ question: sarco-soleil-calcium, equals: false }] }

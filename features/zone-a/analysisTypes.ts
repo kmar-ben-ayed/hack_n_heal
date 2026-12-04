@@ -19,10 +19,40 @@ export interface AnalysisItem {
   suggestions: { id: string; text_fr: string }[];
 }
 
+/**
+ * A score of the guide (section 3) computed from the weekly answers and the lab results, when every input the
+ * guide names is collected. Otherwise `computable` is false and `missing` lists what is not collected or not
+ * answered: a missing input is never counted as 0.
+ */
+export interface GuideScore {
+  id: string;
+  name_fr: string;
+  /** How the guide reads it, as written in the guide. */
+  thresholds_fr: string;
+  computable: boolean;
+  value: number | null;
+  band: string | null;
+  /** Same score on the weekly questionnaire before, when computable. */
+  previous: number | null;
+  /** Variation the guide calls relevant. */
+  relevantChange: number | null;
+  /** Each input of the formula with the value used (null when missing). */
+  inputs: { label_fr: string; value: string | null }[];
+  missing: string[];
+  /** Date of the weekly questionnaire it comes from. */
+  date: string | null;
+}
+
 export interface AnalysisReport {
-  /** False when there is no monitoring guide for the patient's diseases yet. */
+  /** False when there is no monitoring guide with rules for the patient's diseases yet. */
   supported: boolean;
   reference: { id: string; source: string } | null;
+  /** The guide's level meanings (and RA's DAS28 bands), as written in the clinical reference file (null without a guide). */
+  guide: {
+    /** RA only. */
+    das28Bands: { remission_below: number; low_max: number; moderate_max: number } | null;
+    levels: Record<AnalysisItem["level"], string>;
+  } | null;
   since: string;
   scores: {
     rapid3: { score: number; previous: number | null; band: string } | null;
@@ -47,7 +77,14 @@ export interface AnalysisReport {
     joints: { date: string; source: "ra-weekly" | "ra-flare"; tender: string[]; swollen: string[] } | null;
     /** Simplified HAQ (quarterly); due = more than 3 months old. */
     haq: { score: number; date: string; previous: number | null; due: boolean } | null;
+    /** Scores of a guide with a `compute` block, or listed as not computable (all guides but RA's). */
+    guide: GuideScore[];
   };
+  /** The weekly questionnaire the analysis reads (all guides but RA's): its title and last date. */
+  weekly: { title_fr: string; date: string | null } | null;
+  /** The guide this report uses, and every guide of the patient's diseases the doctor can switch to. */
+  profile: string | null;
+  guides: { profile: string; title_fr: string }[];
   facts: Record<string, string>;
   items: AnalysisItem[];
   model: string | null;

@@ -107,7 +107,7 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
       {context === "after-meal" && (
         <>
           {label("a.glucose.delay")}
-          <View style={row}>{DELAYS.map((m) => chip(`d${m}`, `${m} min`, delay === m, () => setDelay(m)))}</View>
+          <View style={row}>{DELAYS.map((m) => chip(`d${m}`, `${m} ${ta(locale, "a.unit.min")}`, delay === m, () => setDelay(m)))}</View>
         </>
       )}
       {(context === "after-meal" || context === "before-meal") && (

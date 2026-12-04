@@ -1,0 +1,19 @@
+id: zone-c-meal-day-01
+source: "EXEMPLE fictif, à vérifier par l'équipe médicale. Valeurs : foods.yaml et dishes.yaml (Ciqual 2020)"
+status: draft
+reviewed_by: null
+description: "One fictitious day of meals: bread, lablabi from the family plate, a soup typed as free text, salt added at the table. Shows how totals become ranges and when they are incomplete. Not medical guidance."
+meals:
+  - { eatenAt: "2026-12-02T07:00:00.000Z", slot: breakfast, items: [{ foodId: bread-baguette, measure: piece, count: 2 }], sharedPlate: false, saltAddedAtTable: false }
+  - { eatenAt: "2026-12-02T12:00:00.000Z", slot: lunch, items: [{ foodId: lablabi, measure: bowl, count: 1 }], sharedPlate: true, saltAddedAtTable: false }
+  - { eatenAt: "2026-12-02T19:00:00.000Z", slot: dinner, items: [{ freeText: "soupe" }], sharedPlate: false, saltAddedAtTable: true }
+expected:
+  mealsLogged: 3
+  # The soup is not in the table: it is counted as unknown, never as zero, so every total is "incomplete".
+  unknownItems: 1
+  incomplete: [kcal, carbs, protein, fat, fibre, sugars, salt]
+  # Grams, rounded to 0.1. The lablabi range is wider (dish 35 % + family plate 15 %).
+  carbs: { low: 89.5, high: 198.5 }
+  salt: { low: 1.9, high: 4.1 }
+  saltSources: { bread: 3, harissa: 1 }
+  saltAddedAtTable: 1

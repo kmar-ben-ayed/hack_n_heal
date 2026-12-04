@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import type { DiseaseProfile, ModuleId, PatientWithModules } from "@hk/contracts";
 import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
@@ -22,6 +22,9 @@ import {
   type ZoneAlert,
   QuestionnaireResponse,
   TemplateId,
+  StaticTemplateId,
+  isWeeklyTemplate,
+  type QuestionnaireTemplate,
   type ResponseItem,
 } from "../contracts.js";
 import { createNemotronSummarizer, summarizeEntries, type Summarizer, type SummaryPatient } from "./aiSummary.js";
@@ -36,13 +39,16 @@ import { CRISIS_RULE, crisisCandidate, crisisInTexts } from "../safety/crisis.js
 import { GLUCOSE_ENTRY_TYPE, GLUCOSE_MODULE, GlucoseReadingInput, type GlucoseReading } from "../glucose.js";
 import { glucoseFacts } from "./glucoseSummary.js";
 import { computeProgress, progressReport, renderProgress, type ProgressReport } from "./progress.js";
-import { analyze, buildFacts, type AnalysisReport } from "./analysis.js";
+import { analysisGuide, analyze, buildFacts, type AnalysisReport } from "./analysis.js";
+import { weeklyQuestionnaires } from "./weekly.js";
+import { computeScore, detectWeekly, WEEKLY_RED_FLAG_RULE, weeklyRedFlagValue } from "./weeklyRules.js";
+import { looksLike, PhotoInput, PhotoParams, PHOTO_MAX_BYTES, PHOTO_UNSENT_DAYS } from "../photos.js";
 import { AI_CALLS_PER_PATIENT_PER_HOUR, aiEnabled, HourlyLimit, signingKey, signQuestion, verifyQuestion } from "./privacy.js";
 import { flareCard, flareExcerpt, jointEntries, RA_FLARE_RULE, RA_RED_FLAG_RULE, RED_FLAG_LABELS, redFlagLevel, redFlagsYes } from "./raRules.js";
 import { describeReadingFr } from "../glucose.js";
-import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS } from "../thresholds.js";
+import { describeRuleFr, ThresholdInput, ThresholdMetric, THRESHOLD_METRICS, type MetricInfo } from "../thresholds.js";
 import { alertCandidates } from "./summary.js";
-import { accessLog, alerts, doctorQuestions, patientVisits, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
+import { accessLog, alerts, doctorQuestions, patientVisits, photos, questionAnswers, raSetup, responseSummaries, thresholdRules } from "./schema.js";
 import { LAB_ENTRY_TYPE, LAB_MODULE, LabResultInput, RaSetup, type LabResult } from "../ra.js";
 import { scanLabReport, ScanInput, SCAN_MAX_BYTES } from "./labScan.js";
 
@@ -60,7 +66,7 @@ export const QUESTION_MODULE: ModuleId = "a.doctor-question";
 export const SIDE_EFFECTS_MODULE: ModuleId = "a.side-effect-questions";
 
 /** Which module the doctor must switch on for each questionnaire. */
-export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
+export const TEMPLATE_MODULE: Record<StaticTemplateId, ModuleId> = {
   "daily-checkin": "a.daily-checkin",
   "symptom-report": "a.symptom-form",
   // From the med student's RA guide; offered with the daily check-in, to RA patients only.
@@ -70,9 +76,10 @@ export const TEMPLATE_MODULE: Record<TemplateId, ModuleId> = {
 };
 
 /** Questionnaires reserved to some diseases (declared by the doctor). */
-export const TEMPLATE_PROFILE: Partial<Record<TemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis", "ra-haq": "rheumatoid-arthritis", "ra-flare": "rheumatoid-arthritis" };
-const offered = (ctx: PatientWithModules, id: TemplateId) =>
-  ctx.enabledModules.includes(TEMPLATE_MODULE[id]) && (!TEMPLATE_PROFILE[id] || ctx.patient.profiles.includes(TEMPLATE_PROFILE[id]!));
+export const TEMPLATE_PROFILE: Partial<Record<StaticTemplateId, DiseaseProfile>> = { "ra-weekly": "rheumatoid-arthritis", "ra-haq": "rheumatoid-arthritis", "ra-flare": "rheumatoid-arthritis" };
+
+/** Photos: raw bytes after the phone's compression; the base64 body stays under the API's 1 MB limit. */
+export const PHOTOS_PER_PATIENT_PER_HOUR = 30;
 
 export interface ZoneARouterOptions {
   content?: ClinicalContent;
@@ -135,6 +142,22 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
   const historyCache = new TtlCache<HistoryItem[]>(500, 10 * 60_000);
   const now = opts.now ?? (() => new Date());
   const passageIds = new Set(content.passages.map((p) => p.id));
+  // Weekly questionnaires from data/clinical/scales (a `weekly` block): no code per disease.
+  const weekly = weeklyQuestionnaires(content);
+  const weeklyById = new Map(weekly.map((w) => [w.id as string, w]));
+  const templateOf = (id: TemplateId): QuestionnaireTemplate | undefined => (isWeeklyTemplate(id) ? weeklyById.get(id)?.template : TEMPLATES[id]);
+  const moduleOf = (id: TemplateId): ModuleId | undefined => (isWeeklyTemplate(id) ? weeklyById.get(id)?.module : TEMPLATE_MODULE[id]);
+  const profileOf = (id: TemplateId): DiseaseProfile | undefined => (isWeeklyTemplate(id) ? weeklyById.get(id)?.profile : TEMPLATE_PROFILE[id]);
+  const allTemplateIds = (): TemplateId[] => [...StaticTemplateId.options, ...weekly.map((w) => w.id)];
+  const offered = (ctx: PatientWithModules, id: TemplateId) => {
+    const module = moduleOf(id);
+    const profile = profileOf(id);
+    return !!templateOf(id) && !!module && ctx.enabledModules.includes(module) && (!profile || ctx.patient.profiles.includes(profile));
+  };
+  const photoLimit = new HourlyLimit(PHOTOS_PER_PATIENT_PER_HOUR);
+  /** Any metric a threshold can be set on: the code list, plus the weekly questionnaires' scales from data. */
+  const weeklyMetrics = new Map(weekly.flatMap((w) => w.metrics.map((m) => [m.id, m] as const)));
+  const metricInfo = (id: string): Omit<MetricInfo, "id"> | undefined => (ThresholdMetric.safeParse(id).success ? THRESHOLD_METRICS[id as ThresholdMetric] : weeklyMetrics.get(id));
   const exampleIds = new Set(content.examples.map((e) => e.id));
 
   return (s: ZoneServices) => async (app) => {
@@ -435,14 +458,14 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     /** The calling patient, if this questionnaire is switched on for them. */
     async function patientFor(req: FastifyRequest, reply: FastifyReply, templateId: TemplateId): Promise<PatientWithModules | null> {
       const ctx = await s.currentPatient(req);
-      if (!ctx) return (reply.code(404).send({ error: "not-found" }), null);
+      if (!ctx || !templateOf(templateId)) return (reply.code(404).send({ error: "not-found" }), null);
       if (!offered(ctx, templateId)) return (reply.code(403).send({ error: "module-disabled" }), null);
       return ctx;
     }
 
     /** Checks that what the phone sends matches what the server would have shown. */
     function verify(items: readonly ResponseItem[], templateId: TemplateId, dqs: readonly DoctorQuestion[]): string | null {
-      const t = TEMPLATES[templateId];
+      const t = templateOf(templateId)!;
       const fixed = new Map([...t.staticQuestions, ...t.closingQuestions].map((q) => [q.id, q]));
       for (const { question: q } of items) {
         if (q.origin === "static") {
@@ -465,9 +488,16 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     /** Questionnaires this patient can fill in. */
     app.get("/questionnaires", patientOnly, async (req) => {
       const ctx = (await s.currentPatient(req))!;
-      return TemplateId.options
-        .filter((id) => offered(ctx, id))
-        .map((id) => ({ id, version: TEMPLATES[id].version }));
+      const ids = allTemplateIds().filter((id) => offered(ctx, id));
+      const mine = ids.some(isWeeklyTemplate) ? await history(ctx.patient.id) : [];
+      return ids.map((id) => {
+        const w = isWeeklyTemplate(id) ? weeklyById.get(id) : undefined;
+        if (!w) return { id, version: templateOf(id)!.version, module: moduleOf(id)! };
+        // Due when never filled in, or the last one is older than the data file's interval.
+        const last = mine.filter((h) => h.response.templateId === id).map((h) => h.submittedAt).sort().at(-1) ?? null;
+        const due = !last || now().getTime() - Date.parse(last) > w.everyDays * 86_400_000;
+        return { id, version: w.template.version, module: w.module, weekly: true, title: w.title, lastSubmittedAt: last, due };
+      });
     });
 
     app.post("/questionnaires/:templateId/next", patientOnly, async (req, reply) => {
@@ -483,7 +513,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         { content, banned, generator: allowAi ? generator : undefined, translator },
         {
           patient: { profiles: patient.profiles, ageBand: patient.ageBand, sex: patient.sex, locale: patient.locale },
-          template: TEMPLATES[templateId],
+          template: templateOf(templateId)!,
           // Catalogue side-effect questions are asked only while their module is on.
           doctorQuestions: (await questionsOf(patient.id)).filter((d) => !d.catalogId || ctx.enabledModules.includes(SIDE_EFFECTS_MODULE)),
           items: body.items,
@@ -500,12 +530,12 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const response = QuestionnaireResponse.parse({ ...(req.body as object), templateId });
       const ctx = await patientFor(req, reply, templateId);
       if (!ctx) return;
-      if (response.templateVersion !== TEMPLATES[templateId].version) return reply.code(409).send({ error: "template-changed" });
+      if (response.templateVersion !== templateOf(templateId)!.version) return reply.code(409).send({ error: "template-changed" });
       // Idempotent: a phone resending after a lost connection gets the stored entry back.
       const already = (await history(ctx.patient.id)).find((h) => h.response.sessionId === response.sessionId);
       if (already) return reply.code(200).send({ entryId: already.entryId, submittedAt: already.submittedAt, duplicate: true });
       const dqs = await questionsOf(ctx.patient.id);
-      const problem = verify(response.items, templateId, dqs);
+      const problem = verify(response.items, templateId, dqs) ?? (await foreignPhoto(ctx.patient.id, response.items));
       if (problem) return reply.code(400).send({ error: "invalid-response", detail: problem });
 
       const entry = await s.journal.append(
@@ -526,10 +556,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const stored = { entryId: entry.id, submittedAt: entry.submittedAt, response };
       const found = alertCandidates(ctx.patient.id, stored, rules).map((candidate) => {
         const rule = rules.find((r) => r.id === candidate.ruleId)!;
-        const metric = candidate.observation.metric as ThresholdMetric;
-        const label = THRESHOLD_METRICS[metric]?.label ?? metric;
-        const value = candidate.observation.value === null ? "sans réponse" : `${candidate.observation.value}${THRESHOLD_METRICS[metric]?.unit ?? ""}`;
-        return { candidate, rule, excerpt: `${label} : ${value} (seuil fixé : ${describeRuleFr(metric, rule.bands)})` };
+        const info = metricInfo(candidate.observation.metric) ?? { label: candidate.observation.metric, unit: "" };
+        const value = candidate.observation.value === null ? "sans réponse" : `${candidate.observation.value}${info.unit}`;
+        return { candidate, rule, excerpt: `${info.label} : ${value} (seuil fixé : ${describeRuleFr(info, rule.bands)})` };
       });
       // RA weekly: the red-flag checklist of the med student's guide, levelled by core/safety.
       if (templateId === "ra-weekly" || templateId === "ra-flare") {
@@ -541,10 +570,68 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
             excerpt: `${templateId === "ra-flare" ? "Douleurs augmentées (PR)" : "Questionnaire PR"}, signaux d'alerte : ${redFlagsYes(stored).map((id) => RED_FLAG_LABELS[id]).join(" ; ")}`,
           });
       }
+      // Weekly questionnaires from data: the guide's weekly_rules, levelled by core/safety.
+      const w = isWeeklyTemplate(templateId) ? weeklyById.get(templateId) : undefined;
+      const wref = w && (content.references ?? []).find((r) => r.profile === w.profile);
+      if (w && wref) {
+        const labs = await labResults(ctx.patient.id);
+        const scores = wref.scores.map((sc) => computeScore(sc, stored, labs));
+        const red = weeklyRedFlagValue(wref, detectWeekly(wref, stored, scores, labs, stored.submittedAt));
+        if (red.value > 0)
+          found.push({
+            rule: WEEKLY_RED_FLAG_RULE,
+            candidate: { zone: "zone-a", patientId: ctx.patient.id, ruleId: WEEKLY_RED_FLAG_RULE.id, observation: { metric: WEEKLY_RED_FLAG_RULE.metric, value: red.value }, sourceEntryIds: [entry.id] } as AlertCandidate,
+            excerpt: `${w.titleDoctorFr}, selon le cahier : ${red.situations.join(" ; ")}`,
+          });
+      }
       const safety = maxSafety(crisisSafety, await raiseThresholdAlerts(ctx.patient.id, entry.id, entry.submittedAt, found));
       if (templateId === "ra-weekly" || templateId === "ra-flare") await raiseFlareAlert(ctx.patient.id);
       if (askedOnce.length) live.publish(ctx.patient.id, { type: "questions", data: { templateId } });
       return reply.code(201).send({ entryId: entry.id, submittedAt: entry.submittedAt, ...(safety ? { safety } : {}) });
+    });
+
+    // ---------------------------------------------------------------- photos (answer type "photo")
+
+    /** A photo answer must be one of this patient's own photos. */
+    async function foreignPhoto(patientId: string, items: readonly ResponseItem[]): Promise<string | null> {
+      const ids = items.flatMap((i) => (i.question.answer.type === "photo" && typeof i.value === "string" ? [i.value] : []));
+      if (!ids.length) return null;
+      const mine = await s.db.select({ id: photos.id }).from(photos).where(and(eq(photos.patientId, patientId), inArray(photos.id, ids)));
+      return mine.length === new Set(ids).size ? null : "unknown photo";
+    }
+
+    /** Deletes this patient's photos that no sent questionnaire uses, once older than PHOTO_UNSENT_DAYS. */
+    async function purgeUnsentPhotos(patientId: string): Promise<number> {
+      const before = new Date(now().getTime() - PHOTO_UNSENT_DAYS * 86_400_000);
+      const old = await s.db.select({ id: photos.id }).from(photos).where(and(eq(photos.patientId, patientId), lt(photos.createdAt, before)));
+      if (!old.length) return 0;
+      const used = new Set((await history(patientId)).flatMap((h) => h.response.items.flatMap((i) => (i.question.answer.type === "photo" && typeof i.value === "string" ? [i.value] : []))));
+      const unused = old.map((r) => r.id).filter((id) => !used.has(id));
+      if (unused.length) await s.db.delete(photos).where(and(eq(photos.patientId, patientId), inArray(photos.id, unused)));
+      return unused.length;
+    }
+
+    /** The patient sends a photo (already compressed on the phone); the answer then holds its id. */
+    app.post("/photos", patientOnly, async (req, reply) => {
+      const ctx = await s.currentPatient(req);
+      if (!ctx) return reply.code(404).send({ error: "not-found" });
+      const input = PhotoInput.parse(req.body);
+      const bytes = Buffer.from(input.dataBase64, "base64");
+      if (!bytes.length || bytes.length > PHOTO_MAX_BYTES) return reply.code(413).send({ error: "too-large" });
+      if (!looksLike(bytes, input.mime)) return reply.code(400).send({ error: "invalid-request", detail: "not an image of this type" });
+      if (!photoLimit.take(ctx.patient.id)) return reply.code(429).send({ error: "too-many-photos" });
+      await purgeUnsentPhotos(ctx.patient.id);
+      const id = globalThis.crypto.randomUUID();
+      await s.db.insert(photos).values({ id, patientId: ctx.patient.id, mime: input.mime, dataBase64: bytes.toString("base64"), bytes: bytes.length, createdAt: now() });
+      return reply.code(201).send({ id });
+    });
+
+    /** The patient sees their own photo again (review before sending, history). */
+    app.get("/photos/:photoId", patientOnly, async (req, reply) => {
+      const ctx = await s.currentPatient(req);
+      const { photoId } = PhotoParams.parse(req.params);
+      const [row] = ctx ? await s.db.select().from(photos).where(and(eq(photos.id, photoId), eq(photos.patientId, ctx.patient.id))) : [];
+      return row ? { mime: row.mime, dataBase64: row.dataBase64 } : reply.code(404).send({ error: "not-found" });
     });
 
     /** Live updates for the calling patient (server-sent events). */
@@ -712,11 +799,12 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
 
     /** Sets (or removes, with no band) the threshold rule for one metric. */
     app.put("/patients/:patientId/thresholds/:metric", doctorOnly, async (req, reply) => {
-      const { patientId, metric } = PatientParams.extend({ metric: ThresholdMetric }).parse(req.params);
+      const { patientId, metric } = PatientParams.extend({ metric: z.string().max(120) }).parse(req.params);
       const input = ThresholdInput.parse(req.body);
+      const range = metricInfo(metric);
+      if (!range) return reply.code(400).send({ error: "invalid-request", detail: "unknown metric" });
       const p = await s.patientForCurrentDoctor(req, patientId);
       if (!p) return reply.code(404).send({ error: "not-found" });
-      const range = THRESHOLD_METRICS[metric];
       for (const b of [input.above, input.below]) if (b && (b.value < range.min || b.value > range.max)) return reply.code(400).send({ error: "invalid-request", detail: `value out of ${range.min}-${range.max}` });
       const id = `${p.patient.id}:${metric}`;
       const bands = [
@@ -804,6 +892,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       if (!p) return reply.code(404).send({ error: "not-found" });
+      const { guide } = z.object({ guide: z.string().max(40).optional() }).parse(req.query);
       const pid = p.patient.id;
       const until = now().toISOString();
       const since = (await lastVisit(pid)) ?? new Date(now().getTime() - DEFAULT_OVERVIEW_DAYS * 86_400_000).toISOString();
@@ -816,8 +905,9 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         questions: await patientQuestions(pid),
         alerts: alertRows.map((a) => ({ level: a.level, createdAt: a.createdAt.toISOString(), acknowledgedAt: a.acknowledgedAt?.toISOString() ?? null })),
         ra: { setup: await raSetupOf(pid), labs: await labResults(pid), reference: raRef },
+        ...((g) => (g?.weekly ? { weekly: g.weekly } : {}))(analysisGuide(p.patient.profiles, content.references ?? [], weekly, guide)),
       };
-      const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, model: summarizer?.model ?? null });
+      const key = hashKey({ facts: [...buildFacts(input).facts], since, profiles: p.patient.profiles, guide: guide ?? null, model: summarizer?.model ?? null });
       const hit = analysisCache.get(key);
       if (hit) return hit;
       let running = analysisInflight.get(key);
@@ -850,6 +940,25 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       await s.db.insert(patientVisits).values(values).onConflictDoUpdate({ target: patientVisits.patientId, set: { lastVisitAt: values.lastVisitAt, updatedAt: values.updatedAt } });
       live.publish(p.patient.id, { type: "visit", data: {} });
       return { lastVisitAt: values.lastVisitAt.toISOString() };
+    });
+
+    /** The doctor views a photo the patient sent with a questionnaire. Each view is written to the access log. */
+    app.get("/patients/:patientId/photos/:photoId", doctorOnly, async (req, reply) => {
+      const { patientId, photoId } = PatientParams.extend({ photoId: PhotoParams.shape.photoId }).parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      const [row] = await s.db.select().from(photos).where(and(eq(photos.id, photoId), eq(photos.patientId, p.patient.id)));
+      if (!row) return reply.code(404).send({ error: "not-found" });
+      await s.db.insert(accessLog).values({ id: globalThis.crypto.randomUUID(), patientId: p.patient.id, doctorId: req.session!.subjectId, what: "photos jointes", at: now() });
+      return { mime: row.mime, dataBase64: row.dataBase64 };
+    });
+
+    /** The weekly questionnaires (from data) this patient is offered, for the doctor's pages. */
+    app.get("/patients/:patientId/weekly", doctorOnly, async (req, reply) => {
+      const { patientId } = PatientParams.parse(req.params);
+      const p = await s.patientForCurrentDoctor(req, patientId);
+      if (!p) return reply.code(404).send({ error: "not-found" });
+      return weekly.filter((w) => offered(p, w.id)).map((w) => ({ id: w.id, title_fr: w.titleDoctorFr, profile: w.profile, metrics: w.metrics }));
     });
 
     /** Live updates for one of the doctor's patients (server-sent events). */

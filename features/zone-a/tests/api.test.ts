@@ -43,7 +43,7 @@ async function setup(modules: ModuleId[] = ["a.symptom-form", "a.daily-checkin"]
 }
 
 const answerFor = (q: Question): ResponseItem["value"] =>
-  ({ scale: 4, "yes-no": true, duration: 90, text: "Rien de plus.", "body-area": ["pieds"], single: null, multi: null, number: null })[q.answer.type] ?? null;
+  ({ scale: 4, "yes-no": true, duration: 90, text: "Rien de plus.", "body-area": ["pieds"], single: null, multi: null, number: null, photo: null })[q.answer.type] ?? null;
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
@@ -63,7 +63,7 @@ async function fillIn(app: App, auth: string, templateId: string) {
 describe("zone A API", () => {
   it("only offers the questionnaires the doctor switched on", async () => {
     const { app, patient } = await setup(["a.daily-checkin"]);
-    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toEqual([{ id: "daily-checkin", version: 1 }]);
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toEqual([{ id: "daily-checkin", version: 1, module: "a.daily-checkin" }]);
     const r = await app.inject({ method: "POST", url: "/zone-a/questionnaires/symptom-report/next", headers: { authorization: patient }, payload: { sessionId: crypto.randomUUID(), items: [] } });
     expect(r.statusCode).toBe(403);
   });
@@ -503,7 +503,7 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
     const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
     const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
-    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toEqual([{ id: "daily-checkin", version: 1 }]);
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toEqual([{ id: "daily-checkin", version: 1, module: "a.daily-checkin" }]);
     const refused = await app.inject({ method: "POST", url: "/zone-a/questionnaires/ra-weekly/next", headers: { authorization: patient }, payload: { sessionId: crypto.randomUUID(), items: [] } });
     expect(refused.statusCode).toBe(403);
     expect((await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json()).toMatchObject({ supported: false });
@@ -511,7 +511,7 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     const { patients } = await import("@hk/db");
     const { eq } = await import("drizzle-orm");
     await t.db.update(patients).set({ profiles: ["rheumatoid-arthritis"] }).where(eq(patients.id, patientId));
-    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-weekly", version: 2 });
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-weekly", version: 2, module: "a.daily-checkin" });
 
     const r = await fillIn(app, patient, "ra-weekly");
     const set = (qid: string, v: unknown) => (r.items.find((i) => i.question.id === qid)!.value = v as never);
@@ -556,7 +556,7 @@ describe("zone A RA weekly questionnaire and analysis", () => {
     expect(after.facts["lab.anomalies"]).toMatch(/Globules blancs 3,1/);
 
     // « Mes douleurs ont augmenté » (DAS28 module PDF): a hot single joint calls 190; the flare's DAS28 is the latest.
-    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-flare", version: 1 });
+    expect((await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json()).toContainEqual({ id: "ra-flare", version: 1, module: "a.daily-checkin" });
     const fl = await fillIn(app, patient, "ra-flare");
     expect(fl.items.map((i) => i.question.id)).toEqual(["ra-nuit-2e-partie", "ra-raideur-minutes", "ra-rf-fievre", "ra-rf-frissons", "ra-rf-monoarthrite", "ra-rf-toux", "ra-nad", "ra-nag", "ra-eva", "ra-note"]);
     const setF = (qid: string, v: unknown) => (fl.items.find((i) => i.question.id === qid)!.value = v as never);
@@ -612,5 +612,97 @@ describe("zone A security and privacy", () => {
     expect(log[0]!.what).toBe("réponses aux questionnaires, alertes");
     expect((await read("access-log")).json()).toHaveLength(1);
     expect((await read("access-log", other)).statusCode).toBe(404);
+  });
+});
+
+describe("zone A weekly questionnaires from data and photo answers", () => {
+  it("offers the guide's weekly questionnaire, raises its red flags, and keeps photos between the patient and the doctor", async () => {
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, patientId, ["a.daily-checkin"]);
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: null, translator: null, summarizer: null })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const patient = `Bearer ${(await createSession(t.db, "patient", patientId)).token}`;
+    const doctor = `Bearer ${(await createSession(t.db, "doctor", doctorId)).token}`;
+    const next = (items: ResponseItem[]) =>
+      app.inject({ method: "POST", url: "/zone-a/questionnaires/weekly-behcet/next", headers: { authorization: patient }, payload: { sessionId: crypto.randomUUID(), items } });
+    // Fixture patient 1 has type 2 diabetes: no Behçet questionnaire, and an unknown weekly id is not found.
+    expect((await next([])).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url: "/zone-a/questionnaires/weekly-nothing/next", headers: { authorization: patient }, payload: { sessionId: crypto.randomUUID(), items: [] } })).statusCode).toBe(404);
+
+    const { patients } = await import("@hk/db");
+    const { eq } = await import("drizzle-orm");
+    await t.db.update(patients).set({ profiles: ["behcet"] }).where(eq(patients.id, patientId));
+    const offered = (await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json();
+    expect(offered).toContainEqual(expect.objectContaining({ id: "weekly-behcet", version: 1, module: "a.daily-checkin", weekly: true, due: true, lastSubmittedAt: null }));
+    const doctorList = (await app.inject({ url: `/zone-a/patients/${patientId}/weekly`, headers: { authorization: doctor } })).json();
+    expect(doctorList).toEqual([expect.objectContaining({ id: "weekly-behcet", title_fr: "Questionnaire hebdomadaire maladie de Behçet", profile: "behcet" })]);
+    // The doctor can set a threshold on a scale of this questionnaire (metric from the data), within its range.
+    const fatigue = "a.weekly-behcet.mb-eva-fatigue";
+    expect(doctorList[0].metrics).toContainEqual(expect.objectContaining({ id: fatigue, unit: "/10", min: 0, max: 10 }));
+    const putRule = (metric: string, body: object) => app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/thresholds/${metric}`, headers: { authorization: doctor }, payload: body });
+    expect((await putRule(fatigue, { above: { value: 12, level: 2 } })).statusCode).toBe(400);
+    expect((await putRule("a.weekly-behcet.unknown", { above: { value: 5, level: 2 } })).statusCode).toBe(400);
+    expect((await putRule(fatigue, { above: { value: 7, level: 2 } })).statusCode).toBe(200);
+
+    // An old photo no questionnaire uses is deleted at the next upload.
+    const { photos } = await import("../server/schema.js");
+    const stale = crypto.randomUUID();
+    await t.db.insert(photos).values({ id: stale, patientId, mime: "image/jpeg", dataBase64: "AA==", bytes: 1, createdAt: new Date(Date.now() - 8 * 86_400_000) });
+
+    // A photo: a real JPEG header is required, and only this patient's photos can be answers.
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]).toString("base64");
+    const upload = (body: object, auth = patient) => app.inject({ method: "POST", url: "/zone-a/photos", headers: { authorization: auth }, payload: body });
+    expect((await upload({ mime: "image/png", dataBase64: jpeg })).statusCode).toBe(400);
+    expect((await upload({ mime: "image/jpeg", dataBase64: jpeg }, doctor)).statusCode).toBe(401);
+    const photo = await upload({ mime: "image/jpeg", dataBase64: jpeg });
+    expect(photo.statusCode).toBe(201);
+    const photoId: string = photo.json().id;
+
+    // Play the questionnaire; "yes" to the eye and skin questions, a photo for the skin.
+    const answers: Record<string, unknown> = { "mb-eva-fatigue": 9, "mb-rf-oeil": true, "mb-aphtes-genitaux-peau": true, "mb-aphtes-buccaux": false, "mb-doses": true, "mb-photo": photoId };
+    const items: ResponseItem[] = [];
+    for (let i = 0; i < 30; i++) {
+      const r = (await next(items)).json<NextQuestionResponse>();
+      if (r.done) break;
+      const v = r.question.id in answers ? answers[r.question.id] : r.question.answer.type === "yes-no" ? false : answerFor(r.question);
+      items.push({ question: r.question, value: v as never, answeredAt: "2026-12-01T10:01:00.000Z" });
+    }
+    const asked = items.map((i) => i.question.id);
+    // Asked only after the answer they depend on: no aphtha count after "no aphthae", no "why" after "all doses taken".
+    expect(asked).not.toContain("mb-aphtes-nombre");
+    expect(asked).not.toContain("mb-motif");
+    expect(asked).toContain("mb-photo");
+    const body = { templateId: "weekly-behcet", templateVersion: 1, sessionId: crypto.randomUUID(), startedAt: new Date(Date.now() - 60_000).toISOString(), completedAt: new Date().toISOString(), items };
+
+    // Someone else's photo id is refused.
+    const forged = items.map((i) => (i.question.id === "mb-photo" ? { ...i, value: crypto.randomUUID() } : i));
+    expect((await app.inject({ method: "POST", url: "/zone-a/questionnaires/weekly-behcet/responses", headers: { authorization: patient }, payload: { ...body, items: forged } })).statusCode).toBe(400);
+
+    const sent = await app.inject({ method: "POST", url: "/zone-a/questionnaires/weekly-behcet/responses", headers: { authorization: patient }, payload: body });
+    expect(sent.statusCode).toBe(201);
+    // Eye red flag of the guide (red situation, criterion stated): core/safety sets level 3.
+    expect(sent.json()).toMatchObject({ safety: { level: 3 } });
+    const alertList = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
+    expect(alertList.some((a) => a.excerpt.includes("Questionnaire hebdomadaire maladie de Behçet"))).toBe(true);
+    // The doctor's own threshold on the weekly fatigue scale fired too.
+    expect(alertList.some((a) => a.excerpt.startsWith("Cette semaine, quelle a été votre fatigue") && a.excerpt.includes("9/10"))).toBe(true);
+    expect(await t.db.select().from(photos)).toHaveLength(1);
+    // Sent this week: no longer due.
+    const after = (await app.inject({ url: "/zone-a/questionnaires", headers: { authorization: patient } })).json();
+    expect(after).toContainEqual(expect.objectContaining({ id: "weekly-behcet", due: false }));
+
+    const analysis = (await app.inject({ url: `/zone-a/patients/${patientId}/analysis`, headers: { authorization: doctor } })).json();
+    expect(analysis.supported).toBe(true);
+    expect(analysis.weekly.title_fr).toBe("Questionnaire hebdomadaire maladie de Behçet");
+    expect(analysis.items[0]).toMatchObject({ situationId: "mb-poussee-oculaire", level: "rouge", status: "detected" });
+    expect(analysis.facts["wk.photos"]).toContain("1 photo");
+
+    // The doctor views the photo; the view is in the access log the patient reads.
+    const view = await app.inject({ url: `/zone-a/patients/${patientId}/photos/${photoId}`, headers: { authorization: doctor } });
+    expect(view.json()).toEqual({ mime: "image/jpeg", dataBase64: jpeg });
+    const log = (await app.inject({ url: "/zone-a/access-log", headers: { authorization: patient } })).json<{ what: string }[]>();
+    expect(log.map((v) => v.what).join(", ")).toContain("photos jointes");
+    expect((await app.inject({ url: `/zone-a/patients/${patientId}/photos/${photoId}`, headers: { authorization: `Bearer ${(await createSession(t.db, "doctor", otherDoctorId)).token}` } })).statusCode).toBe(404);
   });
 });

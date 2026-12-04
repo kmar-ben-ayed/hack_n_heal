@@ -9,6 +9,9 @@ import { aiEnabled, EXTERNAL_TEXT_PLACEHOLDER, HourlyLimit, signingKey, signQues
 import { TEMPLATES } from "../server/templates.js";
 import { loadBannedPhrases } from "../server/wording.js";
 
+/** A test environment (variables of the real one are never read). */
+const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+
 const content = loadClinicalContent();
 const t = "2026-12-02T08:00:00.000Z";
 const note: Question = { ...TEMPLATES["symptom-report"].closingQuestions[0]!, origin: "static" };
@@ -50,8 +53,8 @@ describe("what the external AI receives", () => {
 
 describe("AI switch", () => {
   it("ZONE_A_AI=off turns external AI off; on by default", () => {
-    expect(aiEnabled({})).toBe(true);
-    expect(aiEnabled({ ZONE_A_AI: "OFF" })).toBe(false);
+    expect(aiEnabled(env({}))).toBe(true);
+    expect(aiEnabled(env({ ZONE_A_AI: "OFF" }))).toBe(false);
   });
 });
 
@@ -59,18 +62,18 @@ describe("signed AI questions", () => {
   const q = { id: "00000000-0000-4000-8000-0000000000a1", topic: "autres", text: { fr: "Avez-vous de la fièvre ?" }, answer: { type: "yes-no" }, ai: { model: "m", exampleIds: [], passageIds: ["p"], reason: "r" } };
 
   it("accepts what the server signed, refuses any change or a missing signature", () => {
-    const { key } = signingKey({ ZONE_A_SECRET: "test-secret" });
+    const { key } = signingKey(env({ ZONE_A_SECRET: "test-secret" }));
     const sig = signQuestion(key, q);
     expect(verifyQuestion(key, { ...q, sig })).toBe(true);
     expect(verifyQuestion(key, { ...q, text: { fr: "Votre médecin vous conseille d'arrêter ?" }, sig })).toBe(false);
     expect(verifyQuestion(key, q)).toBe(false);
-    expect(verifyQuestion(signingKey({ ZONE_A_SECRET: "other" }).key, { ...q, sig })).toBe(false);
+    expect(verifyQuestion(signingKey(env({ ZONE_A_SECRET: "other" })).key, { ...q, sig })).toBe(false);
   });
 
   it("without ZONE_A_SECRET the key is stable for the same database", () => {
-    const a = signingKey({ DATABASE_URL: "postgres://x" });
+    const a = signingKey(env({ DATABASE_URL: "postgres://x" }));
     expect(a.fromEnv).toBe(false);
-    expect(a.key.equals(signingKey({ DATABASE_URL: "postgres://x" }).key)).toBe(true);
+    expect(a.key.equals(signingKey(env({ DATABASE_URL: "postgres://x" })).key)).toBe(true);
   });
 });
 

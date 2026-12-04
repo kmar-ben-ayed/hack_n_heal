@@ -1,0 +1,228 @@
+id: ref-behcet-surveillance
+source: "Cahier de surveillance — Maladie de Behçet (MB), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT & EULAR 2025). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7), PDF puis document Word."
+languages: [fr]
+profile: behcet
+note: >-
+  Contenu fourni par l'étudiant en médecine, encodé tel quel. Les situations sont des pistes pour le médecin,
+  jamais un diagnostic : l'application ne les montre pas au patient. Légende du cahier : rouge = examens
+  biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
+  vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
+  utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles automatiques pour la maladie de Behçet : l'aide à l'analyse reste réservée à la PR.
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate (appel médecin immédiat / orientation urgences)"
+  orange: "consultation avancée sous 48 à 72 h"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard (enregistrement dans le dossier)"
+
+# Section 5 (niveaux d'urgence) et section 4 (facteurs).
+situations:
+  # --- Niveau rouge
+  - id: mb-anevrisme-pulmonaire
+    level: rouge
+    hypothesis_fr: "Suspicion d'anévrisme artériel pulmonaire fissuré / rompu (urgence vitale absolue)"
+    criteria_fr: "Toux avec crachats de sang (hémoptysie, même minime chez un patient Behçet), douleur thoracique brutale ou essoufflement aigu."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-anevrisme-gestes, text_fr: "Antécédent d'anévrisme artériel : alerte absolue contre les gestes artériels invasifs (artériographie, gazométrie artérielle)." }
+  - id: mb-poussee-oculaire
+    level: rouge
+    hypothesis_fr: "Suspicion de poussée oculaire menaçant la vue"
+    criteria_fr: "Baisse brutale ou rapide de l'acuité visuelle (même sans douleur ni rougeur), voile devant l'œil, douleur oculaire intense avec rougeur et photophobie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-ophtalmo-jour-meme, text_fr: "Consultation ophtalmologique en urgence le jour même." }
+  - id: mb-neuro-behcet-tvc
+    level: rouge
+    hypothesis_fr: "Suspicion de Neuro-Behçet aigu ou de thrombose veineuse cérébrale"
+    criteria_fr: "Céphalées violentes inhabituelles ou fébriles, vomissements en jet, vision double (diplopie), faiblesse d'un membre, troubles de l'équilibre / de la marche, convulsions ou confusion."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: mb-urgence-vasculaire-digestive
+    level: rouge
+    hypothesis_fr: "Suspicion d'urgence vasculaire majeure ou digestive"
+    criteria_fr: "Douleur abdominale aiguë intense (risque de perforation intestinale), vomissements de sang ou selles noires / sanglantes, œdème brutal du visage / cou (thrombose cave supérieure), membre froid / pâle / douloureux (ischémie artérielle) ou mollet gonflé et douloureux (TVP)."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: mb-infection-severe
+    level: rouge
+    hypothesis_fr: "Infection sévère sous immunosuppresseur / biothérapie"
+    criteria_fr: "Fièvre supérieure à 38,5 °C, frissons, altération rapide de l'état général ; CRP très élevée ou neutropénie sévère saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+  # --- Niveau orange
+  - id: mb-fievre-prolongee
+    level: orange
+    hypothesis_fr: "Fièvre prolongée inexpliquée (supérieure à 38 °C)"
+    criteria_fr: "Nécessite d'éliminer en priorité une infection (dont tuberculose si toux supérieure à 2 semaines, sueurs nocturnes, amaigrissement), une TVP profonde insidieuse ou une atteinte neurologique débutante."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+  - id: mb-poussee-muco-cutanee-articulaire
+    level: orange
+    hypothesis_fr: "Poussée muco-cutanée ou articulaire invalidante"
+    criteria_fr: "Aphtes buccaux multiples empêchant de s'alimenter, aphtes génitaux étendus, érythème noueux diffus, thrombophlébite superficielle migratrice, mono / oligoarthrite aiguë d'une grosse articulation."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-observance-colchicine, text_fr: "Vérifier l'observance de la colchicine et des autres traitements." }
+      - { id: s-foyer-orl, text_fr: "Rechercher une infection ORL ou dentaire (facteur déclenchant classique)." }
+  - id: mb-digestif-neuro-subaigu
+    level: orange
+    hypothesis_fr: "Troubles digestifs ou neurologiques subaigus"
+    criteria_fr: "Diarrhée chronique persistante, troubles progressifs du comportement ou de la mémoire, fourmillements des extrémités (neuropathie sous colchicine / thalidomide)."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+  - id: mb-anomalie-tolerance
+    level: orange
+    hypothesis_fr: "Anomalie biologique de tolérance"
+    criteria_fr: "Baisse des globules blancs / plaquettes à la NFS, élévation des transaminases, hausse de la créatininémie (notamment sous ciclosporine ou AINS) ou déséquilibre de l'INR."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan saisi (NFS, transaminases, créatininémie, INR si AVK)." }
+  # --- Niveau vert
+  - id: mb-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Aphte buccal isolé peu gênant, pseudo-folliculite localisée isolée, arthralgies fugaces sans gonflement, fatigue modérée habituelle."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+  # --- Section 4A : facteurs de mauvais pronostic (paramétrés au setup médecin)
+  - id: mb-mauvais-pronostic
+    level: facteur
+    hypothesis_fr: "Facteurs de mauvais pronostic"
+    criteria_fr: "Terrain démographique : sexe masculin et âge de début jeune (inférieur à 25 ans), associés à des formes plus sévères et plus fréquemment viscérales. Atteinte oculaire sévère : uvéite postérieure, panuvéite ou vascularite rétinienne (principale cause de cécité chez l'adulte jeune — environ 20 % de risque sans traitement adapté). Atteinte vasculaire (Angio-Behçet) : anévrismes artériels (pulmonaires, aortiques, cérébraux), thromboses des veines caves ou syndrome de Budd-Chiari, thrombose intracardiaque. Atteinte neurologique parenchymateuse (Neuro-Behçet) et Entéro-Behçet (risque de perforation ou d'hémorragie digestive)."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  # --- Section 4B : facteurs déclenchants de poussées (détectés en continu côté patient)
+  - id: mb-infection-orl-dentaire
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : infection ORL / dentaire (Streptocoque sanguis)"
+    criteria_fr: "Facteur déclenchant classique des poussées d'aphtose et systémiques."
+    suggestions:
+      - { id: s-foyer-orl, text_fr: "Rechercher une infection ORL ou dentaire (facteur déclenchant classique)." }
+  - id: mb-inobservance
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : inobservance thérapeutique ou rupture de stock"
+    criteria_fr: "Arrêt brutal de la colchicine, des corticoïdes ou des immunosuppresseurs."
+    suggestions:
+      - { id: s-observance-colchicine, text_fr: "Vérifier l'observance de la colchicine et des autres traitements." }
+      - { id: s-motif-arret, text_fr: "Discuter du motif des doses manquées (oubli, rupture de stock en pharmacie / hôpital, diarrhée / effet secondaire, infection)." }
+  - id: mb-gestes-invasifs
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : gestes invasifs artériels ou traumatismes cutanés"
+    criteria_fr: "Peuvent déclencher une poussée vasculaire (anévrisme / thrombose au point de ponction artérielle) ou cutanée (phénomène de pathergie)."
+    suggestions:
+      - { id: s-anevrisme-gestes, text_fr: "Antécédent d'anévrisme artériel : alerte absolue contre les gestes artériels invasifs (artériographie, gazométrie artérielle)." }
+  - id: mb-infection-intercurrente
+    level: facteur
+    hypothesis_fr: "Facteur déclenchant : infections intercurrentes (dont tuberculose sous anti-TNFα / immunosuppresseurs)"
+    criteria_fr: "Peuvent mimer ou précipiter une poussée."
+    suggestions:
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+
+# Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
+treatments:
+  - { id: colchicine, class_fr: "Traitement de fond cutanéo-muqueux et articulaire", name_fr: "Colchicine", route_fr: "Orale (PO) — quotidienne (1 mg/j)", monitoring_fr: "Observance quotidienne, diarrhées / troubles digestifs, fourmillements / faiblesse musculaire (neuropathie périphérique ou myopathie rare). Bilan NFS et créatinine périodique." }
+  - { id: traitements-locaux, class_fr: "Traitements locaux", name_fr: "Corticoïdes locaux (pommades, collyres, injections sous-conjonctivales) ; Mydriatiques / Cycloplégiques (collyres)", route_fr: "Locale / Ophtalmique", monitoring_fr: "Respect strict des gouttes oculaires (prévention des synéchies), suivi de la gêne visuelle. Contrôle de la tension oculaire (glaucome cortisonique) et examen à la lampe à fente." }
+  - { id: ains-corticoides, class_fr: "Symptomatiques / Poussées", name_fr: "AINS (articulaire) ; Corticoïdes PO (0,5 à 1 mg/kg/j) ou bolus IV de Méthylprednisolone (1 g)", route_fr: "PO quotidienne ou bolus IV (hôpital)", monitoring_fr: "Dose en cours, prise de poids, tension artérielle, signes d'infection, épigastralgies, régime adjuvant (hyposodé / hypoglucidique). Glycémie, créatinine (si AINS). Note EULAR : jamais de corticoïdes seuls en cas d'uvéite postérieure." }
+  - { id: azathioprine, class_fr: "Immunosuppresseurs", name_fr: "Azathioprine (Imurel® — 2,5 mg/kg/j)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Tolérance digestive, vigilance infectieuse. NFS et transaminases régulières." }
+  - { id: cyclophosphamide, class_fr: "Immunosuppresseurs", name_fr: "Cyclophosphamide (Endoxan® — 0,5 à 1 g/m²)", route_fr: "Intraveineuse (IV) — bolus mensuels", monitoring_fr: "Rappel de perfusion, urines rouges (cystite hémorragique), fièvre, contraception stricte. NFS (neutropénie) et ECBU avant / après perfusion." }
+  - { id: ciclosporine, class_fr: "Immunosuppresseurs", name_fr: "Ciclosporine (5 à 7 mg/kg/j) (uvéite uniquement)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Automesure tensionnelle, céphalées / tremblements (CONTRE-INDIQUÉE en cas de Neuro-Behçet). Créatininémie et tension artérielle rapprochées." }
+  - { id: methotrexate-salazopyrine, class_fr: "Immunosuppresseurs", name_fr: "Méthotrexate / Salazopyrine (5-ASA pour Entéro-Behçet)", route_fr: "PO / SC (hebdo pour MTX) ; PO quotidienne (5-ASA)", monitoring_fr: "Jour fixe + acide folique et contraception (MTX), tolérance digestive. NFS, transaminases, créatinine." }
+  - { id: biotherapies, class_fr: "Biothérapies (formes graves / réfractaires)", name_fr: "Anti-TNFα (Infliximab IV, Adalimumab SC) ; Interféron α-2a", route_fr: "IV (hôpital de jour) ou SC", monitoring_fr: "Rappel de perfusion / injection, vigilance infectieuse (fièvre, toux, sueurs nocturnes), syndrome pseudo-grippal / humeur (IFN-α). Dépistage et surveillance de la tuberculose (contexte tunisien), NFS." }
+  - { id: autres-specifiques, class_fr: "Autres traitements spécifiques (FMT)", name_fr: "Pénicilline-retard (Extencilline®) ; Thalidomide ; Dapsone", route_fr: "IM (Pénicilline-retard) ; PO (Thalidomide, Dapsone)", monitoring_fr: "Rappel d'injection IM (prévention streptocoque), engourdissements des membres (neuropathie sous Thalidomide), contraception draconienne (Thalidomide tératogène majeur). NFS / bilan d'hémolyse (Dapsone)." }
+  - { id: anticoagulants, class_fr: "Anticoagulants (TVP)", name_fr: "Héparines (HBPM) / AVK (durée limitée)", route_fr: "SC ou PO", monitoring_fr: "Signes de saignement, crachats de sang (alerte rouge immédiate). INR (si AVK). Règle FMT/EULAR : toujours éliminer un anévrisme artériel pulmonaire avant prescription ; durée d'anticoagulation courte." }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: phenotype
+    title_fr: "Phénotype et statut de la maladie"
+    text_fr: "Atteintes d'organes connues (cutanéo-muqueuse, articulaire, oculaire [uvéite antérieure / postérieure / panuvéite / vascularite rétinienne], neurologique [Neuro-Behçet parenchymateux ou Angio-Behçet cérébral], vasculaire [TVP, veines caves, Budd-Chiari, anévrisme artériel], digestive [Entéro-Behçet]), âge de début (inférieur à 25 ans = forme plus sévère) et sexe (prédominance masculine et gravité accrue chez l'homme en Tunisie), statut HLA-B51 (si réalisé — marqueur de susceptibilité uniquement), score BDCAF de référence."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "Colchicine (base cutanéo-muqueuse et articulaire), traitements locaux (collyres corticoïdes, mydriatiques / cycloplégiques), AINS, corticothérapie systémique (dose et schéma de décroissance), immunosuppresseurs (Azathioprine, Cyclophosphamide, Ciclosporine, Méthotrexate, 5-ASA / Salazopyrine), biothérapie (Anti-TNFα type Infliximab, Interféron α-2a), Pénicilline-retard (si infections ORL streptococciques récidivantes), anticoagulation transitoire (si TVP après élimination d'un anévrisme pulmonaire), fréquence du suivi ophtalmologique et bilan biologique."
+  - id: vigilance-terrain
+    title_fr: "Profil de vigilance et terrain"
+    text_fr: "Antécédent d'anévrisme artériel (alerte absolue contre les gestes artériels invasifs : artériographie, gazométrie artérielle), hygiène bucco-dentaire / foyers infectieux ORL (streptocoque), statut tabagique, contraception obligatoire (si Thalidomide, Cyclophosphamide, Méthotrexate), bilan pré-biothérapie / dépistage tuberculose (contexte tunisien)."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: cutaneo-muqueux-generaux
+    title_fr: "Signes cutanéo-muqueux et généraux"
+    text_fr: "Aphtes buccaux récidivants (nombre, taille, gêne alimentaire), aphtes génitaux douloureux, lésions cutanées (pseudo-folliculites nécrotiques, nodules douloureux d'érythème noueux, cordons indurés de thrombophlébite superficielle, réaction anormale aux points de piqûre), fièvre inexpliquée (alerte majeure : éliminer infection, TVP ou Neuro-Behçet), asthénie (EVA fatigue 0–10), amaigrissement."
+  - id: oculaire
+    title_fr: "Surveillance oculaire (prioritaire — risque de cécité)"
+    text_fr: "Baisse de l'acuité visuelle (même indolore et sans rougeur = uvéite postérieure), vision trouble ou « mouches volantes », rougeur oculaire, douleur oculaire, photophobie, larmoiement."
+  - id: vasculaires
+    title_fr: "Signes vasculaires (30 % en Méditerranée)"
+    text_fr: "Gonflement ou douleur progressive d'un mollet / membre (TVP), œdème du visage / cou (syndrome cave supérieur), douleurs abdominales / ascite, toux avec crachats de sang (hémoptysie = urgence vitale absolue d'anévrisme pulmonaire), douleur thoracique ou claudication aiguë d'un membre."
+  - id: neurologiques
+    title_fr: "Signes neurologiques"
+    text_fr: "Céphalées inhabituelles ou fébriles, diplopie, troubles de l'équilibre ou de la marche, faiblesse d'un membre, convulsions, troubles du comportement ou de la mémoire."
+  - id: digestifs-articulaires
+    title_fr: "Signes digestifs et articulaires"
+    text_fr: "Douleurs abdominales, diarrhée chronique, sang dans les selles, arthralgies ou gonflements des grosses articulations (genoux, chevilles, poignets, coudes)."
+  - id: biologie
+    title_fr: "Biologie et examens saisis par le patient"
+    text_fr: "Spécificité MB : il n'existe aucun marqueur biologique spécifique de poussée ; la VS et la CRP sont inconstantes mais utiles pour suspecter une infection ou suivre un syndrome inflammatoire. Bilan de tolérance thérapeutique : NFS, transaminases (ASAT/ALAT), créatininémie / DFG, glycémie, ECBU (si Cyclophosphamide), INR (si AVK temporaire). Suivi spécialisé saisi : compte-rendu d'examen à la lampe à fente (effet Tyndall antérieur / vitréen), angiographie à la fluorescéine, angio-IRM cérébrale / angioscanner thoracique (date et conclusion synthétique)."
+  - id: observance-prevention
+    title_fr: "Observance et prévention"
+    text_fr: "Prise quotidienne de la Colchicine et des immunosuppresseurs, respect des instillations de collyres (corticoïdes / mydriatiques), signalement de toute infection ORL / dentaire ou rupture de stock."
+
+# Section 3 : la biologie est non spécifique dans la maladie de Behçet ; les scores validés reposent donc
+# essentiellement sur la clinique et le ressenti patient.
+scores:
+  - id: bdcaf
+    name_fr: "BDCAF (Behçet's Disease Current Activity Form)"
+    data_fr: "Présence et durée sur les 4 dernières semaines de 12 items : céphalées, aphtes buccaux, aphtes génitaux, érythème, pustules, arthralgies, arthrites, nausées / douleurs abdominales, diarrhée sanglante, atteinte oculaire, neurologique, gros vaisseaux."
+    thresholds_fr: "Score de 0 à 12 (plus le score est élevé, plus la maladie est active)."
+    role_fr: "Score de référence international, pré-rempli par le patient et validé par le médecin en consultation."
+  - id: bsas
+    name_fr: "BSAS (Behçet's Syndrome Activity Score)"
+    data_fr: "10 questions 100 % patient : nombre d'aphtes buccaux / génitaux, lésions cutanées, gêne digestive / vasculaire / oculaire et EVA globale d'activité (0–10)."
+    thresholds_fr: "Score normalisé de 0 à 100 (suivi de la variation longitudinale par rapport au score de base)."
+    role_fr: "Outil de télésuivi idéal entre deux consultations, fortement corrélé au BDCAF et à la qualité de vie."
+  - id: fatigue-qdv
+    name_fr: "EVA Fatigue / Qualité de vie (BD-QoL simplifié)"
+    data_fr: "EVA Fatigue (0–10) et impact des poussées (notamment aphtose et vision) sur le quotidien."
+    thresholds_fr: "0 = aucun impact ; 10 = impact majeur."
+    role_fr: "Suivi mensuel / trimestriel du retentissement fonctionnel et psychologique."
+    compute:
+      method: mean
+      inputs:
+        - { label_fr: "EVA fatigue", question: mb-eva-fatigue }
+        - { label_fr: "impact des poussées sur le quotidien : pas dans le questionnaire hebdomadaire" }
+      bands:
+        - { label_fr: "0 = aucun impact ; 10 = impact majeur (cahier)" }
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: examens-invasifs
+    title_fr: "Examens spécialisés et invasifs"
+    text_fr: "Test pathergique (lecture à 48 h par le médecin), ponction lombaire avec mesure de pression du LCR, endoscopie digestive et biopsies, angio-IRM cérébrale, angioscanner thoracique et angiographie à la fluorescéine (relèvent uniquement de la prescription et de l'interprétation médicale)."
+  - id: criteres-classification
+    title_fr: "Critères de classification diagnostique"
+    text_fr: "Critères internationaux de la maladie de Behçet (ICBD — score supérieur ou égal à 4 points), le patient suivi étant déjà diagnostiqué."
+  - id: theorique
+    title_fr: "Contenu purement théorique"
+    text_fr: "Physiopathologie détaillée (voies Th1/Th17, ICAM-1, activation des neutrophiles) et diagnostics différentiels (maladie de Crohn, sarcoïdose)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-behcet.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: mb-anevrisme-pulmonaire, status: to-check, any: [{ question: mb-rf-poumon-vaisseaux, equals: true }] }
+  - { situation: mb-poussee-oculaire, status: detected, any: [{ question: mb-rf-oeil, equals: true }] }
+  - { situation: mb-neuro-behcet-tvc, status: detected, any: [{ question: mb-rf-neuro, equals: true }] }
+  - { situation: mb-urgence-vasculaire-digestive, status: detected, any: [{ question: mb-rf-digestif, equals: true }] }
+  - { situation: mb-urgence-vasculaire-digestive, status: to-check, any: [{ question: mb-rf-poumon-vaisseaux, equals: true }] }
+  - { situation: mb-infection-severe, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-fievre-prolongee, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-poussee-muco-cutanee-articulaire, status: detected, any: [{ question: mb-aphtes-alimentation, equals: true }] }
+  - { situation: mb-poussee-muco-cutanee-articulaire, status: to-check, any: [{ question: mb-aphtes-genitaux-peau, equals: true }, { question: mb-grosse-articulation, equals: true }] }
+  - { situation: mb-infection-orl-dentaire, status: to-check, any: [{ question: mb-fievre, equals: true }] }
+  - { situation: mb-inobservance, status: detected, any: [{ question: mb-doses, equals: false }] }

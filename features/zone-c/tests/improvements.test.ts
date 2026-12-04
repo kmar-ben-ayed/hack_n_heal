@@ -66,7 +66,7 @@ describe("family plate", () => {
 });
 
 describe("glucose next to its meal", () => {
-  const lunch: ReviewMeal = { entryId: "m1", at: "2026-12-02T11:30:00.000Z", slot: "lunch", sharedPlate: false, foods: [], carbs: { low: 40, high: 60 }, carbsComplete: true };
+  const lunch: ReviewMeal = { entryId: "m1", at: "2026-12-02T11:30:00.000Z", slot: "lunch", sharedPlate: false, foods: [], photoId: null, carbs: { low: 40, high: 60 }, carbsComplete: true };
   it("finds the logged meal eaten at the time the patient gave, within 45 min", () => {
     expect(pairWithMeal({ at: "2026-12-02T13:00:00.000Z", minutesAfterMeal: 90 }, [lunch])).toMatchObject({ entryId: "m1", slot: "lunch" });
     expect(pairWithMeal({ at: "2026-12-02T13:00:00.000Z", minutesAfterMeal: 30 }, [lunch])).toBeNull();
@@ -100,8 +100,11 @@ describe("answering for yesterday", () => {
     expect((await call("patient", "POST", "/energy", { day: "2026-11-30", energy: "low", sleep: "poor" })).statusCode).toBe(400);
   });
   it("counts yesterday's dinner in yesterday's coverage", async () => {
-    const { call, review } = await setup();
-    await call("patient", "POST", "/meals", { eatenAt: atTunisianHour("2026-12-01", 20), slot: "dinner", items: [{ freeText: "soupe" }], sharedPlate: false, saltAddedAtTable: false });
+    const { journal, review } = await setup();
+    // Noted on the evening itself (the app takes today's meals only); the review is read the next day.
+    const eatenAt = atTunisianHour("2026-12-01", 20);
+    const payload = { eatenAt, slot: "dinner", items: [{ freeText: "soupe" }], sharedPlate: false, saltAddedAtTable: false, photoRef: null, verification: "unverified" };
+    await journal.append(makeEntry({ patientId, zone: "zone-c", type: "c.meal", payload, occurredAt: eatenAt }));
     const r = await review();
     expect(r.days[0]).toMatchObject({ day: "2026-12-01" });
     expect(r.lines[0]!.text).toContain("Repas notés : 1 sur 21");

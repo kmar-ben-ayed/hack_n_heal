@@ -67,6 +67,21 @@ describe("home sections", () => {
       { zone: "c", modules: [{ moduleId: "c.meal-log", path: null }] },
     ]);
   });
+  it("lists modules that open the same screen once, under the screen's name", () => {
+    const label = { fr: "Mes conseils", ar: "نصائحي" };
+    const zoneC: ZoneManifest = {
+      id: "zone-c", enabled: true, profiles: [], ageBands: [], clinicRoutes: [],
+      patientRoutes: [
+        { path: "/conseils", titleKey: "x", moduleId: "c.meal-tips", component: null, homeLabel: label },
+        { path: "/conseils", titleKey: "x", moduleId: "c.weather", component: null, homeLabel: label },
+        { path: "/meals", titleKey: "x", moduleId: "c.meal-log", component: null },
+      ],
+    };
+    expect(homeSections([zoneC], ["c.weather", "c.meal-log", "c.meal-tips"])).toEqual([
+      { zone: "c", modules: [{ moduleId: "c.weather", path: "zone-c/conseils", label }, { moduleId: "c.meal-log", path: "zone-c/meals" }] },
+    ]);
+    expect(findPatientRoute([zoneC], ["c.meal-tips"], "zone-c/conseils")?.moduleId).toBe("c.meal-tips");
+  });
   it("opens a zone screen only while its module is on", () => {
     expect(findPatientRoute([zoneA], ["a.daily-checkin"], "zone-a/checkin")?.moduleId).toBe("a.daily-checkin");
     expect(findPatientRoute([zoneA], [], "zone-a/checkin")).toBeNull();

@@ -1,9 +1,13 @@
 id: lupus-symptomes
-source: "EXEMPLE fictif, à remplacer par le contenu de l'étudiant en médecine. Inspiré de : HAS, PNDS Lupus systémique (2017)"
+source: "Cahier de surveillance — Lupus érythémateux systémique (LES), étudiant en médecine de l'équipe, section 1B."
 languages: [fr]
 profile: lupus
 topic: symptomes
 text_fr: >-
-  Le lupus systémique évolue par poussées et périodes calmes. Les plaintes les plus fréquentes sont une
-  fatigue importante, des douleurs articulaires touchant souvent les mains, les poignets et les genoux,
-  parfois avec gonflement, et des atteintes de la peau, notamment sur les zones exposées au soleil.
+  Signes cutanéo-muqueux et généraux à suivre : éruption du visage (en ailes de papillon) ou après
+  exposition au soleil, lésions discoïdes, ulcérations de la bouche ou du nez (douloureuses ou non), chute
+  de cheveux inhabituelle, livédo ou purpura, phénomène de Raynaud, fièvre inexpliquée, fatigue intense
+  (EVA fatigue de 0 à 10), amaigrissement inexpliqué. Signes articulaires, cardiaques et respiratoires :
+  douleurs ou gonflements des articulations d'horaire inflammatoire, raideur matinale, douleur de poitrine
+  majorée à l'inspiration profonde ou en position allongée, essoufflement, palpitations, toux persistante
+  ou crachats sanglants, éruption de petites cloques douloureuses en bande (zona).

@@ -52,6 +52,8 @@ export const LAB_FIELDS = {
   asat: { label: "ASAT (transaminases)", unit: "UI/L", max: 5000 },
   alat: { label: "ALAT (transaminases)", unit: "UI/L", max: 5000 },
   creatinine: { label: "Créatininémie", unit: "µmol/L", max: 3000 },
+  // Lupus guide (sections 1B and 5): "protéinurie supérieure ou égale à 0,5 g/24h".
+  proteinurie: { label: "Protéinurie des 24 h", unit: "g/24h", max: 50 },
 } as const;
 export type LabField = keyof typeof LAB_FIELDS;
 

@@ -6,7 +6,7 @@ import { buildSummary } from "@hk/summary";
 import { summaryText, zones } from "./zones.js";
 
 /** Builds the API without listening, so tests can call it with app.inject(). */
-export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | boolean } = {}) {
+export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false });
   await app.register(cors, { origin: opts.corsOrigin ?? true });
   app.get("/health", async () => ({ ok: true, zones: zones.map((z) => z.id) }));

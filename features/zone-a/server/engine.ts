@@ -202,8 +202,13 @@ export async function nextQuestion(deps: EngineDeps, req: EngineRequest): Promis
   const closingStarted = template.closingQuestions.some((q) => askedIds.has(q.id));
 
   // 1. Static backbone, in order.
-  const nextStatic = template.staticQuestions.find((q) => !askedIds.has(q.id));
-  if (nextStatic) return ask({ ...nextStatic, origin: "static" });
+  // A question with askIf is asked only after the earlier answer it depends on (e.g. "why?" after "no").
+  const answered = new Map(items.map((i) => [i.question.id, i.value]));
+  const nextStatic = template.staticQuestions.find((q) => !askedIds.has(q.id) && (!q.askIf || answered.get(q.askIf.questionId) === q.askIf.equals));
+  if (nextStatic) {
+    const { askIf: _askIf, ...question } = nextStatic;
+    return ask({ ...question, origin: "static" });
+  }
 
   // 2. The doctor's questions for this questionnaire.
   if (template.includeDoctorQuestions && !closingStarted) {

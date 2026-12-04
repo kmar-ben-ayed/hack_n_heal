@@ -1,0 +1,213 @@
+id: ref-sjogren-surveillance
+source: "Cahier de surveillance — Syndrome de Sjögren (SS), version opérationnelle épurée pour application de télésuivi patient-médecin, contexte tunisien (référentiel FMT & EULAR). Rédigé par l'étudiant en médecine de l'équipe (sections 1 à 7), PDF puis document Word."
+languages: [fr]
+profile: sjogren
+note: >-
+  Contenu fourni par l'étudiant en médecine, encodé tel quel. Les situations sont des pistes pour le médecin,
+  jamais un diagnostic : l'application ne les montre pas au patient. Légende du cahier : rouge = examens
+  biologiques et complémentaires ; vert = éléments à surveiller / dépistables par le patient ; orange =
+  vigilance intermédiaire et urgence différée. Seuls les paramètres réellement collectables côté patient ou
+  utiles au paramétrage médecin sont retenus. Encodage par l'équipe, à vérifier par l'étudiant en médecine :
+  les suggestions de chaque situation reprennent l'action du niveau (section 5) et les consignes du cahier.
+  Pas encore de règles automatiques pour le syndrome de Sjögren : l'aide à l'analyse reste réservée à la PR.
+
+# Libellé de chaque niveau pour le médecin (section 5).
+levels:
+  rouge: "urgence immédiate (appel médecin immédiat / orientation urgences)"
+  orange: "consultation avancée sous 48 à 72 h (bilan rapide)"
+  facteur: "facteur d'aggravation"
+  vert: "suivi standard (enregistrement dans le dossier)"
+
+# Section 5 (niveaux d'urgence) et section 4 (facteurs).
+situations:
+  # --- Niveau rouge
+  - id: ss-urgence-ophtalmo
+    level: rouge
+    hypothesis_fr: "Urgence ophtalmologique (risque de perforation cornéenne)"
+    criteria_fr: "Douleur oculaire aiguë intense, baisse brutale de l'acuité visuelle, œil très rouge avec photophobie majeure ou sécrétions purulentes abondantes."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+  - id: ss-urgence-neuro-vasculaire
+    level: rouge
+    hypothesis_fr: "Urgence neurologique centrale ou vasculaire"
+    criteria_fr: "Déficit moteur brutal d'un membre, troubles de la parole, convulsions, faiblesse musculaire aiguë sévère (penser aussi à une paralysie hypokaliémique sur acidose tubulaire distale)."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-kaliemie, text_fr: "Contrôler la dernière kaliémie saisie (acidose tubulaire distale)." }
+  - id: ss-urgence-respiratoire-infectieuse
+    level: rouge
+    hypothesis_fr: "Urgence respiratoire ou infectieuse sévère"
+    criteria_fr: "Essoufflement aigu, fièvre supérieure à 38,5 °C avec frissons ou altération rapide de l'état général (en particulier sous immunosuppresseurs) ; hypokaliémie sévère ou neutropénie sévère saisie."
+    suggestions:
+      - { id: s-appel-immediat, text_fr: "Appeler le patient immédiatement ; orientation vers les urgences si confirmé." }
+      - { id: s-immunosuppresseur, text_fr: "Vérifier si le patient est sous corticoïdes, immunosuppresseur ou biothérapie." }
+  # --- Niveau orange
+  - id: ss-lymphome
+    level: orange
+    hypothesis_fr: "Signes annonciateurs de transformation lymphomateuse (alerte prioritaire)"
+    criteria_fr: "Augmentation récente ou persistante d'une parotide, apparition / extension d'adénopathies, fièvre inexpliquée, sueurs nocturnes ou amaigrissement ; apparition d'une Ig monoclonale (IgM) ou d'une hypogammaglobulinémie, hausse rapide de la β2-microglobuline, cryoglobulinémie type 2 ou disparition des auto-anticorps."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures (bilan rapide)." }
+      - { id: s-bilan-lymphome, text_fr: "Contrôler le dernier bilan saisi (NFS, EPP / Ig monoclonale, β2-microglobuline, cryoglobulinémie, C3 / C4, auto-anticorps)." }
+  - id: ss-poussee-extraglandulaire
+    level: orange
+    hypothesis_fr: "Poussée extraglandulaire subaiguë"
+    criteria_fr: "Apparition d'un purpura infiltré des jambes, essoufflement progressif à l'effort ou toux sèche persistante, fourmillements / engourdissements progressifs des membres, douleur faciale (trijumeau), reprise de polyarthrite."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures (bilan rapide)." }
+  - id: ss-complication-locale-biologie
+    level: orange
+    hypothesis_fr: "Complications locales ou anomalie biologique"
+    criteria_fr: "Douleur / gonflement aigu et chaud d'une parotide (abcès parotidien), dépôts blanchâtres buccaux douloureux (mycose) ; acidose métabolique / hypokaliémie modérée, baisse des globules blancs ou élévation des transaminases."
+    suggestions:
+      - { id: s-consultation-48-72, text_fr: "Proposer une consultation avancée sous 48 à 72 heures (bilan rapide)." }
+      - { id: s-bilan, text_fr: "Contrôler le dernier bilan saisi (NFS, ionogramme avec kaliémie et bicarbonates, transaminases, créatininémie)." }
+  # --- Niveau vert
+  - id: ss-suivi-standard
+    level: vert
+    hypothesis_fr: "Suivi standard"
+    criteria_fr: "Sécheresse oculaire ou buccale habituelle contrôlée par les traitements locaux, fatigue modérée stable, arthralgies mécaniques isolées, phénomène de Raynaud habituel sans plaie digitale."
+    suggestions:
+      - { id: s-enregistrement, text_fr: "Enregistrement dans le dossier, sans action immédiate." }
+  # --- Section 4A : facteurs de mauvais pronostic et de risque de lymphome (paramétrés au setup médecin)
+  - id: ss-marqueurs-lymphome
+    level: facteur
+    hypothesis_fr: "Marqueurs prédictifs de lymphome"
+    criteria_fr: "Hypertrophie parotidienne chronique ou récidivante, adénopathies persistantes, splénomégalie, purpura vasculaire ; cryoglobulinémie mixte (type 2), hypocomplémentémie (C3/C4 bas), pic monoclonal (IgM) ou hypogammaglobulinémie, élévation rapide de la β2-microglobuline, antécédent d'irradiation cervicale ou d'immunosuppresseurs."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  - id: ss-extraglandulaire-severe
+    level: facteur
+    hypothesis_fr: "Atteintes extraglandulaires sévères"
+    criteria_fr: "Fibrose pulmonaire interstitielle, vascularite du SNC ou mononévrite multiple, acidose tubulaire rénale compliquée (hypokaliémie sévère, néphrocalcinose)."
+    suggestions:
+      - { id: s-setup, text_fr: "Facteur paramétré au setup médecin : en tenir compte dans la lecture des réponses." }
+  - id: ss-grossesse-anti-ssa
+    level: facteur
+    hypothesis_fr: "Grossesse à risque"
+    criteria_fr: "Présence d'anticorps anti-SSA (risque de BAV congénital fœtal nécessitant une surveillance échocardiographique fœtale)."
+    suggestions:
+      - { id: s-projet-grossesse, text_fr: "Vérifier le projet de grossesse et le statut anti-SSA." }
+  # --- Section 4B : facteurs déclenchants ou aggravants (détectés en continu côté patient)
+  - id: ss-medicaments-assechants
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : médicaments asséchants (iatrogénie)"
+    criteria_fr: "Prise d'atropiniques, anticholinergiques, certains psychotropes, antihistaminiques ou β-bloquants."
+    suggestions:
+      - { id: s-nouveau-medicament, text_fr: "Revoir tout nouveau médicament signalé (hors suivi Sjögren) à la recherche d'un médicament asséchant." }
+  - id: ss-hygiene-tabac
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : défaut d'hygiène bucco-dentaire et tabagisme"
+    criteria_fr: "Favorisent les caries rapides, l'édentation, les candidoses buccales et les surinfections broncho-pulmonaires."
+    suggestions:
+      - { id: s-hygiene-dentaire, text_fr: "Rappeler l'hygiène dentaire pluriquotidienne, l'arrêt du tabac et le contrôle dentaire semestriel." }
+  - id: ss-environnement-sec
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : environnement sec / climatisation / écrans prolongés sans larmes"
+    criteria_fr: "Aggravent la kératite et exposent aux ulcérations cornéennes."
+    suggestions:
+      - { id: s-larmes, text_fr: "Vérifier l'instillation régulière des larmes artificielles sans conservateur." }
+  - id: ss-allergies
+    level: facteur
+    hypothesis_fr: "Facteur aggravant : allergies médicamenteuses"
+    criteria_fr: "Vigilance lors de l'introduction de pénicilline, ibuprofène, aspirine ou sulfamides."
+    suggestions:
+      - { id: s-nouveau-medicament, text_fr: "Revoir tout nouveau médicament signalé (hors suivi Sjögren) à la recherche d'un risque allergique." }
+
+# Section 2 : médicaments surveillés et voies d'administration (contexte tunisien).
+treatments:
+  - { id: soins-oculaires, class_fr: "Soins locaux oculaires (1re intention)", name_fr: "Larmes artificielles sans conservateur, gels unidose ; clous méatiques (formes sévères)", route_fr: "Ophtalmique (pluriquotidienne)", monitoring_fr: "Fréquence d'instillation, confort oculaire, signes de surinfection (sécrétions purulentes) ou douleur vive. Alerte : collyres corticoïdes contre-indiqués. Contrôle ophtalmologique régulier (lampe à fente)." }
+  - { id: soins-buccaux, class_fr: "Soins locaux buccaux (1re intention)", name_fr: "Substituts salivaires (Artisial®), chewing-gum / bonbons sans sucre, antifongiques locaux (si mycose)", route_fr: "Locale / Orale", monitoring_fr: "Hygiène dentaire pluriquotidienne, arrêt du tabac, dépistage de plaques blanches / brûlures (candidose). Contrôle dentaire semestriel." }
+  - { id: secretagogues, class_fr: "Sécrétagogues et agonistes muscariniques", name_fr: "Bromhexine (Bisolvon® 48 mg/j), Anétholtrithione (Sulfarlem S25® 3 cp/j) ; Pilocarpine 2 % (5 gouttes x 3/j) ou Céviméline", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Efficacité sur la sécheresse, effets cholinergiques (sueurs excessives, bouffées de chaleur, nausées, crampes abdominales)." }
+  - { id: hydroxychloroquine, class_fr: "Traitement de fond (arthrites / hypergammaglobulinémie)", name_fr: "Hydroxychloroquine (Plaquénil® — 6,5 mg/kg/j)", route_fr: "Orale (PO) — quotidienne", monitoring_fr: "Observance quotidienne (compatible grossesse), troubles visuels / vision des couleurs. Examen ophtalmologique initial puis annuel dès la 5e année." }
+  - { id: symptomatiques, class_fr: "Symptomatiques / Extraglandulaires", name_fr: "AINS / Antalgiques (arthralgies) ; Corticoïdes PO (0,5–1 mg/kg/j ; cure courte 0,25–0,5 mg/kg/j si parotidite ; bolus IV 1 g si vascularite SNC)", route_fr: "PO ou bolus IV (hôpital)", monitoring_fr: "Douleurs articulaires, prise de poids, TA, signes d'infection, allergies cutanées (vigilance AINS), régime adjuvant. Glycémie, ionogramme (kaliémie), créatinine." }
+  - { id: immunosuppresseurs-biotherapie, class_fr: "Immunosuppresseurs & Biothérapie (formes graves)", name_fr: "Cyclophosphamide (IV), Méthotrexate, Azathioprine ; Rituximab (EULAR si forme systémique réfractaire / cryoglobulinémie)", route_fr: "IV (hôpital de jour) ou PO / SC", monitoring_fr: "Rappel de perfusion / prise, vigilance infectieuse (fièvre, toux, tuberculose), contraception (MTX / Endoxan). NFS, transaminases, créatinine, ECBU (Endoxan), surveillance lymphome (risque oncogène des IS)." }
+
+# Section 1A : paramétrage initial (interface médecin).
+setup:
+  - id: phenotype
+    title_fr: "Phénotype et statut de la maladie"
+    text_fr: "Forme primaire ou secondaire (associée à PR, LES, sclérodermie, thyroïdopathie auto-immune, cirrhose biliaire primitive, etc.), atteintes extraglandulaires connues (articulaire, pulmonaire [pneumonie lymphocytaire interstitielle / fibrose], rénale [acidose tubulaire distale], neurologique [SNP/SNC], vascularite cutanée, Raynaud), profil immunologique (AAN, anti-SSA/Ro, anti-SSB/La, facteur rhumatoïde, cryoglobulinémie, électrophorèse des protéines / Ig monoclonale, β2-microglobuline), résultat de la BGSA (stade de Chisholm III–IV), scores ESSDAI et ESSPRI de référence."
+  - id: protocole
+    title_fr: "Protocole thérapeutique"
+    text_fr: "Soins locaux oculaires (larmes artificielles sans conservateur, gels unidose, clous méatiques — rappel : collyres corticoïdes contre-indiqués), soins locaux buccaux (substituts salivaires, stimulation salivaire), sécrétagogues (Bromhexine, Anétholtrithione, Pilocarpine), antalgiques / AINS, Hydroxychloroquine (si arthrites / hypergammaglobulinémie), corticoïdes ou immunosuppresseurs (Cyclophosphamide, Méthotrexate, Azathioprine) / biothérapie (Rituximab selon EULAR si atteinte systémique sévère réfractaire), fréquence du suivi ophtalmologique, dentaire, EFR et bilan biologique."
+  - id: vigilance-terrain
+    title_fr: "Profil de vigilance et terrain"
+    text_fr: "Facteurs de risque de lymphome (antécédent d'irradiation cervicale, immunosuppresseurs, cryoglobulinémie, parotidomégalie persistante), hygiène bucco-dentaire stricte et arrêt du tabac, vigilance iatrogène (éviction des médicaments aggravant la sécheresse : atropiniques, anticholinergiques, certains psychotropes / β-bloquants), terrain d'allergies médicamenteuses, projet de grossesse avec anti-SSA positifs (risque de bloc auriculo-ventriculaire congénital)."
+
+# Section 1B : suivi continu (interface patient).
+follow_up:
+  - id: secheresse-oculaire
+    title_fr: "Triade symptomatique quotidienne (ESSPRI) — sécheresse oculaire (xérophtalmie)"
+    text_fr: "Sensation de sable / corps étranger, brûlures, photophobie, sécrétions épaisses / collantes au réveil, rougeur ou baisse de vue."
+  - id: secheresse-buccale-muqueuses
+    title_fr: "Triade symptomatique quotidienne (ESSPRI) — sécheresse buccale (xérostomie) et autres muqueuses"
+    text_fr: "Bouche sèche / pâteuse, besoin de boire pour avaler, brûlures buccales (aliments épicés / acides), dépôts blanchâtres (mycose buccale), caries / douleurs dentaires, sécheresse vaginale (prurit, dyspareunie), peau sèche, toux sèche, nez sec / croûtes."
+  - id: fatigue-douleurs
+    title_fr: "Triade symptomatique quotidienne (ESSPRI) — fatigue et douleurs"
+    text_fr: "EVA Fatigue (0–10), arthralgies / polyarthrite symétrique des mains / poignets, myalgies."
+  - id: risque-lymphome
+    title_fr: "Surveillance du risque de lymphome (prioritaire)"
+    text_fr: "Apparition ou augmentation de volume persistante d'une glande parotide (joue gonflée), apparition ou extension de ganglions (cou, aisselles, aines), fièvre inexpliquée, sueurs nocturnes, amaigrissement involontaire, altération de l'état général."
+  - id: extraglandulaires
+    title_fr: "Signes extraglandulaires d'alerte"
+    text_fr: "Essoufflement progressif ou toux persistante (atteinte pulmonaire), purpura infiltré des jambes ou livédo (vascularite), fourmillements / brûlures des pieds ou mains, douleur faciale en éclair (névralgie du trijumeau), faiblesse musculaire ou déficit neurologique, troubles dépressifs ou de la mémoire, phénomène de Raynaud."
+  - id: biologie
+    title_fr: "Biologie et examens saisis par le patient"
+    text_fr: "Surveillance hématologique et lymphome : NFS (leucopénie inférieure à 4 000/mm3, lymphopénie, anémie, thrombopénie), VS, électrophorèse des protéines sériques (EPP) (surveillance d'une Ig monoclonale IgM ou d'une hypogammaglobulinémie), β2-microglobuline, cryoglobulinémie, complément (C3, C4) et auto-anticorps (anti-SSA/SSB, FR) (leur disparition brutale est un signe d'alerte de lymphome). Surveillance rénale et tolérance : ionogramme sanguin (kaliémie, réserve alcaline / bicarbonates, chlorémie) et pH urinaire (dépistage de l'acidose tubulaire distale), créatininémie / DFG, transaminases, ECBU. Examens spécialisés saisis : compte-rendu d'EFR (syndrome restrictif / DLCO), examen ophtalmologique (kératite / ulcération cornéenne), suivi dentaire."
+  - id: observance-prevention
+    title_fr: "Observance et mesures préventives"
+    text_fr: "Instillation régulière des larmes artificielles sans conservateur, brossage dentaire pluriquotidien, hydratation, observance de l'Hydroxychloroquine ou des traitements systémiques, éviction des médicaments asséchants."
+
+# Section 3 : le moteur de calcul repose sur trois outils complémentaires.
+scores:
+  - id: esspri
+    name_fr: "ESSPRI (EULAR Sjögren's Syndrome Patient Reported Index)"
+    data_fr: "Moyenne de 3 EVA (0–10) sur les 2 dernières semaines : sécheresse, fatigue, douleur (articulaire / musculaire)."
+    thresholds_fr: "Score de 0 à 10 (inférieur à 5 : état symptomatique acceptable ; baisse supérieure ou égale à 1 point ou 15 % = amélioration cliniquement pertinente)."
+    role_fr: "Score 100 % patient, rapide et validé par l'EULAR pour le télésuivi régulier entre deux consultations."
+    compute:
+      method: mean
+      inputs:
+        - { label_fr: "EVA sécheresse", question: ss-eva-secheresse }
+        - { label_fr: "EVA fatigue", question: ss-eva-fatigue }
+        - { label_fr: "EVA douleur", question: ss-eva-douleurs }
+      bands:
+        - { below: 5, label_fr: "inférieur à 5 : état symptomatique acceptable (cahier)" }
+        - { label_fr: "supérieur ou égal à 5 : au-dessus du seuil d'état symptomatique acceptable (cahier)" }
+      relevant_change: 1
+  - id: essdai
+    name_fr: "ESSDAI (EULAR Sjögren's Syndrome Disease Activity Index — pré-calculé)"
+    data_fr: "Signes cliniques déclarés (fièvre / amaigrissement, ganglions, parotides, arthrites, purpura, dyspnée, neuropathie) + biologie / examens saisis (NFS, EPP / Ig monoclonale, cryoglobulinémie, C3/C4, fonction rénale / acidose, EFR)."
+    thresholds_fr: "Inférieur à 5 : activité faible ; 5–13 : activité modérée ; supérieur ou égal à 14 : activité élevée (baisse supérieure ou égale à 3 points = réponse thérapeutique)."
+    role_fr: "Score de référence systémique affiché au médecin pour guider l'escalade thérapeutique (corticoïdes / IS / biothérapie)."
+  - id: alerte-lymphome
+    name_fr: "Score d'alerte Lymphome (indicateur composite)"
+    data_fr: "Parotidomégalie persistante, adénopathies, signes B (fièvre, sueurs, perte de poids) + IgM monoclonale, hypogammaglobulinémie, cryoglobulinémie type 2, hausse rapide de la β2-microglobuline, disparition des auto-Ac."
+    thresholds_fr: "Présence d'au moins 1 drapeau rouge clinique ou biologique = alerte médecin prioritaire."
+    role_fr: "Spécifique au SS pour dépister précocement une transformation lymphomateuse (5 à 10 % à 10 ans)."
+
+# Section 7 : éléments volontairement exclus du périmètre applicatif.
+excluded:
+  - id: examens-invasifs
+    title_fr: "Examens diagnostiques initiaux et invasifs"
+    text_fr: "Biopsie des glandes salivaires accessoires (BGSA), test de Schirmer, Break-up time, test au vert de Lissamine / Rose Bengale, sialographie / sialo-IRM, scintigraphie salivaire au Technétium, lavage broncho-alvéolaire (LBA), IRM cérébrale et biopsie cutanée (relèvent uniquement de l'évaluation médicale)."
+  - id: criteres-classification
+    title_fr: "Critères de classification diagnostique"
+    text_fr: "Critères américano-européens (AECG / ACR-EULAR), le patient suivi ayant déjà un diagnostic confirmé."
+  - id: theorique
+    title_fr: "Contenu purement théorique"
+    text_fr: "Physiopathologie détaillée (synapse exocrine, récepteurs muscariniques M3) et diagnostics différentiels des syndromes secs (sarcoïdose, VIH, amylose, hémochromatose)."
+
+# Rules applied to the weekly questionnaire (data/clinical/scales/questions-sjogren.yaml): an answer -> a situation
+# above. "detected": the answer states the situation's criterion (red-flag module of section 6); "to-check":
+# the answer is broader than the criterion, a lead for the doctor. Levels of alert come from core/safety.
+weekly_rules:
+  - { situation: ss-urgence-ophtalmo, status: to-check, any: [{ question: ss-yeux, equals: true }] }
+  - { situation: ss-urgence-neuro-vasculaire, status: to-check, any: [{ question: ss-rf-neuro, equals: true }] }
+  - { situation: ss-urgence-respiratoire-infectieuse, status: to-check, any: [{ question: ss-rf-poumon-peau, equals: true }, { question: ss-rf-lymphome, equals: true }] }
+  - { situation: ss-lymphome, status: detected, any: [{ question: ss-rf-lymphome, equals: true }] }
+  - { situation: ss-lymphome, status: to-check, any: [{ question: ss-bouche-parotide, equals: true }] }
+  - { situation: ss-poussee-extraglandulaire, status: to-check, any: [{ question: ss-rf-poumon-peau, equals: true }, { question: ss-rf-neuro, equals: true }] }
+  - { situation: ss-complication-locale-biologie, status: to-check, any: [{ question: ss-bouche-parotide, equals: true }] }
+  - { situation: ss-medicaments-assechants, status: to-check, any: [{ question: ss-nouveau-medicament, equals: true }] }

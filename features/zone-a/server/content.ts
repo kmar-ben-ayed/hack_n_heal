@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import type { DiseaseProfile } from "@hk/contracts";
-import { ClinicalReference, DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic } from "../contracts.js";
+import { LAB_FIELDS } from "../ra.js";
+import { ClinicalReference, DiseasePassage, ExampleQuestion, ExampleQuestionSet, SideEffectSet, type PassageTopic, type RaThresholds } from "../contracts.js";
 
 /** data/clinical at the repository root. */
 export const DEFAULT_CLINICAL_ROOT = fileURLToPath(new URL("../../../data/clinical/", import.meta.url));
@@ -16,6 +17,8 @@ export interface ClinicalContent {
   sideEffects?: SideEffectSet[];
   /** Monitoring guides per disease (the AI analysis is offered only where one exists). */
   references?: ClinicalReference[];
+  /** Question sets the patient fills in as a weekly questionnaire (those with a `weekly` block). */
+  weekly?: ExampleQuestionSet[];
 }
 
 export interface LoadOptions {
@@ -39,9 +42,10 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT }: LoadOption
   const passages = yamlFiles(join(root, "diseases"))
     .map((f) => parseFile(f, DiseasePassage));
 
-  const examples = yamlFiles(join(root, "scales"), "questions-")
-    .map((f) => parseFile(f, ExampleQuestionSet))
-    .flatMap((s) => s.questions.map((q) => ExampleQuestion.parse({ ...q, profile: s.profile })));
+  const sets = yamlFiles(join(root, "scales"), "questions-").map((f) => parseFile(f, ExampleQuestionSet));
+  // Photo questions are for the doctor only: never shown to the AI as examples.
+  const examples = sets.flatMap((s) => s.questions.filter((q) => q.answer.type !== "photo").map((q) => ExampleQuestion.parse({ ...q, profile: s.profile })));
+  const weekly = sets.filter((s) => s.weekly);
 
   const seen = new Set<string>();
   for (const id of [...passages.map((p) => p.id), ...examples.map((e) => e.id)]) {
@@ -60,10 +64,36 @@ export function loadClinicalContent({ root = DEFAULT_CLINICAL_ROOT }: LoadOption
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  return { passages, examples, sideEffects, references };
+  checkWeeklyRules(references, weekly);
+  return { passages, examples, sideEffects, references, weekly };
+}
+
+/** Every question, score input and lab a guide's weekly rules name must exist: fail at start-up, not silently. */
+function checkWeeklyRules(references: readonly ClinicalReference[], weekly: readonly ExampleQuestionSet[]) {
+  for (const ref of references) {
+    const set = weekly.find((w) => w.profile === ref.profile);
+    const questions = new Set(set?.questions.map((q) => q.id) ?? []);
+    const inputs = ref.scores.flatMap((s) => s.compute?.inputs ?? []);
+    if ((ref.weekly_rules.length || inputs.some((i) => i.question)) && !set) throw new Error(`${ref.id}: weekly rules without a weekly questionnaire for ${ref.profile}`);
+    for (const c of [...ref.weekly_rules.flatMap((r) => r.any), ...inputs]) {
+      if (c.question && !questions.has(c.question)) throw new Error(`${ref.id}: unknown weekly question ${c.question}`);
+      if (c.lab && !(c.lab in LAB_FIELDS)) throw new Error(`${ref.id}: unknown lab value ${c.lab}`);
+    }
+  }
 }
 
 /** Passages for any of the patient's diseases, optionally limited to some topics. */
+let raCache: ClinicalReference | undefined;
+/**
+ * The RA monitoring guide from data/clinical/references, read once. Its thresholds and level names come from
+ * the med student's file; the app fails at start-up rather than run RA rules without them.
+ */
+export function raGuide(root = DEFAULT_CLINICAL_ROOT): ClinicalReference & { thresholds: RaThresholds; levels: NonNullable<ClinicalReference["levels"]> } {
+  raCache ??= (loadClinicalContent({ root }).references ?? []).find((r) => r.profile === "rheumatoid-arthritis");
+  if (!raCache?.thresholds || !raCache.levels) throw new Error("data/clinical/references: the RA guide with its thresholds and levels is missing");
+  return raCache as ClinicalReference & { thresholds: RaThresholds; levels: NonNullable<ClinicalReference["levels"]> };
+}
+
 export function passagesFor(content: ClinicalContent, profiles: readonly DiseaseProfile[], topics?: readonly PassageTopic[]) {
   return content.passages.filter((p) => profiles.includes(p.profile) && (!topics || topics.includes(p.topic)));
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LabResultInput } from "./ra.js";
-import { AgeBand, DiseaseProfile, DoctorId, Locale, PatientId, Sex } from "@hk/contracts";
+import { AgeBand, DiseaseProfile, DoctorId, Locale, ModuleId, PatientId, Sex } from "@hk/contracts";
 
 /**
  * Zone A: questionnaire engine.
@@ -67,6 +67,11 @@ export const AnswerSpec = z
     z.object({ type: z.literal("body-area") }),
     /** Free text, typed or dictated. */
     z.object({ type: z.literal("text"), maxLength: z.number().int().positive().max(2000).default(500) }),
+    /**
+     * An optional photo for the doctor (e.g. a skin lesion), stored by zone A; the answer is the photo's id.
+     * Never read by the AI: it is only sent to the doctor.
+     */
+    z.object({ type: z.literal("photo") }),
   ])
   .superRefine((s, ctx) => {
     if (s.type === "scale" && s.min >= s.max) ctx.addIssue({ code: "custom", message: "scale needs min < max" });
@@ -80,6 +85,9 @@ export type AnswerSpec = z.infer<typeof AnswerSpec>;
 /** What the patient answered. null = skipped. */
 export const AnswerValue = z.union([z.number(), z.string(), z.array(z.string()), z.boolean()]).nullable();
 export type AnswerValue = z.infer<typeof AnswerValue>;
+
+/** A photo answer holds the id (uuid) of a photo stored by zone A. */
+export const PHOTO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** True when `value` is a valid answer to `spec` (null, i.e. skipped, is always valid). */
 export function isValidAnswer(spec: AnswerSpec, value: AnswerValue): boolean {
@@ -107,6 +115,8 @@ export function isValidAnswer(spec: AnswerSpec, value: AnswerValue): boolean {
       return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every((v) => BodyArea.safeParse(v).success);
     case "text":
       return typeof value === "string" && value.trim().length > 0 && value.length <= spec.maxLength;
+    case "photo":
+      return typeof value === "string" && PHOTO_ID.test(value);
   }
 }
 
@@ -148,8 +158,25 @@ export type Question = z.infer<typeof Question>;
 // Questionnaire templates
 // ---------------------------------------------------------------------------------------------------
 
-export const TemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq", "ra-flare"]);
-export type TemplateId = z.infer<typeof TemplateId>;
+/** Questionnaires written in code (server/templates.ts). */
+export const StaticTemplateId = z.enum(["daily-checkin", "symptom-report", "ra-weekly", "ra-haq", "ra-flare"]);
+export type StaticTemplateId = z.infer<typeof StaticTemplateId>;
+/**
+ * Weekly questionnaires built from the med student's files (data/clinical/scales/questions-<profile>.yaml
+ * with a `weekly` block): "weekly-<profile>". Which ones exist is decided by the data, not by code.
+ */
+export type WeeklyTemplateId = `weekly-${string}`;
+export const WEEKLY_PREFIX = "weekly-";
+export const WeeklyTemplateId = z.string().regex(/^weekly-[a-z0-9]+(-[a-z0-9]+)*$/) as unknown as z.ZodType<WeeklyTemplateId, z.ZodTypeDef, string>;
+export const isWeeklyTemplate = (id: string): id is WeeklyTemplateId => id.startsWith(WEEKLY_PREFIX);
+export const TemplateId = z.union([StaticTemplateId, WeeklyTemplateId]);
+export type TemplateId = StaticTemplateId | WeeklyTemplateId;
+
+/** Ask a question only when an earlier answer of the same questionnaire has this value (e.g. "why?" after "no"). */
+export const AskIf = z.object({ questionId: Slug, equals: z.union([z.boolean(), z.string(), z.number()]) });
+export type AskIf = z.infer<typeof AskIf>;
+export const TemplateQuestion = QuestionContent.extend({ id: Slug, askIf: AskIf.optional() });
+export type TemplateQuestion = z.infer<typeof TemplateQuestion>;
 
 /** Hard cap on AI questions in one session, whatever a template asks for. */
 export const MAX_AI_QUESTIONS = 8;
@@ -158,7 +185,7 @@ export const QuestionnaireTemplate = z.object({
   id: TemplateId,
   version: z.number().int().positive(),
   /** The fixed backbone, asked to everyone, in this order. */
-  staticQuestions: z.array(QuestionContent.extend({ id: Slug })).min(1),
+  staticQuestions: z.array(TemplateQuestion).min(1),
   /** Append this patient's active doctor questions targeting this template. */
   includeDoctorQuestions: z.boolean(),
   maxAiQuestions: z.number().int().min(0).max(MAX_AI_QUESTIONS),
@@ -167,6 +194,10 @@ export const QuestionnaireTemplate = z.object({
 }).superRefine((t, ctx) => {
   const ids = [...t.staticQuestions, ...t.closingQuestions].map((q) => q.id);
   if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "question ids must be unique in a template" });
+  t.staticQuestions.forEach((q, i) => {
+    if (q.askIf && !t.staticQuestions.slice(0, i).some((p) => p.id === q.askIf!.questionId))
+      ctx.addIssue({ code: "custom", message: `${q.id}: askIf must point to an earlier question` });
+  });
 });
 export type QuestionnaireTemplate = z.infer<typeof QuestionnaireTemplate>;
 
@@ -293,7 +324,8 @@ export const NemotronOutput = z.discriminatedUnion("done", [
     question: z.object({
       text_fr: z.string().trim().min(5).max(300),
       topic: Topic,
-      answer: AnswerSpec,
+      // The AI never asks for a photo: photos go to the doctor only, and only where the guide plans one.
+      answer: AnswerSpec.refine((a) => a.type !== "photo", "the AI may not ask for a photo"),
       // Optional provenance: models sometimes send null or a malformed id; the engine keeps it only if it exists.
       exampleId: z.string().nullish().transform((v) => v ?? undefined),
       passageId: Slug,
@@ -339,7 +371,37 @@ export type ExampleQuestion = z.infer<typeof ExampleQuestion>;
 /** The med student's example questions for one disease: data/clinical/scales/questions-<profile>.yaml */
 export const ExampleQuestionSet = ClinicalHeader.extend({
   profile: DiseaseProfile,
-  questions: z.array(ExampleQuestion.omit({ profile: true })).min(1),
+  /**
+   * Present when the patient fills these questions in as a weekly questionnaire ("weekly-<profile>").
+   * Without it, the questions are only examples for the question engine.
+   */
+  weekly: z
+    .object({
+      version: z.number().int().positive(),
+      /** Module the doctor switches on for it (offered only to patients with this profile). */
+      module: ModuleId,
+      title: LocalizedText,
+      /** Doctor's page title. */
+      title_doctor_fr: z.string().min(3),
+      max_ai_questions: z.number().int().min(0).max(MAX_AI_QUESTIONS).default(0),
+      /** The patient is told it is due when the last one is older than this. */
+      every_days: z.number().int().positive().default(7),
+    })
+    .optional(),
+  questions: z
+    .array(
+      ExampleQuestion.omit({ profile: true }).extend({
+        /** Weekly questionnaire only: ask when an earlier answer has this value. */
+        ask_if: z.object({ question: Slug, equals: z.union([z.boolean(), z.string(), z.number()]) }).optional(),
+      }),
+    )
+    .min(1),
+}).superRefine((s, ctx) => {
+  s.questions.forEach((q, i) => {
+    if (q.ask_if && !s.questions.slice(0, i).some((p) => p.id === q.ask_if!.question))
+      ctx.addIssue({ code: "custom", message: `${q.id}: ask_if must point to an earlier question` });
+    if (q.answer.type === "photo" && !s.weekly) ctx.addIssue({ code: "custom", message: `${q.id}: a photo question needs a weekly questionnaire` });
+  });
 });
 export type ExampleQuestionSet = z.infer<typeof ExampleQuestionSet>;
 
@@ -370,13 +432,137 @@ export type ReferenceTreatment = z.infer<typeof ReferenceTreatment>;
 export const LabLimit = z.object({ id: Slug, label_fr: z.string(), unit: z.string(), low: z.number().optional(), high: z.number().optional() });
 export type LabLimit = z.infer<typeof LabLimit>;
 
+/**
+ * The RA guide's numbers (sections 3 and 5 of the monitoring guide), kept in the med student's file so he can
+ * change them without touching code. The app only compares answers with them; it never sets them.
+ */
+export const RaThresholds = z
+  .object({
+    /** Fever: temperature strictly above this (°C). */
+    fever_c: z.number().min(37).max(41),
+    /** High fever, an emergency sign: strictly above this (°C). */
+    high_fever_c: z.number().min(37).max(42),
+    /** Long morning stiffness: strictly more than this many minutes. */
+    morning_stiffness_min: z.number().int().min(1).max(600),
+    das28: z.object({
+      remission_below: z.number().positive(),
+      low_max: z.number().positive(),
+      moderate_max: z.number().positive(),
+      /** Flare: a rise of strictly more than this, or crossing above low_max. */
+      flare_rise_above: z.number().positive(),
+    }),
+    rapid3: z.object({ remission_max: z.number().min(0).max(30), high_above: z.number().min(0).max(30) }),
+    /** The HAQ is due again after this many days. */
+    haq_every_days: z.number().int().positive(),
+    /** Long corticoid treatment: strictly more than this many days. */
+    corticoids_long_days: z.number().int().positive(),
+    /** A CRP or ESR counts for the DAS28 if sampled at most this many days before. */
+    lab_recent_days: z.number().int().positive(),
+    /** Lab anomalies count for the analysis if the result is at most this many days old. */
+    lab_anomaly_days: z.number().int().positive(),
+  })
+  .refine((t) => t.das28.remission_below <= t.das28.low_max && t.das28.low_max <= t.das28.moderate_max, "DAS28 bands must go up")
+  .refine((t) => t.rapid3.remission_max <= t.rapid3.high_above, "RAPID3 bands must go up");
+export type RaThresholds = z.infer<typeof RaThresholds>;
+
+/** A paragraph of the guide kept as written: section 1 (doctor setup, patient follow-up) and section 7 (left out). */
+export const GuideParagraph = z.object({ id: Slug, title_fr: z.string().min(2), text_fr: z.string().min(3) });
+export type GuideParagraph = z.infer<typeof GuideParagraph>;
+/** A score retained by the guide (section 3): what it needs, how the guide reads it, its role in the app. */
+/**
+ * How the app computes a score from the weekly answers and the lab results, when the guide's inputs are all
+ * collected. An input without a source (`question` or `lab`) is one the app does not collect yet: the score is
+ * then shown as "non calculable" with what is missing, never as a low value.
+ */
+export const ScoreInput = z.object({
+  label_fr: z.string().min(2),
+  question: Slug.optional(),
+  /** A lab value typed by the patient (zone A lab form), sampled at most `lab_recent_days` before. */
+  lab: z.string().min(2).optional(),
+  /** Value per option id, for a single-choice question. */
+  values: z.record(z.number()).optional(),
+  weight: z.number().default(1),
+  /** ln1p: natural logarithm of (value + 1), as in the ASDAS-CRP formula. */
+  transform: z.enum(["ln1p"]).optional(),
+});
+export type ScoreInput = z.infer<typeof ScoreInput>;
+export const ScoreCompute = z.object({
+  method: z.enum(["mean", "sum"]),
+  inputs: z.array(ScoreInput).min(1),
+  /** Added to the weighted sum (0 by default). */
+  constant: z.number().default(0),
+  decimals: z.number().int().min(0).max(2).default(1),
+  /** Ordered bands: the first whose `below` is above the value; the last one has no `below`. */
+  bands: z.array(z.object({ below: z.number().optional(), label_fr: z.string().min(2) })).min(1),
+  lab_recent_days: z.number().int().positive().default(30),
+  /** Variation the guide calls relevant, shown next to the previous value. */
+  relevant_change: z.number().positive().optional(),
+});
+export type ScoreCompute = z.infer<typeof ScoreCompute>;
+export const ReferenceScore = z.object({
+  id: Slug,
+  name_fr: z.string().min(2),
+  data_fr: z.string().min(3),
+  thresholds_fr: z.string().min(3),
+  role_fr: z.string().min(3),
+  compute: ScoreCompute.optional(),
+});
+
+/** One condition of a weekly rule, on an answer of the weekly questionnaire, a computed score or a lab value. */
+export const RuleCondition = z
+  .object({
+    question: Slug.optional(),
+    score: Slug.optional(),
+    lab: z.string().min(2).optional(),
+    equals: z.union([z.boolean(), z.string(), z.number()]).optional(),
+    at_least: z.number().optional(),
+    below: z.number().optional(),
+  })
+  .refine((c) => [c.question, c.score, c.lab].filter((x) => x !== undefined).length === 1, "one of question, score or lab")
+  .refine((c) => [c.equals, c.at_least, c.below].filter((x) => x !== undefined).length === 1, "one of equals, at_least or below");
+export type RuleCondition = z.infer<typeof RuleCondition>;
+/**
+ * Maps the weekly answers to a situation of the guide. "detected": the answer states the guide's criterion;
+ * "to-check": the answer is broader than the criterion, a lead for the doctor. Alert levels are not set here:
+ * core/safety decides them from the situation's level and this status.
+ */
+export const WeeklyRule = z.object({
+  situation: Slug,
+  status: z.enum(["detected", "to-check"]),
+  any: z.array(RuleCondition).min(1),
+});
+export type WeeklyRule = z.infer<typeof WeeklyRule>;
+export type ReferenceScore = z.infer<typeof ReferenceScore>;
+
+/** How the guide names each level for the doctor (e.g. the delay for an orange situation). */
+export const ReferenceLevels = z.object({ rouge: z.string(), orange: z.string(), facteur: z.string(), vert: z.string() });
+
 export const ClinicalReference = ClinicalHeader.extend({
   profile: DiseaseProfile,
   note: z.string().optional(),
   situations: z.array(ReferenceSituation).min(1),
   treatments: z.array(ReferenceTreatment).default([]),
   lab_limits: z.array(LabLimit).default([]),
-});
+  thresholds: RaThresholds.optional(),
+  levels: ReferenceLevels.optional(),
+  /** Section 1A: what the doctor sets up at the start. */
+  setup: z.array(GuideParagraph).default([]),
+  /** Section 1B: what the patient follows between visits. */
+  follow_up: z.array(GuideParagraph).default([]),
+  /** Section 3. */
+  scores: z.array(ReferenceScore).default([]),
+  /** Section 7: deliberately outside the app. */
+  excluded: z.array(GuideParagraph).default([]),
+  /** Rules applied to the weekly questionnaire of this disease (analysis for the doctor and alerts). */
+  weekly_rules: z.array(WeeklyRule).default([]),
+}).superRefine((r, ctx) => {
+  const situations = new Set(r.situations.map((x) => x.id));
+  const scores = new Set(r.scores.map((x) => x.id));
+  for (const rule of r.weekly_rules) {
+    if (!situations.has(rule.situation)) ctx.addIssue({ code: "custom", message: `weekly_rules: unknown situation ${rule.situation}` });
+    for (const c of rule.any) if (c.score && !scores.has(c.score)) ctx.addIssue({ code: "custom", message: `weekly_rules: unknown score ${c.score}` });
+  }
+}).refine((r) => r.profile !== "rheumatoid-arthritis" || (r.thresholds && r.levels), "the RA reference needs its thresholds and level names");
 export type ClinicalReference = z.infer<typeof ClinicalReference>;
 
 /** The doctor adds catalogue questions by id; their wording always comes from the catalogue. */

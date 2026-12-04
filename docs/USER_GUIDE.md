@@ -96,8 +96,9 @@ You should see `Demo doctor ready: demo@hacknheal.test` and `Server listening at
 
 - The first start applies migrations 0000 to 0004.
 - The demo doctor's password is reset to `DEMO_DOCTOR_PASSWORD` at every start.
-- Leave `CLINIC_ORIGIN` unset on your PC. If you set it to `http://localhost:3000`, the
-  patient app on port 8081 gets blocked and shows "Connexion impossible".
+- `CLINIC_ORIGIN` lists the web origins allowed to call the API, separated by commas
+  (`http://localhost:3000,http://localhost:8081`). Leave it unset on your PC to allow any origin.
+  If it lists only port 3000, the patient app on port 8081 is blocked and shows "Connexion impossible".
 
 Quick check from another terminal: `curl.exe http://localhost:4000/core/me` should answer `{"error":"unauthorized"}`.
 That error means the API is running.

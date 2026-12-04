@@ -10,7 +10,13 @@ export interface Translator {
   translate(texts: readonly string[], locale: Target): Promise<string[]>;
 }
 
-const LANGUAGE = { ar: "arabe standard moderne", "ar-TN": "dialecte tunisien (darija), écrit en lettres arabes" } as const;
+/**
+ * The model sometimes emits U+FFFD (replacement character) in Arabic and cuts the sentence there: a patient
+ * would read half a question. Such a translation is refused and the French original is shown instead.
+ */
+const garbled = (s: string) => s.includes("�");
+
+const LANGUAGE ={ ar: "arabe standard moderne", "ar-TN": "dialecte tunisien (darija), écrit en lettres arabes" } as const;
 
 export function createNemotronTranslator(client: ChatClient): Translator {
   return {
@@ -32,6 +38,8 @@ export function createNemotronTranslator(client: ChatClient): Translator {
       const out = (extractJson(reply) as { translations?: unknown }).translations;
       if (!Array.isArray(out) || out.length !== texts.length || !out.every((s) => typeof s === "string" && s.trim()))
         throw new Error("translation: wrong shape");
+      // Throwing keeps a garbled reply out of the cache.
+      if (out.some(garbled)) throw new Error("translation: garbled characters");
       return out.map((s: string) => s.trim());
     },
   };
@@ -69,7 +77,7 @@ export async function localizeQuestion(q: Question, locale: Locale, translator: 
   } catch {
     return q;
   }
-  if (out.some((s) => findBannedPhrases(s, banned).length)) return q;
+  if (out.some((s) => garbled(s) || findBannedPhrases(s, banned).length)) return q;
 
   let i = 0;
   const next = () => out[i++]!;
