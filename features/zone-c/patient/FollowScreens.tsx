@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { type PatientScreenProps } from "@hk/ui";
-import { Button, Txt } from "@hk/ui/native";
+import { StyleSheet, View } from "react-native";
+import { color, radius, space, type PatientScreenProps } from "@hk/ui";
+import { Button, Icon, Txt } from "@hk/ui/native";
 import { ActivityKind, type ActivityInput, type ChecklistResponse, type GoalsResponse, type HygieneResponse } from "../contracts.js";
 import { atTunisianHour, dayBefore, dayOf } from "../domain/day.js";
 import { pick, tc } from "../i18n/index.js";
-import { Chip, ErrorCard, formatDate, goalLine, goalTitle, ReviewCard, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
+import { Chip, ErrorCard, formatDate, goalLine, goalTitle, ReviewCard, rowDirection, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
 
 export function HygieneScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
@@ -73,9 +74,28 @@ export function ActivityScreen({ ctx, api }: PatientScreenProps) {
       <Button ui={ui} label={tc(locale, "c.save")} onPress={save} busy={busy} />
       {notice === "saved" && <Txt ui={ui} accessibilityRole="alert">{tc(locale, "c.saved")}</Txt>}
       {notice === "error" && <ErrorCard ui={ui} />}
-      <Txt ui={ui} variant="h3">{tc(locale, "c.activity.mine")}</Txt>
+      <Txt ui={ui} variant="h3" serif>{tc(locale, "c.activity.mine")}</Txt>
       {data?.length === 0 && <Txt ui={ui} tone="muted">{tc(locale, "c.activity.empty")}</Txt>}
-      {data?.map((a) => <Txt key={a.entryId} ui={ui}>{`${formatDate(a.doneAt, locale)} · ${tc(locale, `c.activity.${a.kind}`)} · ${a.minutes} ${tc(ui.locale, "c.unit.min")}`}</Txt>)}
+      {data?.map((a) => (
+        <View key={a.entryId} style={[styles.logRow, { flexDirection: rowDirection(ui) }]}>
+          <View style={styles.logIcon}>
+            <Icon name="pulse" color={color.primary} size={18} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt ui={ui} variant="label">{tc(locale, `c.activity.${a.kind}`)}</Txt>
+            <Txt ui={ui} variant="small" tone="muted">{formatDate(a.doneAt, locale)}</Txt>
+          </View>
+          <View style={styles.minutes}>
+            <Txt ui={ui} variant="label" tone="onPrimary">{`${a.minutes} ${tc(ui.locale, "c.unit.min")}`}</Txt>
+          </View>
+        </View>
+      ))}
     </ZonePage>
   );
 }
+
+const styles = StyleSheet.create({
+  logRow: { alignItems: "center", gap: space.sm, padding: space.sm, borderRadius: radius.sheet - 4, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
+  logIcon: { width: 40, height: 40, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
+  minutes: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: color.primary },
+});

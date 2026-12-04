@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { Locale } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space, type PatientScreenProps } from "@hk/ui";
-import { Button, Card, Page, patientUi, SimLabel, Txt, type PatientUi } from "@hk/ui/native";
+import { Button, Card, Hero, Icon, Page, patientUi, SimLabel, Txt, type HeroArt, type PatientUi } from "@hk/ui/native";
 import type { Goal, LastReview } from "../contracts.js";
 import { tc, type ZoneCStringKey } from "../i18n/index.js";
 
@@ -29,10 +29,14 @@ export function useLoad<T>(api: PatientScreenProps["api"], path: string | null) 
   return { data, failed, reload };
 }
 
-/** Page with the simulated label and title; shows loading or an error with a retry until `ready`. */
-export function ZonePage({ ctx, title, ready = true, failed, onRetry, children }: {
+/** The picture in each page's banner. */
+const ART: Partial<Record<ZoneCStringKey, HeroArt>> = { "c.diet.title": "plate", "c.goals.title": "plate", "c.activity.title": "pulse" };
+
+/** Page with the simulated label and the zone banner; shows loading or an error with a retry until `ready`. */
+export function ZonePage({ ctx, title, sub, ready = true, failed, onRetry, children }: {
   ctx: PatientScreenProps["ctx"];
   title: ZoneCStringKey;
+  sub?: string;
   ready?: boolean;
   failed?: boolean;
   onRetry?: () => void;
@@ -42,7 +46,7 @@ export function ZonePage({ ctx, title, ready = true, failed, onRetry, children }
   return (
     <Page>
       {ctx.patient.simulated && <SimLabel ui={ui} text={t(ui.locale, "common.simulated")} />}
-      <Txt ui={ui} variant="h1">{tc(ui.locale, title)}</Txt>
+      <Hero ui={ui} title={tc(ui.locale, title)} sub={sub} art={ART[title] ?? "sprig"} />
       {ready ? children : failed ? <ErrorCard ui={ui} onRetry={onRetry} /> : <Txt ui={ui} tone="muted">{tc(ui.locale, "c.loading")}</Txt>}
     </Page>
   );
@@ -75,7 +79,7 @@ export function Wrap({ ui, children }: { ui: PatientUi; children: ReactNode }) {
   return <View style={[styles.wrap, { flexDirection: rowDirection(ui) }]}>{children}</View>;
 }
 
-/** A line to tick: the whole row is the button. Says "done" in words, not by colour alone. */
+/** A line to tick: the whole row is the button, a round check on the side. Says "done" in words, not by colour alone. */
 export function TickRow({ ui, label, done, onPress }: { ui: PatientUi; label: string; done: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -83,24 +87,50 @@ export function TickRow({ ui, label, done, onPress }: { ui: PatientUi; label: st
       accessibilityState={{ checked: done }}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.tick, { minHeight: ui.minTouch, flexDirection: rowDirection(ui) }, done && styles.tickOn]}
+      style={({ pressed }) => [styles.tick, { minHeight: ui.minTouch + 8, flexDirection: rowDirection(ui) }, done && styles.tickOn, pressed && { opacity: 0.85 }]}
     >
+      <View style={[styles.check, done && styles.checkOn]}>{done && <Icon name="check" color={color.onPrimary} size={14} />}</View>
       <View style={{ flex: 1 }}>
-        <Txt ui={ui} variant="label">{label}</Txt>
+        <Txt ui={ui} variant="label" tone={done ? "inkSoft" : "ink"}>{label}</Txt>
       </View>
       <Txt ui={ui} variant="small" tone={done ? "primary" : "muted"}>{tc(ui.locale, done ? "c.done" : "c.not-done")}</Txt>
     </Pressable>
   );
 }
 
+/** A heading for a block of the page, in the serif face, with an optional count on the far side. */
+export function SectionTitle({ ui, text, count }: { ui: PatientUi; text: string; count?: number }) {
+  return (
+    <View style={[styles.section, { flexDirection: rowDirection(ui) }]}>
+      <Txt ui={ui} variant="h2" serif style={{ flex: 1 }}>{text}</Txt>
+      {count !== undefined && (
+        <View style={styles.count}>
+          <Txt ui={ui} variant="small" tone="onPrimary">{String(count)}</Txt>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function ReviewCard({ ui, review }: { ui: PatientUi; review: LastReview }) {
   return (
-    <Card>
-      <Txt ui={ui} variant="h3">{tc(ui.locale, "c.review.title")}</Txt>
+    <View style={styles.review}>
+      <View style={[styles.reviewHead, { flexDirection: rowDirection(ui) }]}>
+        <View style={styles.reviewIcon}>
+          <Icon name="chat" color={color.onPrimary} size={18} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt ui={ui} variant="h3" serif>{tc(ui.locale, "c.review.title")}</Txt>
+          <Txt ui={ui} variant="small" tone="muted">{formatDate(review.at, ui.locale)}</Txt>
+        </View>
+      </View>
       <Txt ui={ui}>{tc(ui.locale, `c.review.${review.answer}`)}</Txt>
-      {review.message && <Txt ui={ui} variant="label">{`« ${review.message} »`}</Txt>}
-      <Txt ui={ui} variant="small" tone="muted">{formatDate(review.at, ui.locale)}</Txt>
-    </Card>
+      {review.message && (
+        <View style={styles.quote}>
+          <Txt ui={ui} variant="label" serif>{`« ${review.message} »`}</Txt>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -125,6 +155,14 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: "wrap", gap: space.xs },
   chip: { justifyContent: "center", paddingHorizontal: space.md, borderWidth: 1.5, borderColor: color.lineStrong, borderRadius: radius.pill, backgroundColor: color.surface },
   chipOn: { backgroundColor: color.primary, borderColor: color.primary },
-  tick: { alignItems: "center", gap: space.sm, padding: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, backgroundColor: color.surface },
-  tickOn: { borderColor: color.primary, backgroundColor: color.primarySoft },
+  tick: { alignItems: "center", gap: space.sm, padding: space.sm, paddingHorizontal: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius.sheet, backgroundColor: color.surface },
+  tickOn: { borderColor: color.surfaceSunken, backgroundColor: color.surfaceSunken },
+  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: color.lineStrong, alignItems: "center", justifyContent: "center", backgroundColor: color.surface },
+  checkOn: { backgroundColor: color.primary, borderColor: color.primary },
+  section: { alignItems: "center", gap: space.xs, marginTop: space.xs },
+  count: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.primary },
+  review: { gap: space.sm, padding: space.md, borderRadius: radius.sheet, backgroundColor: color.accentSoft },
+  reviewHead: { alignItems: "center", gap: space.sm },
+  reviewIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: color.primary },
+  quote: { padding: space.sm, borderRadius: radius.control, backgroundColor: color.surface, borderLeftWidth: 3, borderLeftColor: color.primary },
 });

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
-import { Icon, Page, Rings, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
+import { Hills, Icon, Page, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
 
 /**
  * The patient's profile: name, three figure tiles (language, age band, modules), then grouped rows.
@@ -17,16 +17,16 @@ export function ProfileScreen({ ctx, onEmergency, onLogout }: { ctx: PatientWith
 
   return (
     <Page>
-      <Txt ui={ui} variant="h1" center>{L("profile.title")}</Txt>
+      <Txt ui={ui} variant="display" center serif>{L("profile.title")}</Txt>
 
       <View style={styles.card}>
-        <Rings color={color.accent} size={200} corner="topRight" opacity={0.35} />
+        <Hills colors={["#BDC9B8", "#92AA97", "#6D8C73", "#4C6B55"]} sun={color.accentSoft} height={120} />
         <View style={[styles.who, { flexDirection: row }]}>
           <View style={styles.avatar}>
             <Txt ui={ui} variant="h2" tone="primary">{displayName.slice(0, 1).toUpperCase()}</Txt>
           </View>
           <View style={{ flex: 1 }}>
-            <Txt ui={ui} variant="h2">{displayName}</Txt>
+            <Txt ui={ui} variant="h1" serif>{displayName}</Txt>
             <Txt ui={ui} variant="small" tone="muted">{L("profile.settings-by-doctor")}</Txt>
           </View>
         </View>
@@ -35,6 +35,7 @@ export function ProfileScreen({ ctx, onEmergency, onLogout }: { ctx: PatientWith
           <Tile ui={ui} label={L("profile.age")} value={L(`profile.band.${ageBand}`)} />
           <Tile ui={ui} label={L("profile.modules")} value={String(ctx.enabledModules.length)} />
         </View>
+        <View style={{ height: 84 }} />
       </View>
 
       <Txt ui={ui} variant="h3" style={{ marginTop: space.xs }}>{L("profile.section.help")}</Txt>
@@ -81,7 +82,7 @@ const styles = StyleSheet.create({
   who: { alignItems: "center", gap: space.sm },
   avatar: { width: 64, height: 64, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
   tiles: { gap: space.xs },
-  tile: { flex: 1, gap: 2, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.card, backgroundColor: color.bg },
+  tile: { flex: 1, gap: 2, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.card, backgroundColor: color.bg, borderWidth: 1, borderColor: color.line },
   group: { gap: space.xs },
   row: { alignItems: "center", gap: space.sm, paddingHorizontal: space.sm, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
   rowIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.primarySoft },

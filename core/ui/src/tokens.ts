@@ -158,6 +158,30 @@ export const PALETTES = {
     danger: "#B3261E",
     dangerSoft: "#F9E4E1",
   },
+  /** F. Holst: forest green and sage steps on warm cream (the "Holst" swatch board, 2026-12-04). */
+  holst: {
+    label: "F · Holst",
+    bg: "#F7F3EA",
+    surface: "#FFFDF8",
+    surfaceSunken: "#EFEADF",
+    ink: "#1B2A21",
+    inkSoft: "#2F4236",
+    muted: "#4C6155",
+    line: "#E2DED2",
+    lineStrong: "#7D8B80",
+    primary: "#314C3B",
+    primaryHover: "#263C2E",
+    primarySoft: "#E4EADF",
+    onPrimary: "#FFFDF8",
+    accent: "#92AA97",
+    accentSoft: "#E3E9DE",
+    success: "#2F6E3E",
+    successSoft: "#E3EFE6",
+    warning: "#875800",
+    warningSoft: "#F6EBD8",
+    danger: "#B3261E",
+    dangerSoft: "#F9E4E1",
+  },
 } satisfies Record<string, Palette>;
 
 export interface FontPair {
@@ -243,7 +267,7 @@ export const FONT_PAIRS = {
 } satisfies Record<string, FontPair>;
 
 // ---- The two switches -------------------------------------------------------------------
-export const ACTIVE_PALETTE: keyof typeof PALETTES = "mint";
+export const ACTIVE_PALETTE: keyof typeof PALETTES = "holst";
 export const ACTIVE_FONTS: keyof typeof FONT_PAIRS = "plex";
 // -----------------------------------------------------------------------------------------
 

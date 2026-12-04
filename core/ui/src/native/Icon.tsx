@@ -1,6 +1,6 @@
 import { View, type ViewStyle } from "react-native";
 
-export type IconName = "home" | "pulse" | "capsule" | "leaf" | "user" | "back" | "next" | "globe" | "calendar" | "list" | "help" | "logout" | "check" | "chat";
+export type IconName = "home" | "pulse" | "capsule" | "leaf" | "user" | "back" | "next" | "globe" | "calendar" | "list" | "help" | "logout" | "check" | "chat" | "close" | "clock" | "question" | "plus";
 
 /**
  * Line icons drawn with plain Views, so both apps need no icon or SVG package. 2 px strokes in one
@@ -109,6 +109,36 @@ export function Icon({ name, color, size = 20 }: { name: IconName; color: string
       return (
         <View style={box}>
           <View style={{ width: s(6), height: s(11), marginTop: -s(3), borderRightWidth: w, borderBottomWidth: w, borderColor: color, transform: [{ rotate: "45deg" }] }} />
+        </View>
+      );
+    case "close":
+      return (
+        <View style={box}>
+          <View style={abs({ width: s(14), height: w, borderRadius: w, backgroundColor: color, transform: [{ rotate: "45deg" }] })} />
+          <View style={abs({ width: s(14), height: w, borderRadius: w, backgroundColor: color, transform: [{ rotate: "-45deg" }] })} />
+        </View>
+      );
+    case "plus":
+      return (
+        <View style={box}>
+          <View style={abs({ width: s(14), height: w, borderRadius: w, backgroundColor: color })} />
+          <View style={abs({ width: w, height: s(14), borderRadius: w, backgroundColor: color })} />
+        </View>
+      );
+    case "clock":
+      return (
+        <View style={box}>
+          <View style={{ width: s(16), height: s(16), borderRadius: s(8), borderWidth: w, borderColor: color }} />
+          <View style={abs({ top: s(5), left: s(10) - w / 2, width: w, height: s(5.5), borderRadius: w, backgroundColor: color })} />
+          <View style={abs({ top: s(10) - w / 2, left: s(10) - w / 2, width: s(4), height: w, borderRadius: w, backgroundColor: color })} />
+        </View>
+      );
+    case "question":
+      return (
+        <View style={box}>
+          <View style={abs({ top: s(2.5), width: s(9), height: s(9), borderRadius: s(4.5), borderWidth: w, borderColor: color, borderLeftColor: "transparent", borderBottomColor: "transparent", transform: [{ rotate: "-45deg" }] })} />
+          <View style={abs({ top: s(10), width: w, height: s(3.5), borderRadius: w, backgroundColor: color })} />
+          <View style={abs({ top: s(15), width: w * 1.3, height: w * 1.3, borderRadius: w, backgroundColor: color })} />
         </View>
       );
     case "chat":

@@ -6,4 +6,5 @@ export { Button, type ButtonVariant } from "./Button.js";
 export { TextField } from "./Field.js";
 export { Card, Page, SimLabel, Tag } from "./Surface.js";
 export { Icon, type IconName } from "./Icon.js";
-export { DotRing, Rings, Meter } from "./Graphics.js";
+export { Hero, type HeroArt } from "./Hero.js";
+export { CapsulesArt, DotRing, Hills, Meter, PlateArt, PulseArt, Rings, Sprig } from "./Graphics.js";

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { Text } from "./Text.js";
+import { Hero, patientUi } from "@hk/ui/native";
 import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import { formatGL, GlucoseContext, Meal, toMgDl, GLUCOSE_MAX_MGDL, GLUCOSE_MIN_MGDL, type GlucoseReading } from "../glucose.js";
 import { ta } from "../i18n/index.js";
@@ -86,7 +87,7 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Text style={[font, { fontWeight: "700" }, dir]}>{ta(locale, "a.glucose.title")}</Text>
+      <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.glucose.title")} art="pulse" />
 
       {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}
       {!crisis && level > 0 && <SafetyPanel kind={level as 2 | 3} locale={locale} theme={theme} rtl={rtl} />}

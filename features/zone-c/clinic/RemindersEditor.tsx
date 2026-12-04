@@ -29,21 +29,26 @@ export function RemindersEditor({ patient, api }: ClinicPageProps) {
   }
 
   return (
-    <div className="card stack">
-      <h2>Rappels du patient</h2>
-      <p className="muted">Affichés dans l&apos;application, à cocher chaque jour, sans notification sur le téléphone. Pas de dose ici : elle reste dans le plan de traitement.</p>
+    <div className="card kit">
+      <div className="kit-head">
+        <div>
+          <h2 className="kit-title">Rappels du patient</h2>
+          <p className="muted small">Affichés dans l&apos;application, à cocher chaque jour, sans notification sur le téléphone. Pas de dose ici : elle reste dans le plan de traitement.</p>
+        </div>
+        {list && <span className="badge badge-primary">{list.length} rappel{list.length > 1 ? "s" : ""}</span>}
+      </div>
       {list && (
         <>
-          {list.length === 0 && <p className="muted">Aucun rappel.</p>}
+          {list.length === 0 && <div className="kit-empty">Aucun rappel. Ajoutez le premier ci-dessous.</div>}
           {list.map((r) => (
-            <fieldset key={r.id} className="row" style={{ border: 0, padding: 0, margin: 0 }}>
+            <fieldset key={r.id} className="row kit-row">
               <legend className="sr-only">Rappel</legend>
               <input className="input" type="time" style={{ width: 120 }} aria-label="Heure" value={r.time} onChange={(e) => edit(r.id, { time: e.target.value })} />
               <input className="input" style={{ flex: 1, minWidth: 180 }} aria-label="Rappel" maxLength={120} value={r.text} onChange={(e) => edit(r.id, { text: e.target.value })} />
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNotice(null); setList(list.filter((x) => x.id !== r.id)); }}>Retirer</button>
             </fieldset>
           ))}
-          <div className="row">
+          <div className="kit-foot">
             <button
               type="button"
               className="btn btn-secondary"
@@ -52,6 +57,7 @@ export function RemindersEditor({ patient, api }: ClinicPageProps) {
             >
               + Ajouter un rappel
             </button>
+            <span className="spacer" />
             <button type="button" className="btn" onClick={save}>Enregistrer les rappels</button>
           </div>
         </>

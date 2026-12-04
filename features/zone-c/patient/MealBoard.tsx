@@ -170,7 +170,7 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
 
   return (
     <>
-      <Txt ui={ui} variant="h2">{tc(locale, "c.diet.meals")}</Txt>
+      <Txt ui={ui} variant="h2" serif>{tc(locale, "c.diet.meals")}</Txt>
       {!recent.data && <Txt ui={ui} tone="muted">{tc(locale, recent.failed ? "c.error" : "c.loading")}</Txt>}
       {notice === "sent" && (
         <Card>
@@ -187,7 +187,7 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
           return (
             <View key={s} style={[styles.card, open === s && styles.cardOpen, { minWidth: ui.fs(220) }]}>
               <View style={[row(ui), styles.head]}>
-                <Txt ui={ui} variant="h3" style={{ flex: 1 }}>{tc(locale, `c.meal.${s}`)}</Txt>
+                <Txt ui={ui} variant="h3" serif style={{ flex: 1 }}>{tc(locale, `c.meal.${s}`)}</Txt>
                 {p && <Txt ui={ui} variant="small" tone="inkSoft">{tc(locale, "c.meal.planned", { time: p })}</Txt>}
               </View>
 

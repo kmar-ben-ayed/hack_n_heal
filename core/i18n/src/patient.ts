@@ -111,6 +111,7 @@ const fr = {
   "visit.title": "Prochain rendez-vous",
   "visit.in": "dans {n} jour(s)",
   "visit.today": "aujourd'hui",
+  "home.note": "Ce que vous notez ici aide votre médecin à voir votre quotidien.",
   "day.title": "Ma journée",
   "day.done": "{done} sur {total} faits aujourd'hui",
   "day.none": "Rien de prévu aujourd'hui",
@@ -225,6 +226,7 @@ const ar: Record<PatientStringKey, string> = {
   "visit.title": "الموعد القادم",
   "visit.in": "بعد {n} يوم",
   "visit.today": "اليوم",
+  "home.note": "ما تسجّله هنا يساعد طبيبك على رؤية حياتك اليومية.",
   "day.title": "يومي",
   "day.done": "{done} من {total} تمّت اليوم",
   "day.none": "لا شيء مبرمج اليوم",
@@ -272,6 +274,7 @@ const arTN: Record<PatientStringKey, string> = {
   "week.title": "الجمعة متاعي",
   "week.sub": "اللي بعثتو، نهار بنهار.",
   "visit.title": "الموعد الجاي",
+  "home.note": "اللي تكتبو هوني يعاون الطبيب متاعك يشوف نهارك.",
   "day.title": "النهار متاعي",
   "day.done": "{done} من {total} تعملو اليوم",
 };

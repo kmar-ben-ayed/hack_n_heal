@@ -3,6 +3,7 @@
   "fr": {
     "a.daily-checkin.title": "Mon point du jour",
     "a.symptom-form.title": "Je ressens quelque chose",
+    "a.back-to-questions": "Retour aux questions",
     "a.history": "Mes réponses",
     "a.next": "Suivant",
     "a.skip": "Passer",
@@ -150,6 +151,7 @@
   "ar": {
     "a.daily-checkin.title": "حالتي اليوم",
     "a.symptom-form.title": "أشعر بشيء",
+    "a.back-to-questions": "العودة إلى الأسئلة",
     "a.history": "إجاباتي",
     "a.next": "التالي",
     "a.skip": "تخطي",
@@ -297,6 +299,7 @@
   "ar-TN": {
     "a.daily-checkin.title": "حالتي اليوم",
     "a.symptom-form.title": "نحس بحاجة",
+    "a.back-to-questions": "ارجع للأسئلة",
     "a.history": "إجاباتي",
     "a.next": "اللي بعدو",
     "a.skip": "فوّت",

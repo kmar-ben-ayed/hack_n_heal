@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { routesFor, type ActivityItem, type ModuleId, type PatientWithModules } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
 import { color, createZoneApi, radius, space } from "@hk/ui";
-import { DotRing, Icon, Meter, Page, Rings, SimLabel, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
+import { DotRing, Icon, Meter, Page, Rings, SimLabel, Sprig, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
 import { API_URL } from "../lib/config";
 import { buildDashboard, type FeedItem } from "../lib/dashboard";
 import { tokenStore } from "../lib/storage";
@@ -60,7 +60,6 @@ export function HomeScreen({
 
   const paths = useMemo(() => new Map(routesFor(zones, ctx.enabledModules, "patient").map((r) => [r.route.moduleId, `${r.zone}${r.route.path}`] as const)), [ctx.enabledModules.join()]);
   const dash = buildDashboard({ activity, enabled: ctx.enabledModules, paths, weeklyDue, newReplies });
-  const max = Math.max(1, ...dash.week.map((w) => w.count));
   const tasks = dash.feed.filter((f) => f.state !== "info");
   const doneCount = tasks.filter((f) => f.state === "done").length;
   const zonesToday = (["a", "b", "c"] as const)
@@ -81,28 +80,29 @@ export function HomeScreen({
         <EmergencyButton ui={ui} onPress={() => setSos(true)} />
       </View>
       <Page>
-        {/* Greeting */}
+        {/* Greeting: a soft hello, the name large in the serif face, the avatar on the far side */}
         <View style={[styles.hello, { flexDirection: row }]}>
-          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no">
-            <Txt ui={ui} variant="h2" tone="primary">{firstName.slice(0, 1).toUpperCase()}</Txt>
-          </View>
           <View style={{ flex: 1 }}>
-            <Txt ui={ui} variant="h1">{`${L("home.greeting")} ${firstName}`}</Txt>
+            <Txt ui={ui} variant="h3" tone="inkSoft">{`${L("home.greeting")},`}</Txt>
+            <Txt ui={ui} variant="display" serif>{firstName}</Txt>
             <Txt ui={ui} tone="muted">{`${today(locale)} · ${L("home.sub")}`}</Txt>
+          </View>
+          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no">
+            <Txt ui={ui} variant="h1" tone="onPrimary" serif>{firstName.slice(0, 1).toUpperCase()}</Txt>
           </View>
         </View>
 
         {/* My day: what is done today, as a ring of dots and one meter per zone */}
         {tasks.length > 0 && (
           <View style={styles.day}>
-            <Rings color={color.accent} size={220} corner="topRight" opacity={0.22} />
-            <Rings color={color.surface} size={140} corner="bottomLeft" opacity={0.08} />
+            <Sprig color={color.accent} size={170} corner={ui.rtl ? "topLeft" : "topRight"} opacity={0.32} tilt={ui.rtl ? 28 : -28} />
+            <Rings color={color.surface} size={140} corner={ui.rtl ? "bottomRight" : "bottomLeft"} opacity={0.07} />
             <View style={[styles.dayRow, { flexDirection: row }]}>
               <DotRing done={doneCount} total={tasks.length} size={ui.fontScale > 1.2 ? 120 : 108} on={color.accent} off="rgba(255,255,255,0.18)">
                 <Txt ui={ui} variant="h1" tone="onPrimary" center>{`${doneCount}/${tasks.length}`}</Txt>
               </DotRing>
               <View style={{ flex: 1, gap: space.xs }}>
-                <Txt ui={ui} variant="h2" tone="onPrimary">{L("day.title")}</Txt>
+                <Txt ui={ui} variant="h1" tone="onPrimary" serif>{L("day.title")}</Txt>
                 <Txt ui={ui} variant="small" tone="onPrimary" style={{ opacity: 0.85 }}>{t(locale, "day.done", { done: doneCount, total: tasks.length })}</Txt>
                 {zonesToday.map((z) => (
                   <View key={z.zone} style={{ gap: 4 }}>
@@ -137,58 +137,58 @@ export function HomeScreen({
           </View>
         )}
 
-        {/* Today, like notifications */}
-        <View style={[styles.sectionHead, { flexDirection: row }]}>
-          <Txt ui={ui} variant="h2" style={{ flex: 1 }}>{L("home.today")}</Txt>
-          {dash.feed.some((f) => f.state === "todo") && (
-            <View style={styles.countBadge}>
-              <Txt ui={ui} variant="small" tone="onPrimary">{dash.feed.filter((f) => f.state === "todo").length}</Txt>
+        {/* The week as a strip of date pills: today dark, a dot under each day with something sent */}
+        <View style={[styles.strip, { flexDirection: row }]}>
+          {dash.week.map((w) => (
+            <View
+              key={w.key}
+              style={[styles.datePill, w.today && styles.datePillToday]}
+              accessible
+              accessibilityLabel={`${w.date.toLocaleDateString(loc(locale), { weekday: "long", day: "numeric" })} : ${w.count}`}
+            >
+              <Txt ui={ui} variant="small" tone={w.today ? "onPrimary" : "muted"} center style={{ fontSize: ui.fs(12) }}>
+                {w.date.toLocaleDateString(loc(locale), { weekday: "short" }).replace(".", "")}
+              </Txt>
+              <Txt ui={ui} variant="h3" tone={w.today ? "onPrimary" : "ink"} center serif>{String(w.date.getDate()).padStart(2, "0")}</Txt>
+              <View style={[styles.pillDot, w.count > 0 && { backgroundColor: w.today ? color.accent : color.primary }]} />
+            </View>
+          ))}
+        </View>
+        <View style={[styles.weekLine, { flexDirection: row }]}>
+          <Txt ui={ui} variant="small" tone="muted" style={{ flex: 1 }}>{L("week.sub")}</Txt>
+          <Txt ui={ui} variant="label" tone="primary">{`${dash.activeDays}/7 ${L("week.active")}`}</Txt>
+        </View>
+
+        {/* Today's plan: progress, then a timeline like a checklist (to-dos, news, then what is sent) */}
+        <View style={styles.plan}>
+          <View style={[styles.sectionHead, { flexDirection: row }]}>
+            <View style={{ flex: 1 }}>
+              <Txt ui={ui} variant="h2" serif>{L("home.today")}</Txt>
+              {tasks.length > 0 && <Txt ui={ui} variant="small" tone="muted">{t(locale, "day.done", { done: doneCount, total: tasks.length })}</Txt>}
+            </View>
+            {dash.feed.some((f) => f.state === "todo") && (
+              <View style={styles.countBadge}>
+                <Txt ui={ui} variant="small" tone="onPrimary">{dash.feed.filter((f) => f.state === "todo").length}</Txt>
+              </View>
+            )}
+          </View>
+          {tasks.length > 0 && (
+            <View style={[styles.planBar, { flexDirection: row }]}>
+              <View style={{ flex: 1 }}>
+                <Meter value={doneCount} max={tasks.length} track={color.surfaceSunken} fill={color.primary} height={10} />
+              </View>
+              <Txt ui={ui} variant="label" tone="primary">{`${Math.round((doneCount / tasks.length) * 100)} %`}</Txt>
             </View>
           )}
-        </View>
-        {dash.feed.length === 0 ? (
-          <View style={styles.empty}>
-            <Txt ui={ui} tone="inkSoft" center>{L("home.today-empty")}</Txt>
-          </View>
-        ) : (
-          <View style={{ gap: space.xs }} accessibilityRole="list">
-            {dash.feed.map((f) => (
-              <Notice key={f.kind} ui={ui} item={f} L={L} onOpen={onOpen} />
-            ))}
-          </View>
-        )}
-
-        {/* The week */}
-        <View style={styles.week}>
-          <View style={[styles.weekHead, { flexDirection: row }]}>
-            <View style={{ flex: 1 }}>
-              <Txt ui={ui} variant="h3">{L("week.title")}</Txt>
-              <Txt ui={ui} variant="small" tone="muted">{L("week.sub")}</Txt>
+          {dash.feed.length === 0 ? (
+            <Txt ui={ui} tone="inkSoft" center style={{ paddingVertical: space.md }}>{L("home.today-empty")}</Txt>
+          ) : (
+            <View accessibilityRole="list">
+              {dash.feed.map((f, i) => (
+                <Step key={f.kind} ui={ui} item={f} L={L} onOpen={onOpen} last={i === dash.feed.length - 1} />
+              ))}
             </View>
-            <View style={styles.bigNumber}>
-              <Txt ui={ui} variant="h1" tone="primary">{`${dash.activeDays}/7`}</Txt>
-              <Txt ui={ui} variant="small" tone="muted" center>{L("week.active")}</Txt>
-            </View>
-          </View>
-          <View style={[styles.steps, { flexDirection: row }]} accessibilityElementsHidden importantForAccessibility="no">
-            {dash.week.map((w) => (
-              <View key={w.key} style={[styles.step, w.count > 0 && styles.stepOn, w.today && w.count === 0 && styles.stepToday]} />
-            ))}
-          </View>
-          <View style={[styles.bars, { flexDirection: row }]}>
-            {dash.week.map((w) => (
-              <View key={w.key} style={styles.barCol} accessible accessibilityLabel={`${w.date.toLocaleDateString(loc(locale), { weekday: "long" })} : ${w.count}`}>
-                <View style={styles.barTrack}>
-                  <View style={[styles.barFill, { height: `${Math.max(w.count ? 14 : 0, (w.count / max) * 100)}%` }, w.today ? styles.barToday : null]} />
-                </View>
-                <View style={[styles.dayChip, w.today && styles.dayChipToday]}>
-                  <Txt ui={ui} variant="small" tone={w.today ? "onPrimary" : "muted"} center>
-                    {w.date.toLocaleDateString(loc(locale), { weekday: "narrow" })}
-                  </Txt>
-                </View>
-              </View>
-            ))}
-          </View>
+          )}
         </View>
 
         {/* One tile per zone the doctor switched on: opens its tab */}
@@ -212,14 +212,24 @@ export function HomeScreen({
             ))}
           </View>
         )}
+
+        {/* A quiet note on what the app is for (a fact, never a promise about health) */}
+        <View style={[styles.note, { flexDirection: row }]}>
+          <Sprig color={color.accent} size={120} corner={ui.rtl ? "bottomLeft" : "bottomRight"} opacity={0.35} tilt={ui.rtl ? -20 : 20} />
+          <Txt ui={ui} variant="display" tone="primary" serif style={styles.quote}>{ui.rtl ? "”" : "“"}</Txt>
+          <Txt ui={ui} variant="h3" tone="inkSoft" serif style={{ flex: 1, paddingTop: space.xs }}>{L("home.note")}</Txt>
+        </View>
       </Page>
       <EmergencySheet ui={ui} open={sos} onClose={() => setSos(false)} />
     </>
   );
 }
 
-/** One "today" line: icon, title, one fact, a state tag. Opens its module when it has one. */
-function Notice({ ui, item, L, onOpen }: { ui: PatientUi; item: FeedItem; L: (k: PatientStringKey, v?: Record<string, number>) => string; onOpen: (path: string) => void }) {
+/**
+ * One line of today's timeline: a check circle on a thin rail (filled once something is sent, a dot for
+ * news), the title and one fact, and a chevron when it opens a module.
+ */
+function Step({ ui, item, L, onOpen, last }: { ui: PatientUi; item: FeedItem; L: (k: PatientStringKey, v?: Record<string, number>) => string; onOpen: (path: string) => void; last: boolean }) {
   const row = ui.rtl ? "row-reverse" : "row";
   const body = L(`feed.${item.kind}.${item.state}` as PatientStringKey, { n: item.count });
   const done = item.state === "done";
@@ -230,19 +240,28 @@ function Notice({ ui, item, L, onOpen }: { ui: PatientUi; item: FeedItem; L: (k:
       accessibilityLabel={`${L(`feed.${item.kind}` as PatientStringKey)}. ${body} ${L(`feed.tag.${item.state}`)}`}
       disabled={!item.path}
       onPress={() => item.path && onOpen(item.path)}
-      style={({ pressed }) => [styles.notice, { minHeight: ui.minTouch + 20, flexDirection: row }, done && styles.noticeDone, info && styles.noticeInfo, pressed && { opacity: 0.88 }]}
+      style={({ pressed }) => [styles.step, { minHeight: ui.minTouch + 16, flexDirection: row }, pressed && { backgroundColor: color.primarySoft }]}
     >
-      <View style={[styles.noticeIcon, done && { backgroundColor: color.surface }, info && { backgroundColor: color.primary }]}>
-        <Icon name={done ? "check" : FEED_ICON[item.kind]} color={info ? color.onPrimary : color.primary} />
-        {item.state === "todo" && <View style={styles.dot} />}
+      <View style={styles.railCol}>
+        <View style={[styles.check, done && styles.checkDone, info && styles.checkInfo]}>
+          {done ? <Icon name="check" color={color.onPrimary} size={16} /> : info ? <View style={styles.infoDot} /> : null}
+        </View>
+        {!last && <View style={styles.rail} />}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt ui={ui} variant="label" tone={done ? "inkSoft" : "ink"}>{L(`feed.${item.kind}` as PatientStringKey)}</Txt>
+      <View style={{ flex: 1, gap: 2, paddingVertical: space.xs }}>
+        <View style={[{ flexDirection: row, alignItems: "center", gap: 6 }]}>
+          <Icon name={FEED_ICON[item.kind]} color={color.primary} size={16} />
+          <Txt ui={ui} variant="label" tone={done ? "inkSoft" : "ink"} style={{ flexShrink: 1 }}>{L(`feed.${item.kind}` as PatientStringKey)}</Txt>
+        </View>
         <Txt ui={ui} variant="small" tone="muted">{body}</Txt>
       </View>
-      <View style={[styles.tag, item.state === "todo" && styles.tagTodo, info && styles.tagInfo]}>
-        <Txt ui={ui} variant="small" tone={item.state === "todo" || info ? "onPrimary" : "muted"}>{L(`feed.tag.${item.state}`)}</Txt>
-      </View>
+      {item.state === "todo" ? (
+        <View style={styles.tagTodo}>
+          <Txt ui={ui} variant="small" tone="onPrimary">{L("feed.tag.todo")}</Txt>
+        </View>
+      ) : item.path ? (
+        <Icon name={ui.rtl ? "back" : "next"} color={color.muted} size={16} />
+      ) : null}
     </Pressable>
   );
 }
@@ -250,7 +269,7 @@ function Notice({ ui, item, L, onOpen }: { ui: PatientUi; item: FeedItem; L: (k:
 const styles = StyleSheet.create({
   top: { alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.xs, width: "100%", maxWidth: 560, alignSelf: "center" },
   hello: { alignItems: "center", gap: space.sm },
-  avatar: { width: 56, height: 56, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft, borderWidth: 3, borderColor: color.surface },
+  avatar: { width: 64, height: 64, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.primary, borderWidth: 3, borderColor: color.surface },
 
   day: { padding: space.lg, borderRadius: radius.sheet + 4, backgroundColor: color.primary, overflow: "hidden" },
   dayRow: { alignItems: "center", gap: space.md },
@@ -259,33 +278,28 @@ const styles = StyleSheet.create({
   visitIcon: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.surface },
   visitPill: { paddingHorizontal: space.sm, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: color.primary },
 
-  sectionHead: { alignItems: "center", gap: space.xs, marginTop: space.xs },
+  sectionHead: { alignItems: "center", gap: space.xs },
   countBadge: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.primary },
-  empty: { padding: space.lg, borderRadius: radius.sheet, backgroundColor: color.surfaceSunken },
 
-  notice: { alignItems: "center", gap: space.sm, padding: space.sm, paddingRight: space.sm, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
-  noticeDone: { backgroundColor: color.surfaceSunken, borderColor: color.surfaceSunken },
-  noticeInfo: { backgroundColor: color.primarySoft, borderColor: color.primarySoft },
-  noticeIcon: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: color.accentSoft },
-  dot: { position: "absolute", top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: color.accent, borderWidth: 2, borderColor: color.surface },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: color.surface },
-  tagTodo: { backgroundColor: color.primary },
-  tagInfo: { backgroundColor: color.primary },
+  strip: { gap: 6, marginTop: space.xs },
+  datePill: { flex: 1, alignItems: "center", gap: 2, paddingVertical: space.xs, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
+  datePillToday: { backgroundColor: color.primary, borderColor: color.primary, transform: [{ scale: 1.06 }] },
+  pillDot: { width: 6, height: 6, borderRadius: 3, marginTop: 2, backgroundColor: "transparent" },
+  weekLine: { alignItems: "center", gap: space.xs, marginTop: -space.xs },
 
-  week: { gap: space.md, padding: space.md, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, marginTop: space.xs },
-  weekHead: { alignItems: "center", gap: space.sm },
-  bigNumber: { alignItems: "center", maxWidth: 110 },
-  steps: { gap: 6 },
-  step: { flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: color.surfaceSunken },
-  stepOn: { backgroundColor: color.primary },
-  stepToday: { borderWidth: 2, borderColor: color.accent, backgroundColor: color.surface },
-  bars: { gap: 8, height: 150, alignItems: "flex-end" },
-  barCol: { flex: 1, height: "100%", alignItems: "center", gap: 6 },
-  barTrack: { flex: 1, width: "100%", maxWidth: 34, justifyContent: "flex-end", borderRadius: radius.pill, backgroundColor: color.surfaceSunken, overflow: "hidden" },
-  barFill: { width: "100%", borderRadius: radius.pill, backgroundColor: color.accent },
-  barToday: { backgroundColor: color.primary },
-  dayChip: { minWidth: 28, paddingHorizontal: 4, paddingVertical: 2, borderRadius: radius.pill },
-  dayChipToday: { backgroundColor: color.primary },
+  plan: { gap: space.sm, padding: space.md, borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
+  planBar: { alignItems: "center", gap: space.sm },
+  step: { alignItems: "stretch", gap: space.sm, borderRadius: radius.card, paddingHorizontal: 4 },
+  railCol: { width: 26, alignItems: "center", paddingTop: space.sm },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: color.lineStrong, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" },
+  checkDone: { backgroundColor: color.primary, borderColor: color.primary },
+  checkInfo: { borderColor: color.primary },
+  infoDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.primary },
+  rail: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.line },
+  tagTodo: { alignSelf: "center", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: color.primary },
+
+  note: { gap: space.xs, padding: space.lg, paddingBottom: space.xl, overflow: "hidden", borderRadius: radius.sheet, backgroundColor: color.accentSoft },
+  quote: { fontSize: 64, lineHeight: 64, marginTop: -8 },
 
   tiles: { gap: space.xs },
   tile: { flex: 1, gap: 4, padding: space.sm, overflow: "hidden", borderRadius: radius.sheet, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },

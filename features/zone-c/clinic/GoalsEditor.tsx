@@ -117,12 +117,16 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
   }
 
   return (
-    <div className="card stack">
-      <h2>Objectifs d&apos;hygiène de vie</h2>
-      <p className="muted">Montrés au patient tels quels, dans sa langue.</p>
+    <div className="card kit">
+      <div className="kit-head">
+        <div>
+          <h2 className="kit-title">Objectifs d&apos;hygiène de vie</h2>
+          <p className="muted small">Montrés au patient tels quels, dans sa langue.</p>
+        </div>
+      </div>
       {rows && (
         <>
-          <section className="stack-sm" aria-labelledby="c-limits">
+          <section className="kit-section stack-sm" aria-labelledby="c-limits">
             <h3 id="c-limits">Limites par jour</h3>
             <p className="small muted">Touchez un rond pour fixer une limite. Une ligne vide n&apos;est pas envoyée.</p>
             {ROWS.map(({ nutrient, label, units }) => {
@@ -173,7 +177,7 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
             )}
           </section>
 
-          <section className="stack-sm" aria-labelledby="c-remarks">
+          <section className="kit-section stack-sm" aria-labelledby="c-remarks">
             <h3 id="c-remarks">Remarques générales</h3>
             <textarea
               id="c-remarks-text"
@@ -189,14 +193,14 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
             <span className="small muted">{remarks.length}/1000 · Le patient lit ce texte tel quel.</span>
           </section>
 
-          <section className="stack-sm" aria-labelledby="c-times">
+          <section className="kit-section stack-sm" aria-labelledby="c-times">
             <h3 id="c-times">Horaires des repas</h3>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
               {slots.map((slot) => {
                 const t = times[slot] || null;
                 const set = (time: string) => { setNotice(null); setTimes({ ...times, [slot]: time }); };
                 return (
-                  <div key={slot} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 12, minWidth: 160, border: `1px solid ${t ? "var(--c-primary)" : "var(--c-line)"}`, borderRadius: 16 }}>
+                  <div key={slot} className={`clock-card ${t ? "on" : ""}`}>
                     <span style={{ fontWeight: 600 }}>{SLOT_FR[slot]}</span>
                     <MealClock label={SLOT_FR[slot]} value={t} fallback={USUAL_TIME[slot]} onChange={set} />
                     <input className="input" type="time" aria-label={`${SLOT_FR[slot]} : heure exacte`} style={{ width: 120, textAlign: "center", fontVariantNumeric: "tabular-nums" }} value={t ?? ""} onChange={(e) => set(e.target.value)} />
@@ -211,11 +215,14 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
             <span className="small muted">Facultatif. Faites tourner la grande aiguille (l&apos;heure suit), utilisez les flèches du clavier, ou tapez l&apos;heure exacte. Les repas suivent le rythme choisi plus bas.</span>
           </section>
 
-          <button type="button" className="btn" onClick={save}>Enregistrer les objectifs</button>
+          <div className="kit-foot">
+            <span className="spacer" />
+            <button type="button" className="btn" onClick={save}>Enregistrer les objectifs</button>
+          </div>
         </>
       )}
       {settings && (
-        <div className="row">
+        <div className="row kit-section">
           <label className="field">
             <span className="label">Région (météo)</span>
             <select className="input" value={settings.governorate ?? ""} onChange={(e) => saveSettings({ ...settings, governorate: (e.target.value || null) as Governorate | null })}>
