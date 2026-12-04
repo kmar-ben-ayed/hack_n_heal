@@ -123,9 +123,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     const append = (patientId: PatientId, type: string, payload: Record<string, unknown>, occurredAt?: string, source: JournalEntry["source"] = "patient") =>
       journal.append(makeEntry({ patientId, zone: "zone-c", type, payload, occurredAt, source }, now));
     const isFuture = (iso: string) => Date.parse(iso) > now().getTime() + 5 * 60_000;
-    /** A forgotten activity can still be noted the next day, not later: the doctor's coverage stays honest. */
-    const isTooOld = (iso: string) => dayOf(iso) < dayBefore(today());
-    /** Meals are noted the same day: the patient tells what they ate today, while they remember it. */
+    /** Meals and activities are noted the same day, while the patient remembers them. */
     const isNotToday = (iso: string) => dayOf(iso) !== today();
     /** Photos sent in the last hour, per patient: a phone stuck in a loop cannot fill the journal. */
     const photosSent = new Map<string, number[]>();
@@ -346,7 +344,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
       const ctx = await patientWith(req, reply, "c.activity");
       if (!ctx) return reply;
       if (isFuture(input.doneAt)) return badRequest(reply, "doneAt is in the future");
-      if (isTooOld(input.doneAt)) return badRequest(reply, "only today or yesterday");
+      if (isNotToday(input.doneAt)) return badRequest(reply, "only today");
       const entry = await append(ctx.patient.id, "c.activity", input, input.doneAt);
       return reply.code(201).send({ entryId: entry.id });
     });
@@ -360,7 +358,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
           return p.success ? [{ ...p.data, entryId: e.id }] : [];
         })
         .reverse()
-        .slice(0, 20);
+        .slice(0, 60);
     });
 
     const hygieneFor = (ctx: PatientWithModules) => content.hygiene.filter((h) => !h.profiles || h.profiles.some((p) => ctx.patient.profiles.includes(p)));

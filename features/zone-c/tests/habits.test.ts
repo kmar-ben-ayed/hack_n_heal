@@ -152,9 +152,12 @@ describe("meal rhythm", () => {
 
 describe("the week and the doctor's day-by-day view", () => {
   it("lists seven days, newest first, with no nutrient", async () => {
-    const { call, meal } = await setup();
+    const { call, at, meal } = await setup();
     await meal();
+    // Noted on the day itself: the app takes today's activity only.
+    at("2026-12-01T11:00:00.000Z");
     await call("patient", "POST", "/activity", { doneAt: "2026-12-01T10:00:00.000Z", kind: "walk", minutes: 20 });
+    at(NOW.toISOString());
     const week = (await call("patient", "GET", "/week")).json<WeekDay[]>();
     expect(week).toHaveLength(7);
     expect(week[0]).toEqual({ day: DAY, meals: 1, activityMinutes: 0, goalsDone: 0 });

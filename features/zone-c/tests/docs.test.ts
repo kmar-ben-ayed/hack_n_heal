@@ -71,11 +71,11 @@ describe("the doctor's diet advice as Tunisian foods", () => {
 });
 
 describe("dated activity and meals", () => {
-  it("takes an activity from today or yesterday, a meal from today only", async () => {
+  it("takes an activity and a meal from today only", async () => {
     const { call } = await setup();
     const activity = (doneAt: string) => call("patient", "POST", "/activity", { doneAt, kind: "walk", minutes: 20 });
-    expect((await activity("2026-12-01T17:00:00.000Z")).statusCode).toBe(201);
-    expect((await activity("2026-11-30T17:00:00.000Z")).statusCode).toBe(400);
+    expect((await activity("2026-12-02T08:00:00.000Z")).statusCode).toBe(201);
+    expect((await activity("2026-12-01T17:00:00.000Z")).statusCode).toBe(400);
     const meal = (eatenAt: string) => call("patient", "POST", "/meals", { eatenAt, slot: "dinner", items: [{ freeText: "soupe" }], sharedPlate: false, saltAddedAtTable: false });
     // Today starts at midnight, Tunisian time (23:00 UTC the day before).
     expect((await meal("2026-12-01T23:30:00.000Z")).statusCode).toBe(201);
