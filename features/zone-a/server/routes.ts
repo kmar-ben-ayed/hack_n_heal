@@ -645,7 +645,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
     app.get("/events", patientOnly, async (req, reply) => {
       const ctx = await s.currentPatient(req);
       if (!ctx) return reply.code(404).send({ error: "not-found" });
-      streamEvents(req, reply, live, ctx.patient.id);
+      streamEvents(req, reply, live, ctx.patient.id, undefined, () => s.sessionActive(req));
     });
 
     app.get("/responses", patientOnly, async (req) => history((await s.currentPatient(req))!.patient.id));
@@ -994,7 +994,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       const { patientId } = PatientParams.parse(req.params);
       const p = await s.patientForCurrentDoctor(req, patientId);
       if (!p) return reply.code(404).send({ error: "not-found" });
-      streamEvents(req, reply, live, p.patient.id);
+      streamEvents(req, reply, live, p.patient.id, undefined, () => s.sessionActive(req));
     });
 
     /** Cache counters, for the doctor dashboard or a demo. */

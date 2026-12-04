@@ -6,6 +6,7 @@ import { createPostgresJournal } from "@hk/journal";
 import { doctorOpensPatient } from "./access.js";
 import { listAlerts } from "./alerts.js";
 import { getPatientWithModules } from "./patients.js";
+import { FailureLimit } from "./limits.js";
 import { caregiverByCode } from "./privacy.js";
 import { requireRole } from "./zone.js";
 
@@ -93,18 +94,16 @@ export function coreSummaryRoutes(db: Db, opts: SummaryRoutesOptions) {
     });
     // The relative's view (task K6): with the code the patient gave them, only the parts the patient switched on,
     // for the last 7 days. No doctor's notes, no entries, no clinical detail of alerts. Wrong codes are slowed down.
-    const failures = new Map<string, { count: number; until: number }>();
+    const failures = new FailureLimit(10, 15 * 60_000);
     app.post("/caregiver/view", async (req, reply) => {
-      const f = failures.get(req.ip);
-      if (f && f.count >= 10 && f.until > Date.now()) return reply.code(429).send({ error: "too-many-attempts" });
+      if (failures.blocked(req.ip)) return reply.code(429).send({ error: "too-many-attempts" });
       const access = await caregiverByCode(db, CaregiverViewRequest.parse(req.body).code);
       const p = access && (await getPatientWithModules(db, access.patientId));
       if (!access || !p) {
-        const count = f && f.until > Date.now() ? f.count + 1 : 1;
-        failures.set(req.ip, { count, until: Date.now() + 15 * 60_000 });
+        failures.fail(req.ip);
         return reply.code(404).send({ error: "unknown" });
       }
-      failures.delete(req.ip);
+      failures.clear(req.ip);
       const to = now().toISOString();
       const from = new Date(Date.parse(to) - 7 * DAY_MS).toISOString();
       const zones = new Set(access.scopes.flatMap((s) => (s === "alerts" ? [] : [CAREGIVER_SCOPE_ZONE[s]])));

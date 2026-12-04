@@ -65,6 +65,8 @@ export interface ZoneServices {
    * Returns the decision so the zone can show the patient the fixed message of that level.
    */
   raiseAlert(candidate: AlertCandidate, rule: ThresholdRule, opts?: RaiseAlertOptions): Promise<RaisedAlert>;
+  /** False once the session this request came with has ended (logout, reset, expiry): long streams close then. */
+  sessionActive(req: FastifyRequest): Promise<boolean>;
 }
 
 /** A zone's `apiRouter`: given the services, returns the Fastify plugin mounted at /<zone-id>. */
@@ -93,5 +95,9 @@ export function createZoneServices(db: Db, opts: { requireConsent?: boolean } = 
       return p;
     },
     raiseAlert: (candidate, rule, opts) => raiseAlert(db, candidate, rule, opts),
+    async sessionActive(req) {
+      const token = bearer(req);
+      return !!token && !!(await resolveSession(db, token));
+    },
   };
 }

@@ -44,3 +44,32 @@ export class FailureLimit {
     return this.failures.size;
   }
 }
+
+/**
+ * At most `limit` uses per key over a sliding window (heavy work such as OCR, uploads). Per API process.
+ * Keys with no recent use are pruned, so the map cannot grow without bound.
+ */
+export class RateLimit {
+  private readonly uses = new Map<string, number[]>();
+  private writes = 0;
+
+  constructor(
+    private readonly limit: number,
+    private readonly windowMs: number = 3_600_000,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** Records a use; false when over the limit (the work should not be done). */
+  take(key: string): boolean {
+    const t = this.now();
+    const recent = (this.uses.get(key) ?? []).filter((x) => t - x < this.windowMs);
+    if (++this.writes % 100 === 0) for (const [k, v] of this.uses) if (!v.some((x) => t - x < this.windowMs)) this.uses.delete(k);
+    if (recent.length >= this.limit) {
+      this.uses.set(key, recent);
+      return false;
+    }
+    recent.push(t);
+    this.uses.set(key, recent);
+    return true;
+  }
+}

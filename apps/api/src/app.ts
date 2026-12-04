@@ -13,6 +13,14 @@ import { summaryText, zones } from "./zones.js";
 export async function buildApp(db: Db, opts: { logger?: boolean; corsOrigin?: string | string[] | boolean; demoSignup?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false });
   await app.register(cors, { origin: opts.corsOrigin ?? true });
+  // Health data: never cached by a browser or a proxy, never sniffed as another type, never framed.
+  app.addHook("onRequest", async (_req, reply) => {
+    reply.header("cache-control", "no-store");
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+    reply.header("x-frame-options", "DENY");
+    reply.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  });
   app.get("/health", async () => ({ ok: true, zones: zones.map((z) => z.id) }));
   await app.register(coreAuthRoutes(db), { prefix: "/core" });
   await app.register(corePrivacyRoutes(db), { prefix: "/core" });

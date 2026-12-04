@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleId, PatientId } from "@hk/contracts";
-import type { ZoneServices } from "@hk/auth";
+import { RateLimit, type ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
 import { ConfirmProposal, PHOTO_MAX_BYTES, PhotoRead, ProposalDecision, ScannedLine, type Medication, type PhotoReading, type Proposal } from "../contracts.js";
 import { readPrescription } from "../domain/prescriptionText.js";
@@ -57,6 +57,9 @@ function isImage(buf: Buffer, mime: string) {
   return buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP";
 }
 
+/** Photos read per patient per hour: the OCR is heavy on our server's CPU. */
+export const PHOTO_READS_PER_HOUR = 20;
+
 const complete = (l: ScannedLine) => l.name !== null && l.dose !== null && l.schedule !== null;
 
 const ProposalPayload = z.object({ lines: z.array(ScannedLine) });
@@ -83,6 +86,7 @@ async function proposals(s: Pick<ZoneServices, "journal">, patientId: PatientId)
 export function photoRoutes(app: FastifyInstance, s: ZoneServices, h: RouteHelpers, ocr: (buf: Uint8Array) => Promise<string> = photoText) {
   const patientOnly = { preHandler: s.requirePatient };
   const doctorOnly = { preHandler: s.requireDoctor };
+  const readLimit = new RateLimit(PHOTO_READS_PER_HOUR);
   const currentMeds = async (patientId: PatientId): Promise<Medication[]> =>
     planFor(await planVersions(s.journal, patientId), dayOf(h.now().toISOString()))?.medications ?? [];
 
@@ -95,6 +99,7 @@ export function photoRoutes(app: FastifyInstance, s: ZoneServices, h: RouteHelpe
     if (image) {
       const buf = Buffer.from(image.data, "base64");
       if (buf.length > PHOTO_MAX_BYTES || !isImage(buf, image.mime)) return reply.code(400).send({ error: "invalid-request", detail: "not a readable image" });
+      if (!readLimit.take(ctx.patient.id)) return reply.code(429).send({ error: "too-many-photos" });
       lines = readPrescription(await ocr(buf)).map((l, i) => ({ ...l, id: `o${i + 1}` }));
     }
     const meds = await currentMeds(ctx.patient.id);

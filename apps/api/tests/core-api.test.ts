@@ -37,6 +37,11 @@ const newPatient = {
 };
 
 describe("core API", () => {
+  it("tells browsers not to cache, sniff or frame its answers", async () => {
+    const r = await app.inject({ url: "/health" });
+    expect(r.headers).toMatchObject({ "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY" });
+  });
+
   it("refuses a wrong password", async () => {
     const r = await app.inject({ method: "POST", url: "/core/doctor/login", payload: { email: "demo@hacknheal.test", password: "no" } });
     expect(r.statusCode).toBe(401);

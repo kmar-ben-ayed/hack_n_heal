@@ -34,7 +34,7 @@ export { coreSummaryRoutes, type SummaryRoutesOptions } from "./summary.js";
 export { corePhoneRoutes, type PhoneRoutesOptions } from "./phone.js";
 export { agendaSlots, appointmentReminders, coreAppointmentRoutes } from "./appointments.js";
 export { doctorSignupRoutes, pendingApplication, pendingApplicationMatches } from "./signup.js";
-export { FailureLimit } from "./limits.js";
+export { FailureLimit, RateLimit } from "./limits.js";
 export { accessLogDays, actionOf, doctorOpensPatient, logAccess } from "./access.js";
 export {
   acceptConsent,
