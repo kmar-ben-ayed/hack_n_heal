@@ -5,7 +5,7 @@ import { Button, Card, Tag, TextField, Txt, type PatientUi } from "@hk/ui/native
 import { ClockTime, SLOTS, type GoalsResponse, type MealInput, type MealRecord, type MealSlot } from "../contracts.js";
 import { atTunisianHour, dayOf } from "../domain/day.js";
 import { tc } from "../i18n/index.js";
-import { Chip, ErrorCard, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
+import { Chip, ErrorCard, useLoad, useUi, Wrap } from "./parts.js";
 import { pickPhoto } from "./pickPhoto.js";
 
 /** One food as the patient wrote it: the contract keeps each under 80 characters. */
@@ -28,11 +28,11 @@ const row = (ui: PatientUi) => ({ direction: "ltr" as const, flexDirection: ui.r
 type Photo = { mime: "image/jpeg"; dataBase64: string };
 
 /**
- * Today's meals, one card per meal the doctor set: the doctor's time, the time the patient ate, and
+ * Today's meals on the diet page, one card per meal the doctor set: the doctor's time, the time the patient ate, and
  * what they ate, typed in their own words, as a photo, or both. The doctor reads the words and looks
  * at the photo; the app does not analyse either, compare the times, or judge the meal.
  */
-export function MealScreen({ ctx, api }: PatientScreenProps) {
+export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" | "api"> & { onSaved?: () => void }) {
   const ui = useUi(ctx);
   const { locale } = ui;
   const young = ctx.patient.ageBand === "child" || ctx.patient.ageBand === "teen";
@@ -92,6 +92,7 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
       setRemoving(null);
       setNotice("removed");
       void recent.reload();
+      onSaved?.();
     } catch {
       setNotice("error");
     }
@@ -108,6 +109,7 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
       setOpen(null);
       setNotice("sent");
       void recent.reload();
+      onSaved?.();
     } catch {
       setNotice("error");
     } finally {
@@ -167,7 +169,9 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
   );
 
   return (
-    <ZonePage ctx={ctx} title="c.meal.title" ready={!!recent.data} failed={recent.failed} onRetry={recent.reload}>
+    <>
+      <Txt ui={ui} variant="h2">{tc(locale, "c.diet.meals")}</Txt>
+      {!recent.data && <Txt ui={ui} tone="muted">{tc(locale, recent.failed ? "c.error" : "c.loading")}</Txt>}
       {notice === "sent" && (
         <Card>
           <Txt ui={ui} variant="label" accessibilityRole="alert">{tc(locale, "c.saved")}</Txt>
@@ -235,7 +239,7 @@ export function MealScreen({ ctx, api }: PatientScreenProps) {
       )}
 
       {notice === "error" && <ErrorCard ui={ui} />}
-    </ZonePage>
+    </>
   );
 }
 

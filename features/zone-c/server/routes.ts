@@ -26,6 +26,7 @@ import {
   type GlucosePoint,
   type Goal,
   type HygieneResponse,
+  type DoctorNote,
   type LastReview,
   type FoodList,
   type LocalText,
@@ -241,11 +242,29 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
     });
 
     app.get("/week", patientOnly, async (req, reply) => {
-      const ctx = await patientWith(req, reply, "c.calories-needs");
+      const ctx = await patientWith(req, reply, ...DIET_MODULES);
       if (!ctx) return reply;
       const to = now();
       const entries = await journal.list({ patientId: ctx.patient.id, types: [...MEAL_TYPES, "c.activity", "c.checklist-tick"] });
       return weekDays(entries, new Date(to.getTime() - 6 * 86_400_000).toISOString(), to.toISOString());
+    });
+
+    /** Everything the doctor said about the diet, newest first: review answers and new plans. */
+    app.get("/doctor-notes", patientOnly, async (req, reply) => {
+      const ctx = await patientWith(req, reply, ...DIET_MODULES, "c.doctor-goals");
+      if (!ctx) return reply;
+      const entries = await journal.list({ patientId: ctx.patient.id, types: ["c.review-response", "c.goals-set"] });
+      // Newest first; at the same time, the one stored last comes first.
+      const notes: DoctorNote[] = entries.reverse().flatMap((e): DoctorNote[] => {
+        if (e.source !== "doctor") return [];
+        if (e.type === "c.goals-set") {
+          const p = GoalsSet.safeParse(e.payload);
+          return p.success ? [{ at: e.submittedAt, kind: "plan", ...(p.data.remarks ? { message: p.data.remarks } : {}) }] : [];
+        }
+        const p = ReviewResponse.safeParse(e.payload);
+        return p.success ? [{ at: e.submittedAt, kind: p.data.answer, ...(p.data.message ? { message: p.data.message } : {}) }] : [];
+      });
+      return notes.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
     });
 
     app.get("/alarms", patientOnly, async (req, reply) => {
@@ -522,3 +541,6 @@ function looksLike(bytes: Uint8Array, mime: MealPhoto["mime"]): boolean {
   if (mime === "image/png") return at(0, 0x89, 0x50, 0x4e, 0x47);
   return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
 }
+
+/** The modules of the diet page: any of them opens its week and the doctor's notes. */
+const DIET_MODULES: ModuleId[] = ["c.meal-log", "c.nutrition-checklist", "c.calories-needs"];

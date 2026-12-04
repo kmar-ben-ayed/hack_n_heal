@@ -6,24 +6,6 @@ import { atTunisianHour, dayBefore, dayOf } from "../domain/day.js";
 import { pick, tc } from "../i18n/index.js";
 import { Chip, ErrorCard, formatDate, goalLine, goalTitle, ReviewCard, TickRow, useLoad, useUi, Wrap, ZonePage } from "./parts.js";
 
-/** One line per doctor's goal, nothing else. */
-export function ChecklistScreen({ ctx, api }: PatientScreenProps) {
-  const ui = useUi(ctx);
-  const { data, failed, reload } = useLoad<ChecklistResponse>(api, "/zone-c/checklist");
-  const [error, setError] = useState(false);
-  const tick = (goalId: string, done: boolean) => {
-    setError(false);
-    api.post("/zone-c/checklist", { goalId, day: data!.day, done }).then(reload, () => setError(true));
-  };
-  return (
-    <ZonePage ctx={ctx} title="c.checklist.title" ready={!!data} failed={failed} onRetry={reload}>
-      <Txt ui={ui} tone="muted">{tc(ui.locale, data?.items.length ? "c.from-doctor" : "c.goals.empty")}</Txt>
-      {data?.items.map(({ goal, done }) => <TickRow key={goal.id} ui={ui} label={[goalTitle(goal, ui.locale), goalLine(goal, ui.locale)].filter(Boolean).join(" · ")} done={done} onPress={() => tick(goal.id, !done)} />)}
-      {error && <ErrorCard ui={ui} />}
-    </ZonePage>
-  );
-}
-
 export function HygieneScreen({ ctx, api }: PatientScreenProps) {
   const ui = useUi(ctx);
   const { data, failed, reload } = useLoad<HygieneResponse>(api, "/zone-c/hygiene");

@@ -209,6 +209,16 @@ export interface LastReview {
   answer: ReviewAnswer;
   message?: string;
 }
+/**
+ * What the doctor said about the diet, newest first: each answer to a review, and each new plan
+ * with its remarks. Shown to the patient as a log that stays.
+ */
+export interface DoctorNote {
+  at: string;
+  kind: ReviewAnswer | "plan";
+  /** The doctor's own words: the review message, or the plan's remarks. */
+  message?: string;
+}
 export interface GoalsResponse {
   goals: Goal[];
   /** The doctor's general remarks, as written. */
