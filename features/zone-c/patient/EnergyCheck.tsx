@@ -22,8 +22,7 @@ export function EnergyCheck({ ui, api, data, child, onSaved }: {
   const [sleep, setSleep] = useState<EnergyInput["sleep"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | null>(null);
-  const [onYesterday, setOnYesterday] = useState(false);
-  const day = onYesterday ? data.yesterday : data.day;
+  const day = data.day;
   const given = data.recent.find((r) => r.day === day);
   const e = energy ?? given?.energy ?? null;
   const s = sleep ?? given?.sleep ?? null;
@@ -43,21 +42,9 @@ export function EnergyCheck({ ui, api, data, child, onSaved }: {
     }
   }
 
-  const pickDay = (y: boolean) => {
-    setNotice(null);
-    setEnergy(null);
-    setSleep(null);
-    setOnYesterday(y);
-  };
-
   return (
     <View style={{ gap: space.sm }}>
-      {!child && (
-        <Wrap ui={ui}>
-          {[false, true].map((y) => <Chip key={String(y)} ui={ui} label={tc(locale, y ? "c.meal.yesterday" : "c.energy.today")} on={onYesterday === y} onPress={() => pickDay(y)} />)}
-        </Wrap>
-      )}
-      <Txt ui={ui} variant="label">{tc(locale, onYesterday ? "c.energy.question-yesterday" : "c.energy.question")}</Txt>
+      <Txt ui={ui} variant="label">{tc(locale, "c.energy.question")}</Txt>
       <Wrap ui={ui}>{EnergyLevel.options.map((k) => <Chip key={k} ui={ui} label={tc(locale, `c.energy.${k}`)} on={e === k} onPress={() => { setNotice(null); setEnergy(k); }} />)}</Wrap>
       <Txt ui={ui} variant="label">{tc(locale, "c.sleep.question")}</Txt>
       <Wrap ui={ui}>{SleepLevel.options.map((k) => <Chip key={k} ui={ui} label={tc(locale, `c.sleep.${k}`)} on={s === k} onPress={() => { setNotice(null); setSleep(k); }} />)}</Wrap>
