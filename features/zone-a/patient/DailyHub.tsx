@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "./Text.js";
 import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
 import type { LocalizedText, TemplateId } from "../contracts.js";
@@ -63,18 +63,35 @@ export function DailyHub(props: PatientScreenProps) {
   const touch = { minHeight: theme.minTouch };
   const dir = isRtl(locale) ? styles.rtl : undefined;
   const chip = (key: string, text: string) => (
-    <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: view === key }} onPress={() => setView(key)} style={[styles.chip, touch, view === key && styles.chipOn]}>
-      <Text style={[{ fontSize: 16 * theme.fontScale }, view === key ? styles.chipOnText : { color: color.primary }, dir]}>{text}</Text>
+    <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: view === key }} onPress={() => setView(key)} style={[hub.chip, touch, view === key && hub.chipOn]}>
+      <Text numberOfLines={1} style={[{ fontSize: 15 * theme.fontScale }, view === key ? styles.chipOnText : { color: color.primary }, dir]}>{text}</Text>
     </Pressable>
   );
   const current = tabs.find((t) => t.key === view);
+  // One line of tabs that scrolls sideways, so the questionnaire starts near the top instead of under a stack
+  // of buttons. Right to left: on the web the page already runs that way, on phones the row is reversed.
+  const reversed = isRtl(locale) && Platform.OS !== "web";
   return (
     <View style={{ flex: 1 }}>
-      <View style={[styles.wrap, { paddingHorizontal: 24, paddingTop: 16, width: "100%", maxWidth: 560, alignSelf: "center" }]}>
-        {chip("daily", label(profiles.includes("rheumatoid-arthritis") ? "a.ra-weekly.back" : "a.weekly.back"))}
-        {tabs.map((t) => chip(t.key, t.label))}
+      <View style={hub.bar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          contentContainerStyle={[hub.row, reversed && { flexDirection: "row-reverse" }]}
+        >
+          {chip("daily", label(profiles.includes("rheumatoid-arthritis") ? "a.ra-weekly.back" : "a.weekly.back"))}
+          {tabs.map((t) => chip(t.key, t.label))}
+        </ScrollView>
       </View>
       {current ? current.render() : <DailyCheckinScreen {...props} />}
     </View>
   );
 }
+
+const hub = StyleSheet.create({
+  bar: { width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: 8 },
+  row: { gap: 8, paddingHorizontal: 24, paddingVertical: 4 },
+  chip: { justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
+  chipOn: { backgroundColor: color.primary, borderColor: color.primary },
+});
