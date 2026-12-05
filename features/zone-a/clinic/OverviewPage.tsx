@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { DoctorAppointment } from "@hk/contracts";
 import type { ClinicPageProps } from "@hk/ui";
 import type { Overview } from "../contracts.js";
 import { AnalysisPanel } from "./AnalysisPanel.js";
@@ -21,6 +22,7 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [requests, setRequests] = useState<DoctorAppointment[]>([]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -32,6 +34,8 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
       },
       () => (setError("Impossible de charger le résumé."), setLoading(false)),
     );
+    // The patient's appointment requests (core agenda), so the doctor sees them next to the calendar.
+    api.get<DoctorAppointment[]>("/core/appointments").then((all) => setRequests(all.filter((a) => a.patientId === pid && a.status === "requested")), () => undefined);
     api.get<{ entryId: string; submittedAt: string }[]>(`/zone-a/patients/${pid}/responses`).then((h) => setDates(new Map(h.map((x) => [x.entryId, x.submittedAt]))), () => undefined);
   }, [api, pid]);
 
@@ -52,6 +56,20 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
       setError(refused);
     } finally {
       setBusy(false);
+    }
+  }
+  /** Confirming a request also makes it the next appointment shown here; declining only answers the patient. */
+  async function decide(r: DoctorAppointment, decision: "confirmed" | "declined") {
+    setBusy(true);
+    try {
+      await api.post(`/core/appointments/${r.id}`, { decision });
+      if (decision === "confirmed") await api.put(`/zone-a/patients/${pid}/next-visit`, { at: r.startsAt });
+      setError(null);
+    } catch {
+      setError("La réponse à la demande n'a pas été enregistrée. Réessayez.");
+    } finally {
+      setBusy(false);
+      load();
     }
   }
   const atMidnight = (key: string) => new Date(`${key}T00:00:00`).toISOString();
@@ -80,6 +98,8 @@ function Overview_({ patient, api, analysis = true }: ClinicPageProps & { analys
           nextVisitAt={data?.nextVisitAt ?? null}
           activity={activity}
           busy={busy}
+          requests={requests}
+          onDecide={decide}
           onSetLast={(k) => save("last-visit", k === dayKey(new Date()) ? new Date().toISOString() : atMidnight(k), "Date refusée : le dernier rendez-vous ne peut pas être dans le futur.")}
           onSetNext={(k) => save("next-visit", k && atMidnight(k), "Date refusée : le prochain rendez-vous ne peut pas être passé.")}
         />

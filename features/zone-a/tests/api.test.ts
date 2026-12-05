@@ -716,3 +716,21 @@ describe("zone A weekly questionnaires from data and photo answers", () => {
     expect((await app.inject({ url: `/zone-a/patients/${patientId}/photos/${photoId}`, headers: { authorization: `Bearer ${(await createSession(t.db, "doctor", otherDoctorId)).token}` } })).statusCode).toBe(404);
   });
 });
+
+describe("zone A machine translation", () => {
+  it("accepts answers to questions machine-translated for an Arabic-reading patient", async () => {
+    // Fixture patient 2 reads Tunisian Arabic: the server adds Arabic to questions and scale labels.
+    const arPatient = "22222222-2222-4222-8222-222222222222" as PatientId;
+    const t = await createTestDb({ withFixtures: true });
+    close = t.close;
+    await setModules(t.db, arPatient, ["a.symptom-form", "a.daily-checkin"]);
+    const translator = { async translate(texts: readonly string[]) { return texts.map((s) => `ترجمة ${s.length}`); } };
+    const app = Fastify();
+    await app.register(createZoneARouter({ generator: fakeNemotron(), translator })(createZoneServices(t.db)), { prefix: "/zone-a" });
+    const auth = `Bearer ${(await createSession(t.db, "patient", arPatient)).token}`;
+    const response = await fillIn(app, auth, "daily-checkin");
+    expect(response.items.some((i) => i.question.machineTranslated)).toBe(true);
+    const sent = await app.inject({ method: "POST", url: "/zone-a/questionnaires/daily-checkin/responses", headers: { authorization: auth }, payload: response });
+    expect(sent.statusCode).toBe(201);
+  });
+});

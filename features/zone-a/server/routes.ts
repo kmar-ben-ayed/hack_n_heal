@@ -112,6 +112,16 @@ const toDoctorQuestion = (r: typeof doctorQuestions.$inferSelect): DoctorQuestio
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Keeps only the French of every text, so a machine translation added for the patient does not count as a change. */
+const frOnly = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(frOnly);
+  if (!v || typeof v !== "object") return v;
+  const o = v as Record<string, unknown>;
+  if (typeof o.fr === "string" && Object.values(o).every((x) => typeof x === "string")) return o.fr;
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, frOnly(x)]));
+};
+const sameAnswer = (a: unknown, b: unknown) => same(frOnly(a), frOnly(b));
+
 export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter {
   const content = opts.content ?? loadClinicalContent();
   const banned = opts.banned ?? loadBannedPhrases();
@@ -477,10 +487,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       for (const { question: q } of items) {
         if (q.origin === "static") {
           const ref = fixed.get(q.id);
-          if (!ref || !same(ref.text.fr, q.text.fr) || !same(ref.answer, q.answer)) return `unknown static question ${q.id}`;
+          if (!ref || !same(ref.text.fr, q.text.fr) || !sameAnswer(ref.answer, q.answer)) return `unknown static question ${q.id}`;
         } else if (q.origin === "doctor") {
           const ref = dqs.find((d) => d.id === q.doctorQuestionId);
-          if (!ref || !same(ref.question.text.fr, q.text.fr) || !same(ref.question.answer, q.answer)) return `unknown doctor question ${q.doctorQuestionId}`;
+          if (!ref || !same(ref.question.text.fr, q.text.fr) || !sameAnswer(ref.question.answer, q.answer)) return `unknown doctor question ${q.doctorQuestionId}`;
         } else if (!verifyQuestion(signing.key, q)) {
           return `AI question ${q.id} was not issued by this server`;
         } else if (!q.ai.passageIds.every((id) => passageIds.has(id)) || !q.ai.exampleIds.every((id) => exampleIds.has(id))) {

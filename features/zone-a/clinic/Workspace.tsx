@@ -302,6 +302,12 @@ const CSS = `
 .za-key-last { background: var(--c-ink-soft); }
 .za-key-next { background: var(--c-primary); }
 .za-key-dot { width: 6px; height: 6px; background: var(--c-primary); }
+.za-key-req { box-shadow: inset 0 0 0 2px var(--c-accent); }
+.za-cal-day[data-request]:not([data-next]) { box-shadow: inset 0 0 0 2px var(--c-accent); font-weight: 600; }
+.za-cal-req { display: flex; flex-direction: column; gap: 4px; padding: var(--s-sm); border: 1px solid var(--c-accent); border-radius: var(--r-control); background: var(--c-accent-soft); }
+.za-cal-req strong { font-size: 14px; text-transform: capitalize; }
+.za-cal-req .za-cal-eyebrow { color: var(--c-warning); }
+.za-cal-req-actions { display: flex; gap: 6px; margin-top: 4px; }
 @media (max-width: 1279px) { .za-split { grid-template-columns: 1fr; } .za-cal-card { position: static; order: -1; } }
 .za-body table { margin-top: var(--s-xs); }
 .za-body table td:first-child, .za-body table th:first-child { min-width: 180px; }
