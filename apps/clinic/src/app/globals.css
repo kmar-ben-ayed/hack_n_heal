@@ -223,7 +223,8 @@ legend + * { margin-top: 6px; }
   .table td { padding: 0; border: 0; }
   .table td[data-col="name"] { grid-column: 1; }
   .table td[data-col="status"] { grid-column: 2; grid-row: 1; }
-  .table td[data-col="profile"], .table td[data-col="age"], .table td[data-col="alerts"] { grid-column: 1 / -1; }
+  .table td[data-col="profile"], .table td[data-col="age"], .table td[data-col="alerts"], .table td[data-col="visit"] { grid-column: 1 / -1; }
+  .table td[data-col="visit"]::before { content: "Prochain rendez-vous · "; color: var(--c-muted); }
   .table td[data-col="age"]::before { content: "Tranche d'âge · "; color: var(--c-muted); }
   .table .chev { display: none; }
 }

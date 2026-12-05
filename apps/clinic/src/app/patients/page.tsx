@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PatientAlertSummary, PatientWithModules } from "@hk/contracts";
+import type { DoctorAppointment, PatientAlertSummary, PatientWithModules } from "@hk/contracts";
 import { api } from "@/lib/api";
 import { AGE_LABELS, LOCALE_LABELS, PROFILE_LABELS } from "@/lib/labels";
 import { useDoctor } from "@/lib/useDoctor";
@@ -30,6 +30,7 @@ export default function Patients() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
+  const [visits, setVisits] = useState<Map<string, DoctorAppointment> | null>(null);
   const load = useCallback(() => {
     setFailed(false);
     setRows(null);
@@ -40,6 +41,17 @@ export default function Patients() {
       .alertSummaries()
       .then((list) => setAlerts(new Map(list.map((a) => [a.patientId, a]))))
       .catch(() => setAlertsFailed(true));
+    // Next appointment per patient: the soonest confirmed one still ahead, else the soonest request.
+    api
+      .appointments()
+      .then((list) => {
+        const m = new Map<string, DoctorAppointment>();
+        const ahead = list.filter((a) => (a.status === "confirmed" || a.status === "requested") && new Date(a.startsAt).getTime() > Date.now());
+        for (const a of ahead.filter((x) => x.status === "confirmed").concat(ahead.filter((x) => x.status === "requested")))
+          if (!m.has(a.patientId)) m.set(a.patientId, a);
+        setVisits(m);
+      })
+      .catch(() => setVisits(new Map()));
   }, []);
   useEffect(() => {
     if (ready) load();
@@ -120,6 +132,7 @@ export default function Patients() {
                   <th scope="col">Profil déclaré</th>
                   <th scope="col">Tranche d'âge</th>
                   <th scope="col">Alertes</th>
+                  <th scope="col">Prochain rendez-vous</th>
                   <th scope="col">Compte</th>
                   <th scope="col"><span className="sr-only">Ouvrir</span></th>
                 </tr>
@@ -132,6 +145,7 @@ export default function Patients() {
                         <td><span className="skeleton" style={{ width: 140 }} /></td>
                         <td><span className="skeleton" style={{ width: 60 }} /></td>
                         <td><span className="skeleton" style={{ width: 90 }} /></td>
+                        <td><span className="skeleton" style={{ width: 100 }} /></td>
                         <td><span className="skeleton" style={{ width: 110 }} /></td>
                         <td />
                       </tr>
@@ -151,6 +165,7 @@ export default function Patients() {
                         <td data-col="alerts" className="nowrap">
                           <AlertCell summary={alerts?.get(patient.id)} loading={alerts === null && !alertsFailed} failed={alertsFailed} />
                         </td>
+                        <td data-col="visit" className="nowrap"><VisitCell a={visits?.get(patient.id)} loading={visits === null} /></td>
                         <td data-col="status"><AccountBadge active={!!hasAccount} /></td>
                         <td className="chev"><Icon name="chevronRight" /></td>
                       </tr>
@@ -180,4 +195,19 @@ function AlertCell({ summary, loading, failed }: { summary?: PatientAlertSummary
   if (loading) return <span className="skeleton" style={{ width: 90 }} />;
   if (!summary?.highestOpenLevel) return <span className="muted small">Aucune nouvelle</span>;
   return <AlertBadge level={summary.highestOpenLevel} count={summary.openCount} />;
+}
+
+const visitWhen = (iso: string) =>
+  new Date(iso).toLocaleString("fr-TN", { timeZone: "Africa/Tunis", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** The patient's next appointment, or their pending request, from the (simulated) agenda. */
+function VisitCell({ a, loading }: { a?: DoctorAppointment; loading: boolean }) {
+  if (loading) return <span className="skeleton" style={{ width: 100 }} />;
+  if (!a) return <span className="muted small">Aucun</span>;
+  return (
+    <span className="stack" style={{ gap: 2 }}>
+      <span>{visitWhen(a.startsAt)}</span>
+      {a.status === "requested" && <span className="badge badge-warning" style={{ alignSelf: "flex-start" }}>Demande à confirmer</span>}
+    </span>
+  );
 }
