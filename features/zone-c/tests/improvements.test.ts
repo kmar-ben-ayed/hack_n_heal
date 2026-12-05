@@ -66,7 +66,7 @@ describe("family plate", () => {
 });
 
 describe("glucose next to its meal", () => {
-  const lunch: ReviewMeal = { entryId: "m1", at: "2026-12-02T11:30:00.000Z", slot: "lunch", sharedPlate: false, foods: [], photoId: null, carbs: { low: 40, high: 60 }, carbsComplete: true };
+  const lunch: ReviewMeal = { entryId: "m1", at: "2026-12-02T11:30:00.000Z", slot: "lunch", sharedPlate: false, foods: [], photoId: null, aiAssisted: false, carbs: { low: 40, high: 60 }, carbsComplete: true };
   it("finds the logged meal eaten at the time the patient gave, within 45 min", () => {
     expect(pairWithMeal({ at: "2026-12-02T13:00:00.000Z", minutesAfterMeal: 90 }, [lunch])).toMatchObject({ entryId: "m1", slot: "lunch" });
     expect(pairWithMeal({ at: "2026-12-02T13:00:00.000Z", minutesAfterMeal: 30 }, [lunch])).toBeNull();

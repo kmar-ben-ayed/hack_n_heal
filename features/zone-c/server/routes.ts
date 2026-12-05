@@ -590,6 +590,7 @@ export function createZoneCRouter(opts: ZoneCRouterOptions = {}): ZoneApiRouter 
             slot: meal.slot,
             sharedPlate: meal.sharedPlate,
             photoId: meal.photoRef,
+            aiAssisted: meal.aiAssisted === true,
             foods: meal.items.map((i) => ("freeText" in i ? `« ${i.freeText} »` : `${content.foods.get(i.foodId)?.name.fr ?? i.foodId} × ${i.count}`)),
             carbs: t.nutrients.carbs,
             carbsComplete: !t.incomplete.includes("carbs"),
