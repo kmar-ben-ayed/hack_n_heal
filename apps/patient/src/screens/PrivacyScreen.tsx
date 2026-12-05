@@ -6,6 +6,9 @@ import { color, radius, space } from "@hk/ui";
 import { Button, Card, Page, TextField, Txt, patientUi, type PatientUi } from "@hk/ui/native";
 import type { createPatientApi } from "../lib/api";
 
+/** React Native Web reads `dir` on a View (the `direction` style is dropped); phones ignore it. */
+const LTR = { dir: "ltr" } as object;
+
 const SCOPES: CaregiverScope[] = ["treatment", "symptoms", "lifestyle", "alerts"];
 
 /** A switch per part the relative may see. */
@@ -18,12 +21,16 @@ function ScopeSwitches({ ui, locale, value, onChange }: { ui: PatientUi; locale:
         return (
           <View key={s} style={[styles.switchRow, { flexDirection: ui.rtl ? "row-reverse" : "row", minHeight: ui.minTouch }]}>
             <Txt ui={ui} style={{ flex: 1 }}>{label}</Txt>
-            <Switch
-              accessibilityLabel={label}
-              value={on}
-              onValueChange={(v) => onChange(v ? [...value, s] : value.filter((x) => x !== s))}
-              trackColor={{ true: color.primary, false: color.lineStrong }}
-            />
+            {/* The switch keeps its own left-to-right drawing: on a right-to-left web page the browser would
+                mirror the knob's offset and push it out of the track. */}
+            <View {...LTR}>
+              <Switch
+                accessibilityLabel={label}
+                value={on}
+                onValueChange={(v) => onChange(v ? [...value, s] : value.filter((x) => x !== s))}
+                trackColor={{ true: color.primary, false: color.lineStrong }}
+              />
+            </View>
           </View>
         );
       })}

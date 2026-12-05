@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModuleId, PatientId } from "@hk/contracts";
-import { createSession, createZoneServices, setModules } from "@hk/auth";
+import { alertSummaries, createSession, createZoneServices, listAlerts, setModules } from "@hk/auth";
 import { doctors, type Db } from "@hk/db";
 import { createTestDb } from "@hk/db/testing";
 import type { DoctorQuestion, NextQuestionResponse, PatientQuestion, Question, ResponseItem, ZoneAlert } from "../contracts.js";
@@ -312,8 +312,16 @@ describe("zone A crisis safety net", () => {
     expect(list[0]).toMatchObject({ level: 3, excerpt: "JE VEUX MOURIR", acknowledgedAt: null, shownToPatient: true });
     expect((await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: patient } })).statusCode).toBe(401);
 
+    // Also raised in core: the doctor sees it in the patient list and the alert card, once.
+    const inCore = await listAlerts(t.db, patientId);
+    expect(inCore).toHaveLength(1);
+    expect(inCore[0]).toMatchObject({ zone: "zone-a", level: 3, excerpt: "JE VEUX MOURIR", seenAt: null });
+    expect((await alertSummaries(t.db, doctorId)).find((a) => a.patientId === patientId)).toMatchObject({ openCount: 1, highestOpenLevel: 3 });
+
     const ack = await app.inject({ method: "PUT", url: `/zone-a/patients/${patientId}/alerts/${list[0]!.id}/ack`, headers: { authorization: doctor } });
     expect(ack.json<ZoneAlert>().acknowledgedAt).not.toBeNull();
+    // Acknowledged here = seen in core too.
+    expect((await listAlerts(t.db, patientId))[0]!.seenAt).not.toBeNull();
     // Reading again neither duplicates nor reopens it.
     const again = (await app.inject({ url: `/zone-a/patients/${patientId}/alerts`, headers: { authorization: doctor } })).json<ZoneAlert[]>();
     expect(again).toHaveLength(1);

@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import type { DiseaseProfile, ModuleId, PatientWithModules } from "@hk/contracts";
-import type { ZoneApiRouter, ZoneServices } from "@hk/auth";
+import { listAlerts, markAlertSeen, type ZoneApiRouter, type ZoneServices } from "@hk/auth";
 import { makeEntry } from "@hk/journal";
 import { evaluate } from "@hk/safety";
 import { ThresholdRule, type AlertCandidate } from "@hk/contracts";
@@ -296,10 +296,27 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
      */
     const responseTexts = (r: QuestionnaireResponse) => r.items.flatMap((i) => (typeof i.value === "string" ? [i.value] : []));
 
+    /**
+     * Each zone A alert is also raised through core, so it shows where the doctor looks first: the badge in
+     * the patient list and the alert card at the top of the patient page. Core/safety decides the level
+     * again from the same observation and rule; the same entry is stored once (dedupe on the entry id).
+     */
+    async function toCore(candidate: AlertCandidate, rule: ThresholdRule, excerpt: string, entryId: string, submittedAt: string): Promise<void> {
+      try {
+        await s.raiseAlert(candidate, rule, { excerpt, dedupeKey: entryId, at: new Date(submittedAt) });
+      } catch (err) {
+        // The zone A alert is still stored and shown on the follow-up page.
+        app.log.error({ err, zone: "zone-a", patientId: candidate.patientId, ruleId: rule.id }, "alert not raised in core");
+      }
+    }
+
     async function raiseCrisisAlerts(patientId: string, item: { entryId: string; submittedAt: string; texts: string[] }, shownToPatient = false): Promise<SubmitSafety | null> {
       const matches = crisisInTexts(item.texts);
       if (!matches.length) return null;
-      const decision = evaluate(crisisCandidate(patientId as never, item.entryId), CRISIS_RULE);
+      const candidate = crisisCandidate(patientId as never, item.entryId);
+      const decision = evaluate(candidate, CRISIS_RULE);
+      const excerpt = matches.map((m) => m.text).join(" | ").slice(0, 500);
+      await toCore(candidate, CRISIS_RULE, excerpt, item.entryId, item.submittedAt);
       const inserted = await s.db
         .insert(alerts)
         .values({
@@ -309,7 +326,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
           ruleId: CRISIS_RULE.id,
           level: decision.level,
           messageKey: decision.messageKey,
-          excerpt: matches.map((m) => m.text).join(" | ").slice(0, 500),
+          excerpt,
           createdAt: new Date(item.submittedAt),
           shownToPatient,
         })
@@ -345,6 +362,7 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
       for (const { candidate, rule, excerpt } of found) {
         const d = evaluate(candidate, rule);
         if (d.level === 0) continue;
+        await toCore(candidate, rule, excerpt, entryId, submittedAt);
         const inserted = await s.db
           .insert(alerts)
           .values({ id: globalThis.crypto.randomUUID(), entryId, patientId, ruleId: rule.id, level: d.level, messageKey: d.messageKey, excerpt, createdAt: new Date(submittedAt), shownToPatient: shown && d.level >= 2 })
@@ -868,6 +886,10 @@ export function createZoneARouter(opts: ZoneARouterOptions = {}): ZoneApiRouter 
         .where(and(eq(alerts.id, alertId), eq(alerts.patientId, p.patient.id)))
         .returning();
       if (!row) return reply.code(404).send({ error: "not-found" });
+      // The same alert in core (patient list, alert card) is seen too, so the doctor does not dismiss it twice.
+      for (const c of await listAlerts(s.db, p.patient.id))
+        if (c.zone === "zone-a" && c.ruleId === row.ruleId && !c.seenAt && c.sourceEntryIds.includes(row.entryId as never))
+          await markAlertSeen(s.db, p.patient.id, c.id, req.session!.subjectId, now());
       live.publish(p.patient.id, { type: "alert", data: { level: row.level, entryId: row.entryId } });
       return toAlert(row);
     });

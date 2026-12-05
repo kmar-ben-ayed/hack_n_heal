@@ -144,13 +144,16 @@ export function AlarmsScreen({ ctx, api }: PatientScreenProps) {
                       <Txt ui={ui} variant="small" tone={done ? "primary" : "muted"}>{done ? `✓ ${tc(locale, "c.alarms.done")}` : tc(locale, "c.alarms.mark")}</Txt>
                     </Pressable>
                   </View>
-                  <Switch
-                    value={on}
-                    onValueChange={(v) => toggle(reminder.id, v)}
-                    trackColor={{ true: color.primary, false: color.line }}
-                    thumbColor={color.surface}
-                    accessibilityLabel={`${reminder.time} · ${reminder.text}`}
-                  />
+                  {/* Left to right on its own: a right-to-left web page would push the knob out of the track. */}
+                  <View {...({ dir: "ltr" } as object)}>
+                    <Switch
+                      value={on}
+                      onValueChange={(v) => toggle(reminder.id, v)}
+                      trackColor={{ true: color.primary, false: color.line }}
+                      thumbColor={color.surface}
+                      accessibilityLabel={`${reminder.time} · ${reminder.text}`}
+                    />
+                  </View>
                 </View>
               );
             })}

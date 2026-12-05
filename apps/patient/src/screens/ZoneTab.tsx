@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
@@ -34,7 +34,9 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
 
   return (
     <Page>
-      <View style={[styles.head, { alignItems: ui.rtl ? "flex-end" : "flex-start" }]}>
+      {/* The badge starts the line on the reading side, away from the picture. On the web the page is already
+          right to left for Arabic (flex-start is then the right edge); on phones it is mirrored here. */}
+      <View style={[styles.head, { alignItems: ui.rtl && Platform.OS !== "web" ? "flex-end" : "flex-start" }]}>
         <ZoneArt zone={zone} side={ui.rtl ? "left" : "right"} />
         <Rings color={color.surface} size={130} corner={ui.rtl ? "bottomRight" : "bottomLeft"} opacity={0.07} />
         <DotRing done={ready} total={modules.length} size={76} dots={16} on={color.accent} off="rgba(255,255,255,0.2)">

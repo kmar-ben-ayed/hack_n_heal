@@ -1,4 +1,4 @@
-import { View, type ViewStyle } from "react-native";
+import { Platform, View, type ViewStyle } from "react-native";
 
 export type IconName = "home" | "pulse" | "capsule" | "leaf" | "user" | "back" | "next" | "globe" | "calendar" | "list" | "help" | "logout" | "check" | "chat" | "close" | "clock" | "question" | "plus";
 
@@ -6,7 +6,10 @@ export type IconName = "home" | "pulse" | "capsule" | "leaf" | "user" | "back" |
  * Line icons drawn with plain Views, so both apps need no icon or SVG package. 2 px strokes in one
  * colour, sized on a 20 px box. Always pair them with a visible or accessible label (DESIGN.md).
  */
-export function Icon({ name, color, size = 20 }: { name: IconName; color: string; size?: number }) {
+export function Icon({ name: asked, color, size = 20 }: { name: IconName; color: string; size?: number }) {
+  // On a right-to-left web page the browser mirrors the strokes' left and right offsets, which turns the
+  // arrows around. Callers pick "back" or "next" for the direction they want to see, so swap them back.
+  const name = asked === "back" || asked === "next" ? (mirroredPage() ? (asked === "back" ? "next" : "back") : asked) : asked;
   const k = size / 20;
   const s = (n: number) => Math.round(n * k * 10) / 10;
   const w = Math.max(1.5, s(2));
@@ -157,4 +160,9 @@ export function Icon({ name, color, size = 20 }: { name: IconName; color: string
         </View>
       );
   }
+}
+
+/** True on the web when the page is laid out right to left (Arabic), where left and right offsets are mirrored. */
+function mirroredPage(): boolean {
+  return Platform.OS === "web" && typeof document !== "undefined" && document.documentElement.dir === "rtl";
 }
