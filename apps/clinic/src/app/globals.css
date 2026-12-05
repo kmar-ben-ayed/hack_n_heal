@@ -441,3 +441,15 @@ legend + * { margin-top: 6px; }
 .bc-text { line-height: 1.5; }
 .bc-count { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: var(--t-small); color: var(--c-muted); padding-top: 2px; }
 .bc-entries { margin: 6px 0 4px var(--s-sm); padding-inline-start: 12px; border-inline-start: 3px solid var(--c-line); }
+
+/* Alerts button at the top of the record, its count always in view; the list opens in a panel below it. */
+.identity-actions { display: flex; align-items: center; gap: var(--s-sm); flex-wrap: wrap; justify-content: flex-end; }
+.alerts-wrap { position: relative; }
+.alerts-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; font-size: 14px; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-ink-soft); cursor: pointer; }
+.alerts-btn:hover { background: var(--c-surface-sunken); }
+.alerts-btn:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.alerts-btn.alerts-open { border-color: var(--c-warning); color: var(--c-warning); background: var(--c-warning-soft); box-shadow: none; }
+.alerts-btn.alerts-danger { border-color: var(--c-danger); color: var(--c-danger); background: var(--c-danger-soft); box-shadow: none; }
+.alerts-dot { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--c-danger); border: 2px solid var(--c-bg, #fff); }
+.alerts-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 30; width: min(440px, 92vw); max-height: 70vh; overflow: auto; margin: 0; box-shadow: 0 12px 32px rgba(20, 30, 30, 0.16); }
+.bc-list { margin-top: var(--s-sm); }

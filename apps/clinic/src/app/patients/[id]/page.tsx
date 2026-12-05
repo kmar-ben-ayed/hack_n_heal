@@ -74,6 +74,7 @@ export default function PatientPage() {
   const { patient, hasAccount } = data;
   const zonePages = routesFor(zones, data.enabledModules, "clinic");
   const sections: { id: SectionId; label: string; icon: IconName }[] = [
+    { id: "summary" as const, label: "Avant la consultation", icon: "clock" as const },
     ...(["a", "b", "c"] as const)
       .filter((z) => zonePages.some((p) => p.zone === `zone-${z}`))
       .map((z) => ({ id: z, label: ZONE_TAB[z], icon: ZONE_ICON[z] })),
@@ -100,13 +101,10 @@ export default function PatientPage() {
             {patient.simulated && <span className="dot-sep">Patient fictif</span>}
           </div>
         </div>
-        <AccountBadge active={!!hasAccount} />
-      </div>
-
-      {/* Alerts from every zone stay above the sections: an open alert is never hidden behind a tab. */}
-      <div className="pre-tabs">
-        <AlertsCard id={id} />
-        <BeforeConsultation id={id} />
+        <div className="identity-actions">
+          <AlertsButton id={id} />
+          <AccountBadge active={!!hasAccount} />
+        </div>
       </div>
 
       {/* One section open at a time, picked here: no scrolling past the other zones to reach one. */}
@@ -120,7 +118,9 @@ export default function PatientPage() {
       </nav>
 
       <div className="ptab-panel" key={active}>
-        {active === "settings" ? (
+        {active === "summary" ? (
+          <BeforeConsultation id={id} />
+        ) : active === "settings" ? (
           <div className="settings-grid">
             <AccessCard
               id={id}
@@ -141,7 +141,7 @@ export default function PatientPage() {
   );
 }
 
-type SectionId = "a" | "b" | "c" | "settings";
+type SectionId = "summary" | "a" | "b" | "c" | "settings";
 const ZONE_ICON: Record<"a" | "b" | "c", IconName> = { a: "activity", b: "pill", c: "leaf" };
 /** Short tab names; the full zone names stay in the settings. */
 const ZONE_TAB: Record<"a" | "b" | "c", string> = { a: "Suivi clinique", b: "Traitement", c: "Hygiène de vie" };
@@ -220,10 +220,13 @@ const ZONE_SHORT: Record<CoreAlert["zone"], string> = { core: "Commun", "zone-a"
 const when = (iso: string) => new Date(iso).toLocaleString("fr-TN", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
- * Alerts raised by any zone through core (task K1): open ones first, highest level first. The doctor
- * marks each as seen. Zone A's own alerts stay on its follow-up page.
+ * Alerts raised by any zone through core (task K1), behind a button at the top of the record that shows how
+ * many are open, so it is visible from every section. Open ones first, highest level first; the doctor marks
+ * each as seen. Zone A's own alerts stay on its follow-up page.
  */
-function AlertsCard({ id }: { id: string }) {
+function AlertsButton({ id }: { id: string }) {
+  const [show, setShow] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<CoreAlert[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -232,6 +235,17 @@ function AlertsCard({ id }: { id: string }) {
     api.patientAlerts(id).then(setList).catch(() => setFailed(true));
   }, [id]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (!show) return;
+    const away = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setShow(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setShow(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [show]);
 
   async function seen(a: CoreAlert) {
     setBusy(a.id);
@@ -247,8 +261,23 @@ function AlertsCard({ id }: { id: string }) {
 
   const open = (list ?? []).filter((a) => !a.seenAt).sort((a, b) => b.level - a.level || b.createdAt.localeCompare(a.createdAt));
   const seenCount = (list ?? []).length - open.length;
+  const tone = open.some((a) => a.level === 3) ? " alerts-danger" : open.length ? " alerts-open" : "";
   return (
-    <div className={`card stack alerts-card${open.length ? (open.some((a) => a.level === 3) ? " alerts-danger" : " alerts-open") : ""}`}>
+    <div className="alerts-wrap" ref={box}>
+      <button
+        type="button"
+        className={`alerts-btn${tone}`}
+        aria-expanded={show}
+        aria-haspopup="dialog"
+        aria-label={open.length ? `Alertes : ${open.length} nouvelle${open.length > 1 ? "s" : ""}` : "Alertes"}
+        onClick={() => setShow((v) => !v)}
+      >
+        <Icon name="warning" size={20} />
+        <span>Alertes</span>
+        {open.length > 0 && <span className="alerts-dot">{open.length}</span>}
+      </button>
+      {show && (
+    <div className={`card stack alerts-card alerts-panel${tone}`} role="dialog" aria-label="Alertes">
       <div className="alerts-head">
         <span className="alerts-icon" aria-hidden="true"><Icon name="warning" size={22} /></span>
         <h2 style={{ margin: 0 }}>Alertes</h2>
@@ -278,6 +307,8 @@ function AlertsCard({ id }: { id: string }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
       )}
     </div>
   );
