@@ -16,14 +16,30 @@ export interface PatientUi {
   showPictograms: boolean;
   /** Seniors and children: screens with a listen button read themselves once when they open (task K8). */
   readAloudByDefault: boolean;
+  /**
+   * Easy mode, switched on by the patient or a relative on the phone (off by default): big text and buttons,
+   * pictures first, every screen read aloud, and a home screen with only today's tasks and the zones.
+   * For patients who read little or not at all.
+   */
+  easy: boolean;
   /** Scales a base size by the age band. */
   fs: (n: number) => number;
   /** The font family for a weight in this language (custom fonts carry their own weight). */
   family: (w?: Weight) => string;
 }
 
+let easyMode = false;
+/** The app sets this from the phone's saved choice before it draws; every screen's patientUi() follows it. */
+export function setEasyMode(on: boolean) {
+  easyMode = on;
+}
+
 export function patientUi(locale: Locale, ageBand: AgeBand = "adult"): PatientUi {
-  const t = AGE_THEMES[ageBand];
+  const band = AGE_THEMES[ageBand];
+  // Easy mode never makes things smaller than the age band already does.
+  const t = easyMode
+    ? { ...band, fontScale: Math.max(band.fontScale, 1.4), minTouch: Math.max(band.minTouch, 68), showPictograms: true, readAloudByDefault: true }
+    : band;
   const rtl = isRtl(locale);
   return {
     locale,
@@ -32,6 +48,7 @@ export function patientUi(locale: Locale, ageBand: AgeBand = "adult"): PatientUi
     minTouch: t.minTouch,
     showPictograms: t.showPictograms,
     readAloudByDefault: t.readAloudByDefault,
+    easy: easyMode,
     fs: (n) => Math.round(n * t.fontScale),
     family: (w = "regular") => familyFor(rtl, w),
   };

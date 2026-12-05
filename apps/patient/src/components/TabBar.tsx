@@ -39,7 +39,7 @@ export function TabBar({ ui, tabs, active, onChange, label }: { ui: PatientUi; t
                   </View>
                 )}
               </View>
-              <Txt ui={ui} variant="small" tone={on ? "onPrimary" : "inkSoft"} center style={[styles.label, { fontSize: ui.fs(12.5), lineHeight: ui.fs(16) }, on && styles.labelOn]}>
+              <Txt ui={ui} variant="small" tone={on ? "onPrimary" : "inkSoft"} center style={[styles.label, { fontSize: Math.min(ui.fs(12.5), 14), lineHeight: Math.min(ui.fs(16), 18) }, on && styles.labelOn]}>
                 {t.label}
               </Txt>
             </Pressable>
@@ -64,6 +64,7 @@ const styles = StyleSheet.create({
   iconWrapOn: {},
   badge: { position: "absolute", top: -4, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.accent, borderWidth: 2, borderColor: color.surface },
   badgeText: { fontSize: 11, lineHeight: 14, fontWeight: "700" },
+  // Capped: five tabs share the width, larger labels would run into each other (the icons carry the meaning).
   label: { fontSize: 12.5, lineHeight: 16 },
   labelOn: { fontWeight: "700" },
 });

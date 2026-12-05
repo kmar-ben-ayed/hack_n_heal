@@ -18,3 +18,17 @@ export const tokenStore = {
     else await SecureStore.deleteItemAsync(KEY);
   },
 };
+
+const EASY_KEY = "hk.patient.easy";
+
+/** Easy mode (big pictures, everything read aloud), chosen on this phone. Not a secret: plain storage is fine. */
+export const easyModeStore = {
+  async get(): Promise<boolean> {
+    if (Platform.OS === "web") return globalThis.localStorage?.getItem(EASY_KEY) === "on";
+    return (await SecureStore.getItemAsync(EASY_KEY)) === "on";
+  },
+  async set(on: boolean) {
+    if (Platform.OS === "web") globalThis.localStorage?.setItem(EASY_KEY, on ? "on" : "off");
+    else await SecureStore.setItemAsync(EASY_KEY, on ? "on" : "off");
+  },
+};

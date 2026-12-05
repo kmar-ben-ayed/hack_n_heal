@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
 import { Hills, Icon, Page, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
+import { EasySheet } from "../components/EasyMode";
 
 /**
  * The patient's profile: name, three figure tiles (language, age band, modules), then grouped rows.
@@ -15,6 +16,7 @@ export function ProfileScreen({
   onLogout,
   onPrivacy,
   onAppointments,
+  onEasy,
 }: {
   ctx: PatientWithModules;
   onEmergency: () => void;
@@ -22,11 +24,14 @@ export function ProfileScreen({
   /** Relatives who see the follow-up, and who opened the record. */
   onPrivacy?: () => void;
   onAppointments?: () => void;
+  /** Easy mode on this phone (big pictures, everything read aloud). */
+  onEasy?: (on: boolean) => void;
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
   const L = (k: Parameters<typeof t>[1]) => t(locale, k);
   const row = ui.rtl ? "row-reverse" : "row";
+  const [easySheet, setEasySheet] = useState(false);
 
   return (
     <Page>
@@ -60,8 +65,18 @@ export function ProfileScreen({
 
       <Txt ui={ui} variant="h3" style={{ marginTop: space.xs }}>{L("profile.section.help")}</Txt>
       <View style={styles.group}>
+        {onEasy && (
+          <Row
+            ui={ui}
+            icon="plus"
+            label={L("easy.setting")}
+            onPress={() => setEasySheet(true)}
+            right={<Txt ui={ui} variant="label" tone="primary">{ui.easy ? "✓" : "A+"}</Txt>}
+          />
+        )}
         <Row ui={ui} icon="help" label={L("emergency.open")} onPress={onEmergency} danger />
       </View>
+      {onEasy && <EasySheet ui={ui} open={easySheet} onClose={() => setEasySheet(false)} onChange={onEasy} />}
 
       <Txt ui={ui} variant="h3" style={{ marginTop: space.xs }}>{L("profile.section.account")}</Txt>
       <View style={styles.group}>

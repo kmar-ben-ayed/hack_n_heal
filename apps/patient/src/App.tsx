@@ -7,13 +7,13 @@ import { IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold 
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold } from "@expo-google-fonts/ibm-plex-sans-arabic";
 import { t } from "@hk/i18n";
 import { color, isRtl } from "@hk/ui";
-import { patientUi, phoneNotifier } from "@hk/ui/native";
+import { patientUi, phoneNotifier, setEasyMode } from "@hk/ui/native";
 import { CONSENT_VERSION, type ActivateResponse, type CareTeam, type PatientSessionResponse, type PatientWithModules } from "@hk/contracts";
 import { createPatientApi, PatientApiError } from "./lib/api";
 import { API_URL } from "./lib/config";
 import { clearPhone, registerPhone } from "./lib/phone";
 import { registerSpeech } from "./lib/speech";
-import { tokenStore } from "./lib/storage";
+import { easyModeStore, tokenStore } from "./lib/storage";
 import { AccountScreen } from "./screens/AccountScreen";
 import { AppointmentsScreen } from "./screens/AppointmentsScreen";
 import { ActivationScreen } from "./screens/ActivationScreen";
@@ -65,6 +65,16 @@ export default function App() {
     return a;
   }, []);
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Easy mode (optional, saved on this phone): set before drawing, so every screen's patientUi() follows it.
+  const [easy, setEasy] = useState(false);
+  setEasyMode(easy);
+  useEffect(() => {
+    easyModeStore.get().then(setEasy, () => undefined);
+  }, []);
+  const changeEasy = useCallback((on: boolean) => {
+    setEasy(on);
+    void easyModeStore.set(on).catch(() => undefined);
+  }, []);
   // Font files for the pair in @hk/ui tokens (ACTIVE_FONTS). If you switch pair, load its files here.
   // Screens wait for them; if loading fails, the system font is used instead.
   const [fontsLoaded, fontError] = useFonts({
@@ -166,6 +176,7 @@ export default function App() {
           onTab={(tab) => setState({ ...state, tab, open: null })}
           onOpen={(path) => setState({ ...state, open: path })}
           loadCareTeam={loadCareTeam}
+          onEasy={changeEasy}
           screen={(open) =>
             open === PRIVACY ? (
               <PrivacyScreen ctx={state.ctx} api={api} token={state.token} onBack={goHome} />
@@ -205,6 +216,7 @@ function SignedIn({
   onPrivacy,
   onAppointments,
   loadCareTeam,
+  onEasy,
   screen,
 }: {
   ctx: PatientWithModules;
@@ -216,6 +228,7 @@ function SignedIn({
   onPrivacy: () => void;
   onAppointments: () => void;
   loadCareTeam: () => Promise<CareTeam>;
+  onEasy: (on: boolean) => void;
   /** The screen opened from a tab: a zone module, or privacy and appointments. */
   screen: (open: string) => ReactNode;
 }) {
@@ -234,9 +247,9 @@ function SignedIn({
         {open !== null ? (
           screen(open)
         ) : tab === "home" ? (
-          <HomeScreen ctx={ctx} onOpen={onOpen} onTab={onTab} onTodo={setTodo} loadCareTeam={loadCareTeam} />
+          <HomeScreen ctx={ctx} onOpen={onOpen} onTab={onTab} onTodo={setTodo} loadCareTeam={loadCareTeam} onEasy={onEasy} />
         ) : tab === "profile" ? (
-          <ProfileScreen ctx={ctx} onEmergency={() => setSos(true)} onLogout={onLogout} onPrivacy={onPrivacy} onAppointments={onAppointments} />
+          <ProfileScreen ctx={ctx} onEmergency={() => setSos(true)} onLogout={onLogout} onPrivacy={onPrivacy} onAppointments={onAppointments} onEasy={onEasy} />
         ) : (
           <ZoneTab ctx={ctx} zone={tab} onOpen={onOpen} />
         )}
