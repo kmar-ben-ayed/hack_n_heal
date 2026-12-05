@@ -248,18 +248,22 @@ function AlertsCard({ id }: { id: string }) {
   const open = (list ?? []).filter((a) => !a.seenAt).sort((a, b) => b.level - a.level || b.createdAt.localeCompare(a.createdAt));
   const seenCount = (list ?? []).length - open.length;
   return (
-    <div className="card stack">
-      <h2>Alertes</h2>
+    <div className={`card stack alerts-card${open.length ? (open.some((a) => a.level === 3) ? " alerts-danger" : " alerts-open") : ""}`}>
+      <div className="alerts-head">
+        <span className="alerts-icon" aria-hidden="true"><Icon name="warning" size={22} /></span>
+        <h2 style={{ margin: 0 }}>Alertes</h2>
+        {open.length > 0 && <span className="alerts-count">{open.length} nouvelle{open.length > 1 ? "s" : ""}</span>}
+      </div>
       {failed ? (
         <ErrorState message="Impossible de charger les alertes." onRetry={load} />
       ) : list === null ? (
         <span className="skeleton" style={{ width: 200 }} />
       ) : open.length === 0 ? (
-        <p className="muted">Aucune nouvelle alerte.{seenCount ? ` ${seenCount} déjà vue${seenCount > 1 ? "s" : ""}.` : ""}</p>
+        <p className="muted" style={{ margin: 0 }}>Aucune nouvelle alerte.{seenCount ? ` ${seenCount} déjà vue${seenCount > 1 ? "s" : ""}.` : ""}</p>
       ) : (
         <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {open.map((a) => (
-            <li key={a.id} className="stack" style={{ gap: 4 }}>
+            <li key={a.id} className={`stack alert-item alert-item-${a.level}`} style={{ gap: 4 }}>
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <AlertBadge level={a.level} />
                 <span className="muted small">{ZONE_SHORT[a.zone]} · {when(a.createdAt)}</span>

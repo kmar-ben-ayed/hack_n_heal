@@ -414,3 +414,30 @@ legend + * { margin-top: 6px; }
 .clock-card.on { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-soft); }
 .pre-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-md); margin-bottom: var(--s-lg); align-items: start; }
 .pre-tabs > .card + .card { margin-top: 0; }
+
+/* Alerts card: a warning sign in the header; the card takes the alert's colour only when something is open. */
+.alerts-head { display: flex; align-items: center; gap: var(--s-sm); }
+.alerts-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-pill); background: var(--c-surface-sunken); color: var(--c-ink-soft); }
+.alerts-count { margin-inline-start: auto; font-size: var(--t-small); font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); background: var(--c-warning-soft); color: var(--c-warning); }
+.alerts-open { border-color: var(--c-warning); box-shadow: inset 4px 0 0 var(--c-warning); }
+.alerts-open .alerts-icon { background: var(--c-warning-soft); color: var(--c-warning); }
+.alerts-danger { border-color: var(--c-danger); box-shadow: inset 4px 0 0 var(--c-danger); }
+.alerts-danger .alerts-icon, .alerts-danger .alerts-count { background: var(--c-danger-soft); color: var(--c-danger); }
+.alert-item { padding: var(--s-sm); border-radius: var(--r-control); background: var(--c-surface-sunken); }
+.alert-item-2 { background: var(--c-warning-soft); }
+.alert-item-3 { background: var(--c-danger-soft); }
+
+/* Before the consultation: title and period on one line when there is room, then one tidy row per line. */
+.bc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s-sm) var(--s-md); }
+.bc-head .segmented { flex: none; }
+.bc-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; container-type: inline-size; }
+.bc-line { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px var(--s-sm); align-items: start; width: 100%; padding: 10px var(--s-sm); border-radius: var(--r-control); border: 1px solid var(--c-line); background: var(--c-surface); }
+.bc-line:hover { background: var(--c-surface-sunken); }
+.bc-line:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.bc-line[aria-expanded="true"] { border-color: var(--c-primary); }
+.bc-line .badge { justify-self: start; grid-column: 1 / -1; }
+/* A wide card: the rubric in its own column so every line's text starts at the same place. */
+@container (min-width: 480px) { .bc-line { grid-template-columns: 9.5rem 1fr auto; } .bc-line .badge { grid-column: auto; } }
+.bc-text { line-height: 1.5; }
+.bc-count { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: var(--t-small); color: var(--c-muted); padding-top: 2px; }
+.bc-entries { margin: 6px 0 4px var(--s-sm); padding-inline-start: 12px; border-inline-start: 3px solid var(--c-line); }

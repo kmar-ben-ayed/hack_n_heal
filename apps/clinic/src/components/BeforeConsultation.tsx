@@ -78,8 +78,8 @@ export function BeforeConsultation({ id }: { id: string }) {
 
   return (
     <section className="card stack">
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-        <div>
+      <div className="bc-head">
+        <div className="stack" style={{ gap: 4 }}>
           <h2 style={{ margin: 0 }}>Avant la consultation</h2>
           <p className="muted small" style={{ margin: 0 }}>
             Ce que le patient a noté, toutes rubriques. Chaque ligne renvoie aux saisies datées qui la justifient.
@@ -100,23 +100,18 @@ export function BeforeConsultation({ id }: { id: string }) {
       ) : data.lines.length === 0 ? (
         <p className="muted">Rien de noté sur cette période dans les rubriques activées. L&apos;absence de saisie ne renseigne pas sur l&apos;état du patient : demandez-lui.</p>
       ) : (
-        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="bc-list">
           {data.lines.map((l, i) => (
-            <li key={i} style={{ borderTop: i ? "1px solid var(--c-line)" : 0, paddingTop: i ? 10 : 0 }}>
-              <button
-                type="button"
-                onClick={() => toggle(i, l)}
-                aria-expanded={open === i}
-                style={{ all: "unset", cursor: "pointer", display: "flex", gap: 10, alignItems: "flex-start", width: "100%" }}
-              >
-                <span className={`badge ${l.priority >= 2 ? "badge-warning" : ""}`} style={{ flex: "none" }}>{ZONE_FR[l.zone]}</span>
-                <span style={{ flex: 1 }}>{l.text}</span>
-                <span className="muted small" style={{ flex: "none" }}>
+            <li key={i}>
+              <button type="button" className="bc-line" onClick={() => toggle(i, l)} aria-expanded={open === i}>
+                <span className={`badge ${l.priority >= 2 ? "badge-warning" : ""}`}>{ZONE_FR[l.zone]}</span>
+                <span className="bc-text">{l.text}</span>
+                <span className="bc-count">
                   {l.sourceEntryIds.length} saisie{l.sourceEntryIds.length > 1 ? "s" : ""} <Icon name="chevronRight" size={14} />
                 </span>
               </button>
               {open === i && (
-                <div style={{ margin: "8px 0 4px 0", paddingLeft: 12, borderLeft: "3px solid var(--c-line)" }}>
+                <div className="bc-entries">
                   {entries[i] === "error" ? (
                     <p className="field-error" role="alert">Impossible de charger les saisies.</p>
                   ) : !entries[i] ? (
