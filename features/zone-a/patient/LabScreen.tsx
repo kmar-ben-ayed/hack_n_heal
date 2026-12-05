@@ -9,6 +9,7 @@ import { ta } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
 import { pickLabDocument } from "./pickDocument.js";
 import { subscribeLive } from "../liveShared.js";
+import { useFormWidth } from "./formWidth.js";
 
 const FIELDS = Object.keys(LAB_FIELDS) as LabField[];
 const DAYS_AGO = [0, 1, 2, 3, 7, 14];
@@ -174,7 +175,7 @@ export function LabForm({ ctx, api }: PatientScreenProps) {
 /** The lab screen on its own (module a.lab-scan); the flare flow shows the same form after its questions. */
 export function LabScreen(props: PatientScreenProps) {
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, useFormWidth()]}>
       <LabForm {...props} />
     </ScrollView>
   );

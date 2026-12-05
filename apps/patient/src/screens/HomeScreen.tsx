@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { routesFor, type ActivityItem, type CareTeam, type ModuleId, type PatientWithModules } from "@hk/contracts";
 import { t, type PatientStringKey } from "@hk/i18n";
 import { color, createZoneApi, radius, space } from "@hk/ui";
-import { DotRing, Icon, ListenButton, Meter, Page, Rings, SimLabel, Sprig, Txt, patientUi, type IconName, type PatientUi } from "@hk/ui/native";
+import { DotRing, Icon, ListenButton, Meter, Page, Rings, SimLabel, Sprig, Txt, patientUi, useScreen, type IconName, type PatientUi } from "@hk/ui/native";
 import { API_URL } from "../lib/config";
 import { buildDashboard, type FeedItem } from "../lib/dashboard";
 import { tokenStore } from "../lib/storage";
@@ -43,6 +43,7 @@ export function HomeScreen({
 }) {
   const { locale, ageBand, displayName } = ctx.patient;
   const ui = patientUi(locale, ageBand);
+  const screen = useScreen();
   const L = (k: PatientStringKey, vars?: Record<string, number>) => t(locale, k, vars);
   const firstName = displayName.split(" ")[0] ?? displayName;
   const [sos, setSos] = useState(false);
@@ -83,7 +84,7 @@ export function HomeScreen({
 
   return (
     <>
-      <View style={[styles.top, { flexDirection: row }, ui.easy && { flexWrap: "wrap" }]}>
+      <View style={[styles.top, { flexDirection: row, maxWidth: screen.maxWidth, paddingHorizontal: screen.pad }, ui.easy && { flexWrap: "wrap" }]}>
         <SimLabel ui={ui} text={L("common.simulated")} />
         <View style={[styles.topActions, { flexDirection: row }]}>
           {onEasy && <EasyButton ui={ui} onPress={() => setEasySheet(true)} />}

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "./Text.js";
 import { color, AGE_THEMES, isRtl, type PatientScreenProps } from "@hk/ui";
+import { useScreen } from "@hk/ui/native";
 import type { LocalizedText, TemplateId } from "../contracts.js";
 import { pick, ta, type ZoneAStringKey } from "../i18n/index.js";
 import { styles } from "./AnswerInput.js";
@@ -29,6 +30,7 @@ type Tab = { key: string; label: string; render: () => ReactElement };
  */
 export function DailyHub(props: PatientScreenProps) {
   const { profiles, locale, ageBand } = props.ctx.patient;
+  const screen = useScreen();
   const [view, setView] = useState("daily");
   const [offered, setOffered] = useState<Offered[]>([]);
   useEffect(() => {
@@ -73,7 +75,7 @@ export function DailyHub(props: PatientScreenProps) {
   const reversed = isRtl(locale) && Platform.OS !== "web";
   return (
     <View style={{ flex: 1 }}>
-      <View style={hub.bar}>
+      <View style={[hub.bar, { maxWidth: Math.min(screen.maxWidth, 760) }]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -90,7 +92,7 @@ export function DailyHub(props: PatientScreenProps) {
 }
 
 const hub = StyleSheet.create({
-  bar: { width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: 8 },
+  bar: { width: "100%", alignSelf: "center", paddingTop: 8 },
   row: { gap: 8, paddingHorizontal: 24, paddingVertical: 4 },
   chip: { justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
   chipOn: { backgroundColor: color.primary, borderColor: color.primary },

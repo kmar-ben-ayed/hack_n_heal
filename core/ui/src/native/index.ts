@@ -4,6 +4,7 @@ export { patientUi, setEasyMode, familyFor, lineHeight, type PatientUi, type Wei
 export { Txt, type TextVariant, type Tone } from "./Text.js";
 export { Button, type ButtonVariant } from "./Button.js";
 export { TextField } from "./Field.js";
+export { useScreen, screenFor, tileWidth, type Screen } from "./screen.js";
 export { Card, Page, SimLabel, Tag } from "./Surface.js";
 export { Icon, type IconName } from "./Icon.js";
 export { Hero, type HeroArt } from "./Hero.js";

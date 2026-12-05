@@ -18,6 +18,7 @@ import { SafetyPanel } from "./SafetyPanel.js";
 import { LabForm } from "./LabScreen.js";
 import { LAB_MODULE } from "../ra.js";
 import { subscribeLive } from "../liveShared.js";
+import { useFormWidth } from "./formWidth.js";
 
 type View_ = "loading" | "question" | "review" | "sent" | "queued" | "history";
 
@@ -179,7 +180,7 @@ export function Questionnaire({ templateId, version, title, afterSent, ...props 
   const q = draft?.pending;
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, useFormWidth()]}>
       <Hero ui={patientUi(locale, patient.ageBand)} title={title ? pick(title, locale) : ta(locale, isWeeklyTemplate(templateId) ? "a.weekly.open" : TITLE_KEY[templateId])} art="pulse">
         <Pressable
           accessibilityRole="button"

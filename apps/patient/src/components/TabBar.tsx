@@ -1,6 +1,6 @@
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { color, radius, space } from "@hk/ui";
-import { Icon, Txt, type IconName, type PatientUi } from "@hk/ui/native";
+import { Icon, Txt, useScreen, type IconName, type PatientUi } from "@hk/ui/native";
 
 export interface TabItem {
   key: string;
@@ -16,10 +16,11 @@ export interface TabItem {
  * many things are left to do there. It sits below the content, never over a screen's last button.
  */
 export function TabBar({ ui, tabs, active, onChange, label }: { ui: PatientUi; tabs: TabItem[]; active: string; onChange: (key: string) => void; label: string }) {
+  const screen = useScreen();
   const tall = Math.max(64, ui.minTouch + 12);
   return (
     <View style={styles.dock} accessibilityRole="tablist" accessibilityLabel={label}>
-      <View style={[styles.bar, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
+      <View style={[styles.bar, { flexDirection: ui.rtl ? "row-reverse" : "row", maxWidth: Math.min(screen.maxWidth - 2 * space.sm, 720) }]}>
         {tabs.map((t) => {
           const on = t.key === active;
           return (

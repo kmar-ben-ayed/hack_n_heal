@@ -9,6 +9,7 @@ import { findCrisisPhrase } from "../safety/crisis.js";
 import { styles } from "./AnswerInput.js";
 import { SafetyPanel } from "./SafetyPanel.js";
 import { subscribeLive } from "../liveShared.js";
+import { useFormWidth } from "./formWidth.js";
 
 const DELAYS = [60, 90, 120, 180];
 const HOURS_AGO = [0, 1, 2, 3, 6];
@@ -86,7 +87,7 @@ export function GlucoseScreen({ ctx, api }: PatientScreenProps) {
   const label = (k: Parameters<typeof ta>[1]) => <Text style={[styles.muted, dir, { marginTop: 8 }]}>{ta(locale, k)}</Text>;
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, useFormWidth()]}>
       <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.glucose.title")} art="pulse" />
 
       {crisis && <SafetyPanel kind="crisis" locale={locale} theme={theme} rtl={rtl} />}

@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { color, radius, space } from "@hk/ui";
-import { Icon, Txt, type PatientUi } from "@hk/ui/native";
+import { Icon, Txt, useScreen, type PatientUi } from "@hk/ui/native";
 
 /**
  * Top of an inner screen: a round back button, the title in the middle, an optional slot on the
  * other side. The back button keeps its visible word for the senior band and screen readers.
  */
 export function ScreenHeader({ ui, title, backLabel, onBack, right }: { ui: PatientUi; title: string; backLabel: string; onBack?: () => void; right?: ReactNode }) {
+  const screen = useScreen();
   const size = Math.max(44, ui.minTouch - 4);
   return (
-    <View style={[styles.bar, { flexDirection: ui.rtl ? "row-reverse" : "row" }]}>
+    <View style={[styles.bar, { flexDirection: ui.rtl ? "row-reverse" : "row", maxWidth: screen.maxWidth, paddingHorizontal: screen.pad - space.xs }]}>
       <View style={[styles.side, { width: size }]}>
         {onBack && (
           <Pressable

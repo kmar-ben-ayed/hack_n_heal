@@ -8,6 +8,7 @@ import { ta } from "../i18n/index.js";
 import { findCrisisPhrase } from "../safety/crisis.js";
 import { styles } from "./AnswerInput.js";
 import { subscribeLive } from "../liveShared.js";
+import { useFormWidth } from "./formWidth.js";
 
 /**
  * "Question pour mon médecin": the patient writes a question; the doctor answers in writing or at the
@@ -59,7 +60,7 @@ export function DoctorQuestionScreen({ ctx, api }: PatientScreenProps) {
   const when = (iso: string) => new Date(iso).toLocaleDateString(locale === "fr" ? "fr-TN" : "ar-TN");
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, useFormWidth()]}>
       <Hero ui={patientUi(locale, ageBand)} title={ta(locale, "a.doctor-question.title")} art="sprig" />
 
       {crisis && (

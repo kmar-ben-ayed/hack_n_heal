@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "re
 import { color, radius, space } from "../tokens.js";
 import { Txt } from "./Text.js";
 import type { PatientUi } from "./ui.js";
+import { useScreen } from "./screen.js";
 
 /** White card with a soft 1 px border and the card radius. No shadow (DESIGN.md). */
 export function Card({ children, style, tone = "surface" }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: "surface" | "primary" | "accent" }) {
@@ -29,12 +30,16 @@ export function Tag({ ui, text }: { ui: PatientUi; text: string }) {
   );
 }
 
-/** Scrolling page column, centred, max 560 px. `centered` vertically centres short forms. */
-export function Page({ children, centered, maxWidth = 560 }: { children: ReactNode; centered?: boolean; maxWidth?: number }) {
+/**
+ * Scrolling page column, centred. It fills a phone and widens on a tablet or a computer (see useScreen);
+ * `maxWidth` caps it lower for short forms. `centered` vertically centres short forms.
+ */
+export function Page({ children, centered, maxWidth }: { children: ReactNode; centered?: boolean; maxWidth?: number }) {
+  const screen = useScreen();
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={[styles.page, { maxWidth }, centered && styles.centered]}
+      contentContainerStyle={[styles.page, { maxWidth: Math.min(maxWidth ?? screen.maxWidth, screen.maxWidth), padding: screen.pad }, centered && styles.centered]}
       keyboardShouldPersistTaps="handled"
     >
       {children}

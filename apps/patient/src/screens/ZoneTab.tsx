@@ -2,7 +2,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { PatientWithModules } from "@hk/contracts";
 import { MODULE_LABELS, t } from "@hk/i18n";
 import { color, radius, space } from "@hk/ui";
-import { CapsulesArt, DotRing, Icon, Page, PlateArt, PulseArt, Rings, Tag, Txt, patientUi, type IconName } from "@hk/ui/native";
+import { CapsulesArt, DotRing, Icon, Page, PlateArt, PulseArt, Rings, Tag, Txt, patientUi, tileWidth, useScreen, type IconName } from "@hk/ui/native";
 import { homeSections, type HomeTile } from "../lib/home";
 import { zones } from "../zones";
 
@@ -27,7 +27,9 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
   const ui = patientUi(locale, ageBand);
   const modules = homeSections(zones, ctx.enabledModules).find((s) => s.zone === zone)?.modules ?? [];
   const row = ui.rtl ? "row-reverse" : "row";
-  const twoColumns = ui.fontScale < 1.2;
+  // Cards side by side when they fit: more on a wide screen, fewer when the patient's text is large.
+  const screen = useScreen();
+  const columns = Math.max(1, ui.fontScale >= 1.2 ? screen.columns - 1 : screen.columns);
   const ready = modules.filter((m) => m.path).length;
   /** The tile's own name when it stands for several modules (Darija falls back to Arabic), else the module's. */
   const nameOf = (m: HomeTile) => (m.label ? (m.label[locale] ?? (locale === "ar-TN" ? m.label.ar : undefined) ?? m.label.fr) : MODULE_LABELS[locale][m.moduleId]);
@@ -66,7 +68,7 @@ export function ZoneTab({ ctx, zone, onOpen }: { ctx: PatientWithModules; zone: 
               onPress={() => m.path && onOpen(m.path)}
               style={({ pressed }) => [
                 styles.card,
-                { width: twoColumns ? "48%" : "100%", minHeight: ui.minTouch * 2.6 },
+                { width: tileWidth(columns), minHeight: ui.minTouch * 2.6 },
                 i === 0 && m.path && styles.cardLead,
                 !m.path && styles.cardOff,
                 pressed && { opacity: 0.9 },
