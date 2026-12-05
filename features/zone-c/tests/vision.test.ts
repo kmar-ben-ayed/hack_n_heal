@@ -71,7 +71,7 @@ describe("meal photo AI: the NVIDIA client", () => {
     expect(url).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
     expect((init!.headers as Record<string, string>).authorization).toBe("Bearer k");
     const body = JSON.parse(init!.body as string);
-    expect(body.model).toBe("nvidia/nemotron-nano-12b-v2-vl");
+    expect(body.model).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
     expect(body.messages[0].content[1]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg}` } });
     expect(body.messages[0].content[0].text).toContain("Couscous au poulet");
   });
@@ -92,7 +92,7 @@ describe("meal photo AI: the NVIDIA client", () => {
   it("is off without a key or with ZONE_C_AI=off", () => {
     expect(mealVisionFromEnv([], {})).toBeUndefined();
     expect(mealVisionFromEnv([], { NVIDIA_API_KEY: "k", ZONE_C_AI: "off" })).toBeUndefined();
-    expect(mealVisionFromEnv([], { NVIDIA_API_KEY: "k" })?.model).toBe("nvidia/nemotron-nano-12b-v2-vl");
+    expect(mealVisionFromEnv([], { NVIDIA_API_KEY: "k" })?.model).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
     expect(mealVisionFromEnv([], { NVIDIA_API_KEY: "k", ZONE_C_VISION_MODEL: "meta/llama-3.2-11b-vision-instruct" })?.model).toBe("meta/llama-3.2-11b-vision-instruct");
   });
 });

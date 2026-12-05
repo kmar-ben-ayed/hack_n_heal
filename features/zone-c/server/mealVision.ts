@@ -13,7 +13,8 @@ import type { MealPhoto } from "../contracts.js";
  *   NVIDIA_API_URL        optional, as for zone A
  */
 
-export const DEFAULT_VISION_MODEL = "nvidia/nemotron-nano-12b-v2-vl";
+// nemotron-nano-12b-v2-vl was retired by NVIDIA on 2026-08-26 (the API answers 410 Gone).
+export const DEFAULT_VISION_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const DEFAULT_API_URL = "https://integrate.api.nvidia.com/v1";
 /** The patient waits on the screen: past this, they type instead. */
 const TIMEOUT_MS = 20_000;
@@ -87,6 +88,8 @@ export function createMealVision({ apiKey, model = DEFAULT_VISION_MODEL, baseUrl
           ],
           temperature: 0.1,
           max_tokens: 400,
+          // Naming foods needs no reasoning: with it on, the model spends its tokens thinking and sends no answer.
+          chat_template_kwargs: { enable_thinking: false },
           stream: false,
         }),
       });
