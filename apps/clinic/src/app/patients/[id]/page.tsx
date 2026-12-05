@@ -74,10 +74,10 @@ export default function PatientPage() {
   const { patient, hasAccount } = data;
   const zonePages = routesFor(zones, data.enabledModules, "clinic");
   const sections: { id: SectionId; label: string; icon: IconName }[] = [
-    { id: "summary" as const, label: "Avant la consultation", icon: "clock" as const },
     ...(["a", "b", "c"] as const)
       .filter((z) => zonePages.some((p) => p.zone === `zone-${z}`))
       .map((z) => ({ id: z, label: ZONE_TAB[z], icon: ZONE_ICON[z] })),
+    { id: "summary" as const, label: "Avant la consultation", icon: "clock" as const },
     { id: "settings" as const, label: "Réglages", icon: "settings" as const },
   ];
   // No account yet: the doctor's next step is the activation code, so the settings open first.
