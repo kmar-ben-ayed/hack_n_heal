@@ -27,6 +27,19 @@ const dayLabel = (day: string) => day.split("-").reverse().slice(0, 2).join("/")
 const sourceDays = (sources: { at: string }[]) => [...new Set(sources.map((s) => dayOf(s.at)))].sort().reverse();
 
 /** One row per day: what the patient noted, side by side. No comparison, no colour. */
+/** A questionnaire item in a word or two ("fatigue", "douleur"); the full question stays in the tooltip. */
+export function symptomLabel(text: string): string {
+  const t = text.replace(/^sur \d+\s*,\s*/i, "").trim();
+  const m =
+    t.match(/niveau d(?:e |'|’)\s*([\p{L}-]+)/iu) ??
+    t.match(/intensité d(?:e la |e l'|e l’|u |e )\s*([\p{L}-]+)/iu) ??
+    t.match(/votre ([\p{L}-]+)/iu) ??
+    t.match(/^(?:la |le |l'|l’)\s*([\p{L}-]+)\s*\?$/iu) ??
+    t.match(/(intensité)/iu);
+  if (m) return m[1]!.toLowerCase();
+  return t.length > 24 ? `${t.slice(0, 22).trimEnd()}…` : t;
+}
+
 function DayTable({ days, focus }: { days: ReviewDay[]; focus: string | null }) {
   return (
     <div className="table-wrap" style={{ overflowX: "auto" }}>
@@ -36,11 +49,11 @@ function DayTable({ days, focus }: { days: ReviewDay[]; focus: string | null }) 
           {days.map((d) => (
             <tr key={d.day} id={`c-day-${d.day}`} aria-current={focus === d.day ? "true" : undefined} style={focus === d.day ? { outline: "2px solid var(--c-primary)", outlineOffset: -2 } : undefined}>
               <td className="nowrap">{d.day.split("-").reverse().join("/")}</td>
-              <td>{d.meals.map((m) => <div key={m.entryId}>{hour(m.at)} {SLOT_FR[m.slot]} ({m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"})</div>)}</td>
+              <td>{d.meals.map((m) => <div key={m.entryId} className="nowrap">{hour(m.at)} {SLOT_FR[m.slot]} ({m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"})</div>)}</td>
               <td>{d.glucose.map((g) => <div key={g.entryId}>{hour(g.at)} : {g.valueMgDl} mg/dL{afterMeal(g)}</div>)}</td>
               <td>{d.activityMinutes > 0 && `${d.activityMinutes} min`}</td>
               <td>{d.energy && `${ENERGY_FR[d.energy.energy]}, dormi ${SLEEP_FR[d.energy.sleep]}`}</td>
-              <td>{d.symptoms.map((s, i) => <div key={i}>{s.text} {s.value}{s.max !== null && `/${s.max}`}</div>)}</td>
+              <td>{d.symptoms.map((s, i) => <div key={i} title={s.text} className="nowrap">{symptomLabel(s.text)} {s.value}{s.max !== null && `/${s.max}`}</div>)}</td>
               <td>{[d.goalsAnswered > 0 && `objectifs ${d.goalsDone}/${d.goalsAnswered}`, d.remindersDone > 0 && `rappels ${d.remindersDone}`, d.hygieneDone > 0 && `hygiène ${d.hygieneDone}`].filter(Boolean).join(" · ")}</td>
             </tr>
           ))}
@@ -158,6 +171,7 @@ export function ReviewPanel({ patient, api }: ClinicPageProps) {
                     <td>{SLOT_FR[m.slot]}{m.sharedPlate && " (plat familial)"}</td>
                     <td>
                       {m.foods.join(", ")}
+                      {m.aiAssisted && <span className="chip" style={{ marginInlineStart: 8 }} title="Le patient a d'abord fait nommer les aliments par l'IA à partir de la photo, puis a vérifié le texte.">aidé par l'IA</span>}
                       {m.photoId && <PhotoView api={api} patientId={id} photoId={m.photoId} />}
                     </td>
                     <td>{m.carbsComplete ? `${formatRange(m.carbs)} g` : "incomplet"}</td>

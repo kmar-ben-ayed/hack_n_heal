@@ -18,6 +18,11 @@ const ROWS: { nutrient: GoalNutrient; label: string; kind: "max" | "min"; units:
 const UNIT_FR: Record<GoalUnit, string> = { g: "g", mg: "mg", kcal: "kcal", tsp: "cuillère(s) à café", L: "litre(s)", glass: "verre(s)" };
 const SLOT_FR: Record<MealSlot, string> = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation", iftar: "Iftar", suhoor: "S’hour" };
 const KIND_FR = { max: "Maximum", min: "Minimum" } as const;
+const GOVERNORATE_FR: Record<Governorate, string> = {
+  ariana: "Ariana", beja: "Béja", "ben-arous": "Ben Arous", bizerte: "Bizerte", gabes: "Gabès", gafsa: "Gafsa", jendouba: "Jendouba", kairouan: "Kairouan",
+  kasserine: "Kasserine", kebili: "Kébili", "le-kef": "Le Kef", mahdia: "Mahdia", manouba: "Manouba", medenine: "Médenine", monastir: "Monastir", nabeul: "Nabeul",
+  sfax: "Sfax", "sidi-bouzid": "Sidi Bouzid", siliana: "Siliana", sousse: "Sousse", tataouine: "Tataouine", tozeur: "Tozeur", tunis: "Tunis", zaghouan: "Zaghouan",
+};
 /** Where a clock starts when the doctor first touches it. Only a starting point. */
 const USUAL_TIME: Record<MealSlot, string> = { breakfast: "07:00", lunch: "13:00", snack: "16:00", dinner: "20:00", iftar: "19:00", suhoor: "04:00" };
 
@@ -228,7 +233,7 @@ export function GoalsEditor({ patient, api }: ClinicPageProps) {
             <span className="label">Région (météo)</span>
             <select className="input" value={settings.governorate ?? ""} onChange={(e) => saveSettings({ ...settings, governorate: (e.target.value || null) as Governorate | null })}>
               <option value="">Non indiquée</option>
-              {Governorate.options.map((g) => <option key={g} value={g}>{g}</option>)}
+              {Governorate.options.map((g) => <option key={g} value={g}>{GOVERNORATE_FR[g]}</option>)}
             </select>
           </label>
           <label className="field">

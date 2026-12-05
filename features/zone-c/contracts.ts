@@ -140,6 +140,8 @@ const MealFields = z.object({
   saltAddedAtTable: z.boolean(),
   /** The journal entry of the meal's photo (c.meal-photo), if the patient took one. */
   photoRef: z.string().uuid().nullable().optional(),
+  /** The text was first written by the photo AI, then checked by the patient. */
+  aiAssisted: z.boolean().optional(),
 });
 /** A meal is written, photographed, or both. */
 const hasContent = (m: { items: unknown[]; photoRef?: string | null }) => m.items.length > 0 || !!m.photoRef;
@@ -316,6 +318,8 @@ export interface ReviewMeal {
   foods: string[];
   /** The meal photo to show on request (c.meal-photo entry), or null. */
   photoId: string | null;
+  /** The patient started from what the photo AI named, then checked it. */
+  aiAssisted: boolean;
   carbs: Range;
   /** False when a food of the meal has no carb value: the range is then too low. */
   carbsComplete: boolean;

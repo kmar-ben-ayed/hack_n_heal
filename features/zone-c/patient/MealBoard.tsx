@@ -138,7 +138,7 @@ export function MealBoard({ ctx, api, onSaved }: Pick<PatientScreenProps, "ctx" 
     try {
       const photoRef = photo ? (await api.post<{ photoId: string }>("/zone-c/meal-photos", photo)).photoId : null;
       const eatenAt = young ? new Date().toISOString() : instantOf(today, time);
-      const body: MealInput = { eatenAt, slot, items: parts.map((p) => ({ freeText: p })), sharedPlate: false, saltAddedAtTable: false, photoRef };
+      const body: MealInput = { eatenAt, slot, items: parts.map((p) => ({ freeText: p })), sharedPlate: false, saltAddedAtTable: false, photoRef, ...(seen === "filled" && { aiAssisted: true }) };
       await api.post("/zone-c/meals", body);
       setOpen(null);
       setNotice("sent");

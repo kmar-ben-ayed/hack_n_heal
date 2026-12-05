@@ -119,8 +119,16 @@ describe("a meal as a photo", () => {
     const { photoId } = sent.json<{ photoId: string }>();
     expect((await call("patient", "POST", "/meals", meal({ photoRef: photoId }))).statusCode).toBe(201);
     const r = (await call("doctor", "GET", `/patients/${patientId}/review?from=2026-12-01T23:00:00.000Z&to=2026-12-02T22:59:59.000Z`)).json<ReviewData>();
-    expect(r.meals[0]).toMatchObject({ photoId, foods: [], carbsComplete: false });
+    expect(r.meals[0]).toMatchObject({ photoId, foods: [], carbsComplete: false, aiAssisted: false });
     expect((await call("doctor", "GET", `/patients/${patientId}/meal-photos/${photoId}`)).json()).toEqual({ mime: "image/jpeg", dataBase64: jpeg });
+  });
+
+  it("tells the doctor when the photo AI wrote the text first", async () => {
+    const { call } = await setup();
+    const { photoId } = (await call("patient", "POST", "/meal-photos", { mime: "image/jpeg", dataBase64: jpeg })).json<{ photoId: string }>();
+    expect((await call("patient", "POST", "/meals", meal({ photoRef: photoId, items: [{ freeText: "couscous au poulet" }], aiAssisted: true }))).statusCode).toBe(201);
+    const r = (await call("doctor", "GET", `/patients/${patientId}/review?from=2026-12-01T23:00:00.000Z&to=2026-12-02T22:59:59.000Z`)).json<ReviewData>();
+    expect(r.meals[0]).toMatchObject({ foods: ["« couscous au poulet »"], aiAssisted: true });
   });
 
   it("refuses an empty meal, a photo that is not one, and a photo id that is not the patient's", async () => {
