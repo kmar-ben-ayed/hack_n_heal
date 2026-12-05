@@ -38,8 +38,8 @@ flowchart LR
   subgraph DB["Postgres"]
     J[("core.journal_entries<br/>append-only")]
     CA[("core.alerts")]
-    CT[("core.patients, doctors,<br/>modules, sessions, codes")]
-    ZT[("zone_a.*<br/>zone-owned tables")]
+    CT[("core.patients, doctors,<br/>modules, sessions, codes,<br/>consents, caregivers, access log")]
+    ZT[("zone_a.*, zone_c.*<br/>zone-owned tables")]
   end
   NV["NVIDIA API<br/>(Nemotron)"]
   OM["Open-Meteo<br/>(UV, heat)"]
@@ -52,8 +52,9 @@ flowchart LR
   ZA & ZB & ZC -- "raiseAlert" --> SAFE --> CA
   ZA & ZB & ZC --> J
   CORE --> CT & CA
-  ZA --> ZT
+  ZA & ZC --> ZT
   ZA -. "structured answers only,<br/>never free text or identity" .-> NV
+  ZC -. "meal photo, on the patient's tap,<br/>never name or id" .-> NV
   ZC -. "governorate + day" .-> OM
 ```
 
@@ -66,7 +67,7 @@ One TypeScript monorepo (pnpm workspaces + Turborepo), split by **zone** rather 
 | --- | --- | --- |
 | `apps/patient`, `apps/clinic`, `apps/api` | Kmar | thin shells: login, home, patient list and page, and the list of zones (`src/zones.ts`) |
 | `core/contracts` | Kmar + one zone owner for changes | the shapes every zone shares (zod schemas) |
-| `core/auth` | Kmar | doctor login, patient creation, activation codes, patient accounts, module switches, sessions, zone services, the alert store |
+| `core/auth` | Kmar | doctor login and signup, patient creation, activation codes, patient accounts, module switches, sessions, zone services, the alert store, consent, caregiver access, the access log, appointments |
 | `core/db` | Kmar | `core` schema and its migrations |
 | `core/journal` | Kmar | the one read/write path for patient entries |
 | `core/safety` | Kmar + med student | escalation ladder, banned phrases (`rules/`) |
@@ -150,7 +151,7 @@ The escalation ladder comes from the PDF ("+" section) and lives in `core/safety
 | 0 | recorded | nothing extra | in the history |
 | 1 | note | "added to your summary" | line in the summary, alert in the list |
 | 2 | care team today | "contact your doctor today" | alert |
-| 3 | emergency | "call 190 (SAMU)" | alert; caregiver notified when that exists |
+| 3 | emergency | "call 190 (SAMU)" | alert; `notifyCaregiver` is set, but no caregiver notification is sent yet |
 
 Rules:
 1. **A zone never picks a level.** It sends an `AlertCandidate` (metric + value) and the doctor's
@@ -168,29 +169,37 @@ source entry ids, seen at/by). Any zone writes through `raiseAlert`; the clinic 
 (open alerts per patient, shown as a column on the patient list, highest level first) and
 `GET /core/patients/:id/alerts`, and marks one seen with `PUT /core/patients/:id/alerts/:alertId/seen`.
 Zone A still keeps its own `zone_a.alerts` table and screens; moving them to the store is agreed with Marwen first.
+Crisis wording (self-harm, in fr, ar and Darija) is detected by a fixed phrase list on the phone, which shows 190 at
+once, and again on the server, which raises a level-3 alert.
 
 The emergency button on the patient home always shows SAMU 190 first and largest, then the doctor,
 then the secretary.
 
 ## 7. Where AI is used, and its guard rails
 
-AI is used in **zone A only**, through NVIDIA's API (Nemotron). Zones B and C use fixed rules.
-`ZONE_A_AI=off` turns every external AI call off; the app then runs on static questions and factual
-summaries. Details: [features/zone-a/SECURITY.md](../features/zone-a/SECURITY.md).
+AI is used in **zone A** (Nemotron) and, for one feature, in **zone C** (meal photos, a Nemotron vision
+model), both through NVIDIA's API. Zone B uses fixed rules only (its prescription photo is read by OCR on our
+server, without AI). There are **two switches**: `ZONE_A_AI=off` turns off every zone A call (the app then runs
+on static questions and factual summaries), `ZONE_C_AI=off` hides the meal photo button. Without
+`NVIDIA_API_KEY`, both are off. Details: [features/zone-a/SECURITY.md](../features/zone-a/SECURITY.md).
 
 | Use | What the AI may do | Guard rails |
 | --- | --- | --- |
 | Follow-up questions in the symptom form | ask for a detail about what the patient already reported | must cite a passage from the med student's disease content; no cause, no disease name, no advice; banned-phrase check; refused questions fall back to static ones; questions are HMAC-signed so a forged question is refused; 60 calls per patient per hour |
-| Doctor-side summaries and "aide à l'analyse" | restate the patient's own answers and computed figures | every point cites its submissions; every number must exist in them; judging words, doses, treatment changes and certainties are refused; shown to the doctor only |
-| Lab report reading | read a value the code could not read, from the retrieved line only | the document is read on our server (PDF text or OCR) and never sent or stored; only lines naming one of 8 tests go out; the value must appear in its line; the patient checks every value before saving; never says a result is normal or worrying |
+| Doctor-side summaries (per submission and since the last appointment) | restate the patient's own answers | every point cites its submissions; every number must exist in them; judging words, doses, treatment changes and certainties are refused; shown to the doctor only; without AI the doctor gets the factual summary |
+| Doctor-side progress highlights | write highlights from figures the code computed (this period vs the previous one) | each point cites the rows it uses and is checked against them; directions are neutral (up / down / stable); shown to the doctor only |
+| Doctor-side "aide à l'analyse" (RA guide, weekly rules) | propose situations "to check" from the facts and detections the code computed | uses only the code's numbers; never a treatment change, a dose, a prescription or a certainty; shown to the doctor only |
+| Lab report reading | read a value the code could not read, from the retrieved line only | the document is read on our server (PDF text or OCR) and never sent or stored; only lines naming one of the 9 tests in `labDictionary.ts` go out (CRP, VS, white cells, haemoglobin, platelets, ASAT, ALAT, creatinine, 24 h proteinuria; no HbA1c or glucose yet); the value must appear in its line; the patient checks every value before saving; never says a result is normal or worrying |
 | Translation of AI questions | translate between fr, ar and Darija | same wording checks after translation |
+| Meal photo (zone C) | name the foods it sees, in French, using the Tunisian food list's names | only when the patient taps the button, never with a name or id; no amounts, calories, judgement or advice; at most 8 items; the patient reads, corrects and sends; nothing is computed from it; 20 photos per patient per hour; 20 s timeout, then the patient types |
 
 **What the AI never does:** pick an alert level, read a crisis note (a fixed phrase list does that and
 shows 190 at once), see the patient's name, ids, contact or free text, compute or suggest a dose, or
 talk to the patient about a diagnosis.
 
-Fixed-rule features that look "smart" but are not AI: the taper calendar and dose of the day (zone B),
-DAS28 and flare criteria (zone A, from the RA guide), calorie needs and UV/heat reminders (zone C).
+Fixed-rule features that look "smart" but are not AI: the taper calendar and dose of the day, the insulin
+rule display and prescription-photo OCR (zone B), DAS28 and flare criteria and crisis wording (zone A),
+calorie needs and UV/heat reminders (zone C).
 
 ## 8. Zone B in one paragraph
 
@@ -207,15 +216,23 @@ and raise the adherence line in the summary.
 - **Synthetic data only.** Every seeded or demo patient has `simulated: true` and the apps show a
   "données simulées" label. No real patient data is used anywhere.
 - **Law 2004-63 (personal data, Tunisia) and medical secrecy.** A patient only reaches their own data and a
-  doctor only their own patients (checked on every route and tested). Zone A logs each doctor read and shows it
-  to the patient ("Qui a consulté mes données").
-- **What leaves our server:** only zone A's structured answers to NVIDIA (no identity, no free text), and a
-  governorate and day to Open-Meteo for the UV/heat forecast.
+  doctor only their own patients (checked on every route and tested). Every doctor route that opens a patient's
+  record writes a row in `core.access_log`; the patient sees it by day ("Qui a consulté mes données").
+- **Consent (task K6).** Right after activation, and after login while not accepted, the patient sees the consent
+  text (`ConsentScreen`) and cannot reach home without accepting it. One row per accepted version (`CONSENT_VERSION`).
+- **Caregiver access (task K6).** The patient gives a relative a code and picks what they see (treatment, symptoms,
+  lifestyle, alerts), and can change or stop it at any time (`CaregiverScreen`, `POST /core/caregiver/view`).
+- **What leaves our server:** zone A's structured answers to NVIDIA (no identity, no free text), a meal photo to
+  NVIDIA when the patient taps the button (no identity), and a governorate and day to Open-Meteo for the UV/heat
+  forecast. Meal photos are kept in `zone_c.meal_photos`, outside the journal, so they can be deleted.
 - **Accounts:** the doctor creates the patient and gets a one-time activation code; the patient sets their own
   email and password. Passwords are hashed; only a hash of each session token is stored. Five wrong logins
   block an email for 15 minutes.
-- **Not built yet:** first-run consent, caregiver access switches, a core audit log of doctor reads, export and
-  erasure. These are listed in the verification table as not built.
+- **Doctor signup:** the form (identity, Ordre registration, practice, scans) and the stored application are real.
+  The SMS and the check against the Ordre registry are **simulated** for the demo (a button validates the
+  application). Scans are not stored, only their name, type and size.
+- **Not built yet:** data export and erasure on request, caregiver notifications, phone notifications for zone C
+  alerts, the real Ordre registry check, the INPDP declaration and health-data hosting.
 
 ## 10. Running and testing
 
@@ -229,7 +246,7 @@ pnpm validate:data  # headers of data/clinical and data/test-cases
 ```
 
 Core migrations live in `core/db/migrations` (Drizzle; `pnpm --filter @hk/db generate` after changing
-`core/db/src/schema.ts`). Zone A applies its own SQL migrations (`features/zone-a/server/migrations`) at start-up in schema `zone_a`. Zones B and C keep everything in the journal today.
+`core/db/src/schema.ts`). Zone A applies its own SQL migrations (`features/zone-a/server/migrations`) at start-up in schema `zone_a`, and zone C in schema `zone_c` (meal photos). Zone B keeps everything in the journal today.
 
 ## 11. Decisions
 
